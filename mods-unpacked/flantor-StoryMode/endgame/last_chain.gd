@@ -899,12 +899,7 @@ func _finish() -> void:
 	t = 0.0
 	_unblock_input()
 	_cameras_rest()
-	# A hot suit cooled a little: the player had their eyes on the dome.
-	var lava = Level.map.get_node_or_null("StoryLavaField") if Level.map != null else null
-	if lava != null and lava.has_method("set_heat_of"):
-		for k in _Story.local_keepers():
-			if lava.keeper_in_lava(k):
-				lava.set_heat_of(k, minf(lava.heat_of(k), lava.HEAT_MAX * Cut.RESUME_HEAT_MAX))
+	_fresh_suits()
 	_unfreeze()
 	if not Network.is_client():
 		Data.apply(DONE_KEY, GameWorld.runTime)
@@ -914,6 +909,23 @@ func _finish() -> void:
 	ModLoaderLog.info("Last chain: the cutscene is over (%.1f s%s); play resumes" % [total, ", skipped" if skipped else ""], _Story.LOG)
 	step_changed.emit("done")
 	_mark_done(true)
+
+
+# The climb out is a new scene (#416): every keeper this instance plays (each
+# split view's; online each peer its own, heat and toxin are local) gets a
+# fresh suit, heat and gas toxin at zero. Only here, the live cutscene's end:
+# a load after the last chain takes the after-state and never refills.
+func _fresh_suits() -> void:
+	if Level.map == null:
+		return
+	var lava = Level.map.get_node_or_null("StoryLavaField")
+	var gas = Level.map.get_node_or_null("StoryGasField")
+	for k in _Story.local_keepers():
+		if lava != null and lava.has_method("set_heat_of"):
+			lava.set_heat_of(k, 0.0)
+		if gas != null and gas.has_method("set_toxin_of"):
+			gas.set_toxin_of(k, 0.0)
+	events.append({"what": "fresh_suits", "keepers": _Story.local_keepers().size()})
 
 
 # --- the cameras -----------------------------------------------------------------------
