@@ -1,5 +1,5 @@
-"""The Story Mode boss score (#172): three looping cues in D minor, each in
-layers the game blends by what is happening (boss/boss_music.gd).
+"""The Story Mode boss score (#172): looping cues in D minor, each in layers
+the game blends by what is happening (boss/boss_music.gd).
 
   fight   132 bpm, 16 bars. 1: the pulse (spiccato ostinato, low drums, ticking
           clock, sub). 2: war drums, low brass, braams. 3: Velle's theme in the
@@ -13,9 +13,13 @@ layers the game blends by what is happening (boss/boss_music.gd).
           bpm, 32 bars. 1: the break and the reese bass. 2: dark horns, choir
           and bells on the theme. The first, heroic finale (finale_heroic
           below) was "too saccharine".
+  rise    the rising lava (#405), 150 bpm, 16 bars, the bass climbing. 1: the
+          climb. 2: the swell, louder as the lava comes closer. 3: the last
+          seconds (the breach, the boarding window). One-shots for its
+          endings: boss_rise_out.ogg (boarded), boss_rise_lost.ogg (too late).
 
 Velle's motif is D-Eb-D-A: a half-step up and back, then down to the dark
-fifth. It is in all three cues.
+fifth. It is in every cue.
 
 Run from the `Dome Keeper` folder (needs numpy, scipy, soundfile):
     python art/music/score.py [cue ...]
@@ -269,7 +273,124 @@ def finale():
     return variants.toll()
 
 
-CUES = {"fight": fight, "chase": chase, "finale": finale}
+# ---- rise -------------------------------------------------------------------
+#
+# The rising lava (#405): from the end of the last-chain cutscene until a keeper
+# enters the lair, boards the ship or the run is lost. The harmony climbs with
+# the lava: the bass goes up D-Eb-F-G-Bb-C a step each two bars, then sits on
+# the dominant (A) for four, which pulls back to the top. The drums are a 3-3-2
+# gallop (the chase runs on every beat, the fight on the pulse), the strings
+# arpeggiate upward in 16ths, a clock ticks in the 8ths.
+
+RISE_CHORDS = ["Dm", "Dm", "Eb", "Eb", "F", "F", "Gm", "Gm", "Bb", "Bb", "C", "C", "A", "A", "A", "A"]
+GALLOP = (0, 1.5, 3)   # 3-3-2 in 8ths
+
+
+def _climb(ch, octave=4):
+    """The chord's tones going up from its root: root, third, fifth, octave, ..."""
+    name, _ = _parts(ch)
+    r = ROOT[CHORDS[name][0]] + 12 * (octave - 2)
+    iv = CHORDS[name][1][:3]
+    return [r + iv[k % 3] + 12 * (k // 3) for k in range(9)]
+
+
+def rise():
+    chords = RISE_CHORDS
+    t = S.Track(150, 16, ["1", "2", "3"])
+    # 1: the climb.
+    for b, ch in enumerate(chords):
+        second = b % 2 == 1
+        for off in GALLOP:
+            t.put("1", b * 4 + off, S.taiko(1.0 if off == 0 else 0.8, 1.0), send=0.3)
+        for off, p in ((2, -0.3), (3.5, 0.3)):
+            t.put("1", b * 4 + off, S.tom(0.5, 1.15, p), send=0.25)
+        t.put("1", b * 4 + 1, S.snare(0.8), send=0.25)
+        t.put("1", b * 4 + 3, S.snare(0.9), send=0.25)
+        for e in range(8):
+            t.put("1", b * 4 + e * 0.5, S.tick(0.6 if e % 2 == 0 else 0.4, 0.4 if e % 2 else -0.4), send=0.05)
+        # Low string octaves in 8ths, dug in on the gallop: the engine.
+        for e in range(8):
+            accent = e * 0.5 in GALLOP
+            t.put("1", b * 4 + e * 0.5, S.strings_stacc(root(ch, 2), 1.0 if accent else 0.6, length=0.12, bright=1800), send=0.15)
+        # Spiccato 16ths climbing through the chord, higher in its second bar.
+        tones = _climb(ch, 3 if not second else 4)
+        steps = [0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 6]
+        for i, k in enumerate(steps):
+            v = 0.7 * (1.3 if i % 4 == 0 else 1.0) * (0.92 + 0.16 * S._rng.random())
+            t.put("1", b * 4 + i * 0.25, S.strings_stacc(tones[k], v, length=0.09), send=0.18)
+        if b % 2 == 0:
+            t.put("1", b * 4, S.sub(root(ch, 1) + 12, 8 * t.beat * 0.92, 0.85))
+    t.put("1", 0, S.boom(0.9), send=0.3)
+    # The dominant: a snare roll and a riser into the loop's top.
+    for k in range(16):
+        t.put("1", 15 * 4 + k * 0.25, S.snare(0.3 + 0.045 * k), send=0.25)
+    t.put("1", 14 * 4, S.riser(8 * t.beat, 0.9), send=0.2)
+
+    # 2: the swell (louder the closer the lava is).
+    for b, ch in enumerate(chords):
+        for off in GALLOP:
+            t.put("2", b * 4 + off, S.brass(voicing(ch, 3, spread=False) + [root(ch, 2)], 0.5 * t.beat, 0.9 if off == 0 else 0.75, attack=0.015, release=0.12), send=0.3)
+        if b % 2 == 1:
+            t.put("2", b * 4 + 2, S.anvil(0.7), send=0.35)
+    for b in (0, 4, 8, 12):
+        t.put("2", b * 4, S.braam(root(chords[b], 2), 1.8, 0.95), send=0.4)
+    for b in (0, 8):
+        t.put("2", b * 4, S.crash(0.8), send=0.3)
+    # Velle's motif on the tonic, then the horns climb with the bass a step at
+    # a time, then the motif again on the dominant (A-Bb-A-E: the b9 bites).
+    melody(t, "2", [("D5", 1), ("Eb5", 1), ("D5", 1), ("A4", 5)], 0, vel=1.0)
+    melody(t, "2", [("F4", 8), ("G4", 8), ("Bb4", 8), ("C5", 8)], 4, vel=0.85, inst="horns")
+    melody(t, "2", [("A4", 1), ("Bb4", 1), ("A4", 1), ("E4", 5)], 12, vel=1.0)
+    # High tremolo over the dominant only, a minor second on top in its last two bars.
+    for b in (12, 13, 14, 15):
+        hi = [N("A5"), N("C#6"), N("E6")] + ([N("Bb6")] if b >= 14 else [])
+        t.put("2", b * 4, S.tremolo(hi, 4 * t.beat, 0.4 + 0.04 * (b - 12), rate=18), send=0.35)
+
+    # 3: the last seconds (the lava at the surface, the boarding window).
+    for b, ch in enumerate(chords):
+        for e in range(8):
+            t.put("3", b * 4 + e * 0.5, S.taiko(0.35 if e % 2 else 0.45, 1.25, size=0.6), send=0.25)
+        for e in range(16):
+            t.put("3", b * 4 + e * 0.25, S.tick(0.6 if e % 4 == 0 else 0.4, 0.5 if e % 2 else -0.5), send=0.05)
+        # A bell tolls each bar on the climbing root, like a clock.
+        t.put("3", b * 4, S.bell(root(ch, 4) + 12, 0.5, ring=3.0), send=0.4)
+        hi = [n + 24 for n in voicing(ch, 3, spread=False)] + [root(ch, 4) + 13]
+        t.put("3", b * 4, S.tremolo(hi, 4 * t.beat, 0.3, rate=21), send=0.35)
+        if b % 2 == 0:
+            t.put("3", b * 4, S.choir(voicing(ch, 4, spread=False), 8 * t.beat * 0.96, 0.6, attack=0.2), send=0.45)
+        if b % 2 == 1:
+            for k in range(4):
+                t.put("3", b * 4 + 3 + k * 0.25, S.tom(0.4 + 0.07 * k, 1.3 - 0.1 * k, -0.4 + 0.27 * k), send=0.3)
+    for b in (0, 4, 8, 12):
+        t.put("3", b * 4, S.crash(0.7), send=0.35)
+
+    # One-shots, played over the loop's fade.
+    # out: someone made it aboard. A hit, then an open fifth on D (no third:
+    # neither triumph nor doom) held by the choir and strings, ringing away
+    # over the lift-off.
+    out = S.Track(150, 4, ["s"])
+    out.put("s", 0, S.boom(1.0), send=0.3)
+    out.put("s", 0, S.gong(0.8, ring=8.0), send=0.5)
+    out.put("s", 0, S.braam(N("D2"), 2.0, 0.9), send=0.45)
+    out.put("s", 0, S.crash(0.9), send=0.4)
+    out.put("s", 0, S.bell(N("D4"), 0.8, ring=8.0), send=0.55)
+    out.put("s", 0, S.brass([N("D3"), N("A3"), N("D4")], 2.4, 0.8, attack=0.03), send=0.4)
+    out.put("s", 0.5, S.choir([N("D3"), N("A3"), N("D4"), N("A4")], 6.5, 0.8, attack=0.6, release=2.5), send=0.55)
+    out.put("s", 0.5, S.strings_long([N("D4"), N("A4"), N("D5")], 6.0, 0.6, bright=3600, attack=1.0, release=2.5), send=0.5)
+    # lost: too late. A tam-tam and a braam, and the bells toll the motif
+    # slowly, low, over a choir holding D and Eb against each other.
+    lost = S.Track(150, 4, ["s"])
+    lost.put("s", 0, S.boom(1.0), send=0.3)
+    lost.put("s", 0, S.gong(1.0, ring=10.0), send=0.5)
+    lost.put("s", 0, S.braam(N("D2"), 2.6, 1.0), send=0.45)
+    for beat, name in ((0, "D3"), (3, "Eb3"), (6, "D3"), (9, "A2")):
+        lost.put("s", beat, S.bell(N(name), 0.9, ring=8.0), send=0.55)
+    lost.put("s", 0.5, S.choir([N("D3"), N("Eb3"), N("A3")], 6.0, 0.7, vowel="oh", attack=1.2, release=2.5), send=0.55)
+    lost.put("s", 0, S.strings_long([N("D2"), N("D3")], 5.5, 0.55, bright=900, attack=0.8, release=2.5), send=0.45)
+    return t, {"out": out, "lost": lost}
+
+
+CUES = {"fight": fight, "chase": chase, "finale": finale, "rise": rise}
 
 
 def write_ogg(path, x):
@@ -310,10 +431,22 @@ def main():
             continue
         track = CUES[name]()
         intro = None
+        shots = {}
         if isinstance(track, tuple):
             track, intro = track
+            if isinstance(intro, dict):
+                shots, intro = intro, None
         layers = track.render()
         layers, gain = S.master(layers)
+        for k, shot in shots.items():
+            # One-shots (the rise's endings): the loop's gain, their tails ringing.
+            ring = variants.once(shot)["s"]
+            ring = np.tanh(S.hp(ring.T, 28).T * gain / 0.93) * 0.93
+            # Trim the reverb's silent end.
+            loud = np.nonzero(np.abs(ring).max(axis=1) > 1e-4)[0]
+            ring = ring[: (loud[-1] + 1 if loud.size else ring.shape[0])]
+            write_ogg(os.path.join(OUT, "boss_%s_%s.ogg" % (name, k)), ring)
+            print("  %s %.1fs rms %.3f peak %.3f" % (k, ring.shape[0] / S.SR, np.sqrt((ring ** 2).mean()), np.abs(ring).max()))
         if intro is not None:
             # Played once before the loop: same gain, its tail left ringing.
             layers_intro = variants.once(intro)["intro"]

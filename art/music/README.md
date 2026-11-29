@@ -1,14 +1,15 @@
 # Boss score (#172)
 
-The boss sequence's music is written in code: `score.py` (the notes, the cues and their layers) and `variants.py` (the finale and the other finale candidates) play instruments from `synth.py` (saw-wavetable strings and brass, a formant choir, taiko and toms, braams, church bells, a tam-tam, a drum and bass kit with a reese bass, a convolution reverb) and write seamless loops to `mods-unpacked/flantor-StoryMode/music/boss_<cue>_<layer>.ogg`. `boss/boss_music.gd` reads those OGGs from their bytes (no import step) and blends the layers with the fight.
+The boss sequence's music (and the rising lava's, #405) is written in code: `score.py` (the notes, the cues and their layers) and `variants.py` (the finale and the other finale candidates) play instruments from `synth.py` (saw-wavetable strings and brass, a formant choir, taiko and toms, braams, church bells, a tam-tam, a drum and bass kit with a reese bass, a convolution reverb) and write seamless loops to `mods-unpacked/flantor-StoryMode/music/boss_<cue>_<layer>.ogg`. `boss/boss_music.gd` reads those OGGs from their bytes (no import step) and blends the layers with the fight.
 
 | Cue | Tempo, length | Layers |
 |---|---|---|
 | fight | 132 bpm, 16 bars | 1 the pulse (phase 1), 2 war drums and brass (phase 2), 3 Velle's theme, choir, crashes (phase 3) |
 | chase | 160 bpm, 16 bars | 1 the run, 2 what is behind you (louder as the tentacles close in) |
 | finale ("Toll") | intro 7 bars once, then 174 bpm, 32 bars | intro: a gong and church bells ring the motif while the ground cracks, a heartbeat of kicks, a snare roll. 1 the break and reese bass, 2 dark horns, choir and bells on the theme |
+| rise (#405) | 150 bpm, 16 bars | 1 the climb (a 3-3-2 taiko gallop, snares, low string 8ths, spiccato arpeggios climbing, a ticking clock), 2 the swell (brass stabs on the gallop, braams, the motif and a rising horn line; louder as the lava comes closer), 3 the last seconds (taiko 8ths, 16th ticks, a bell tolling each bar, shrieking tremolo, choir; the breach and the boarding window). One-shots: `out` (boarded: a hit and an open fifth on D), `lost` (too late: a tam-tam, a braam, the motif tolled low over a D/Eb choir) |
 
-Everything is in D minor. Velle's motif is D-Eb-D-A, in all three cues.
+Everything is in D minor. Velle's motif is D-Eb-D-A, in every cue. The rise's harmony climbs with the lava: the bass goes up D-Eb-F-G-Bb-C a step every two bars, then holds the dominant (A) for four bars into the loop's top; the motif opens it on D and comes back on the dominant as A-Bb-A-E.
 
 The finale opens with a breath of silence (#196): the intro starts when the keeper takes Battle at the console, or after 4 s walking about (the console's menu and the shop hold it off), and it pauses whenever the game does. The intro (`boss_finale_intro.ogg`) plays once; the loop starts exactly where its 7 bars end, and `boss/finale.gd` cracks the ground on each bell toll by the music's clock, so the tentacles break out on the drop. The beat map the visuals use is in `data/boss.gd` (`FINALE_TOLLS` and friends): change it together with `_toll_intro` in `variants.py`.
 
@@ -20,7 +21,7 @@ Needs Python with `numpy`, `scipy`, `soundfile` (and `matplotlib` for `--preview
 
 ```
 python art/music/score.py                            # all cues into the mod
-python art/music/score.py finale                     # one cue
+python art/music/score.py finale                     # one cue (rise also writes its one-shots)
 python art/music/score.py --preview                  # also a two-loop full mix and a spectrogram per cue in art/music/preview/
 python art/music/score.py siege requiem unravel toll # finale candidates, to art/music/preview/ only
 ```
