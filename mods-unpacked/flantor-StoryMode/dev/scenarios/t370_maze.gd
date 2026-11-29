@@ -344,9 +344,16 @@ func climb(h, detour: bool = true) -> void:
 		cool(h)
 		if boss.health.hearts() <= 2:
 			boss.health.refill()
-		if not shots.has(stage) and stage in ["pool", "mid", "top"]:
+		if not shots.has(stage) and stage in ["pool", "mid", "top", "detour"]:
 			shots[stage] = true
 			h.call_deferred("note", "climb at " + stage, {"gap": snappedf(boss.chase.gap, 1.0), "tip speed": snappedf(boss.chase.speed, 1.0)})
+			if stage in ["mid", "top"]:
+				h.call_deferred("shot", "climb_%s_%s" % [k.techId, stage])
+		if stage == "detour" and not shots.has("detour_shot") and bot.detoured.size() > 0 and h.now() - t0 > 0.0:
+			shots["detour_shot"] = h.now()
+		if shots.has("detour_shot") and not shots.has("detour_taken") and h.now() - float(shots["detour_shot"]) > 1.0:
+			shots["detour_taken"] = true
+			h.call_deferred("shot", "dead_end_arm_%s" % k.techId)
 		if _Story.has_user_arg("save") and stage == "mid" and not shots.has("saved"):
 			shots["saved"] = true
 			SaveGame.saveGame("singleplayer", 70, true)
