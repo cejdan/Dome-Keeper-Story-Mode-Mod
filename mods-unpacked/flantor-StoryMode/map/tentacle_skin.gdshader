@@ -24,6 +24,8 @@ render_mode unshaded;
 // open eyes instead (the cutscene's arm, like the finale's tentacles).
 // Under the lava's surface it scorches to maroon with a hot rim. All of it is
 // on the shader's own clock: purely visual, the same on every peer and view.
+// A tentacle in the background (the far ship's coil) pins it with `clock`:
+// nothing behind the play area moves outside the cutscenes (#400).
 
 uniform vec2 jp[128];             // joint positions, this node's space
 uniform vec2 jw[128];             // per joint: (half width px, arc length px)
@@ -46,6 +48,7 @@ uniform float eyes = 1.0;          // 0: no eyes on this one
 uniform float eye_gap = 0.0;       // px between eyes; 0: now and then (by its width)
 uniform float eye_awake = 0.0;     // 1: every eye open (blinking), else open now and then
 uniform float flash = 0.0;
+uniform float clock = -1.0;        // >= 0: the look pinned at this time (a still background, #400); < 0: TIME
 uniform float tone = 0.0;           // shifts the flesh's ramp (negative: darker)
 
 varying vec2 world;
@@ -105,6 +108,7 @@ int ramp(float v, float dith) {
 }
 
 void fragment() {
+	float now = clock >= 0.0 ? clock : TIME;
 	// The world pixel this fragment is in, and the tube there at its centre.
 	vec2 wc = floor(world) + 0.5;
 	mat2 jw2 = mat2(dFdx(world), dFdy(world));
@@ -116,7 +120,7 @@ void fragment() {
 	if (s < back) {
 		discard;
 	}
-	float tt = TIME * swell_speed;
+	float tt = now * swell_speed;
 	// The swell: a bulge that runs from the root to the tip.
 	float ph = s / swell_len * 6.2832 - tt * 1.6 + seed * 3.1;
 	float pulse = pow(max(0.0, sin(ph)), 6.0);
@@ -126,7 +130,7 @@ void fragment() {
 	float spacing = clamp(hw * 0.7, 6.0, 16.0);
 	float sk = floor(s / spacing + 0.5);
 	float scs = sk * spacing;
-	float sr = clamp(hw * 0.2, 1.5, 5.0) * (0.85 + 0.15 * sin(TIME * 2.0 + sk * 1.3 + seed));
+	float sr = clamp(hw * 0.2, 1.5, 5.0) * (0.85 + 0.15 * sin(now * 2.0 + sk * 1.3 + seed));
 	float sds = abs(s - scs);
 	bool sucker_row = hw >= 4.0 && sv > 0.0;
 	if (sucker_row && sds < sr) {
@@ -173,7 +177,7 @@ void fragment() {
 		} else if (lam > 0.8) {
 			vec2 cell = floor(vec2(s / 3.0, y / 2.0));
 			float g = hash(cell + seed);
-			if (g > 0.86 && sin(TIME * 2.3 + g * 40.0) > 0.4) {
+			if (g > 0.86 && sin(now * 2.3 + g * 40.0) > 0.4) {
 				col = TEN[4];
 			}
 		}
@@ -200,9 +204,9 @@ void fragment() {
 			float erx = clamp(hw * 0.42, 3.5, 8.0);
 			float ery = erx * 0.7;
 			float period = 7.0 + 6.0 * fract(eh * 13.7);
-			float ph2 = fract(TIME / period + eh * 3.0);
+			float ph2 = fract(now / period + eh * 3.0);
 			float open = eye_awake >= 1.0 ? 1.0 : smoothstep(0.0, 0.04, ph2) * (1.0 - smoothstep(0.26, 0.31, ph2));
-			float bl = fract(TIME * 0.45 + eh * 5.0);
+			float bl = fract(now * 0.45 + eh * 5.0);
 			if (bl < 0.04) {
 				open *= abs(bl / 0.02 - 1.0);
 			}
@@ -223,7 +227,7 @@ void fragment() {
 				float r3 = (ew.x * ew.x) / (erx * erx) + (ew.y * ew.y) / (oy * oy);
 				if (r3 < 1.0) {
 					col = SCLERA;
-					vec2 look = vec2(sin(TIME * 0.6 + eh * 9.0), 0.4 * sin(TIME * 0.37 + eh * 4.0)) * vec2(erx * 0.35, ery * 0.25);
+					vec2 look = vec2(sin(now * 0.6 + eh * 9.0), 0.4 * sin(now * 0.37 + eh * 4.0)) * vec2(erx * 0.35, ery * 0.25);
 					vec2 id = ew - look;
 					float ir = erx * 0.56;
 					if (length(id) < ir) {

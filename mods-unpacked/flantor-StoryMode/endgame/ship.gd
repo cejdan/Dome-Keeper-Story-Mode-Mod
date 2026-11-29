@@ -9,7 +9,9 @@ extends Node2D
 #   behind the lava and the play area, between the backdrop's back and front
 #   layers: a giant tentacle rises out of the far lava sea over the chamber's
 #   middle and is coiled twice round the ship, holding it up with its tip
-#   curled over the bridge. It sways slowly. Nothing collides with it, and
+#   curled over the bridge. It holds still there (#400: nothing in the
+#   background moves outside the cutscenes; its coil's skin is pinned on
+#   COIL_CLOCK, its sway clock stopped). Nothing collides with it, and
 #   nothing of it is in the foreground. The ship is baked once into a texture
 #   at that size (ShipArt.draw_far; endgame/ship_ocean.gdshader hazes it and
 #   sinks it into the far sea); the coil round it is live tentacle skin at the
@@ -102,6 +104,7 @@ const COIL_STEP := 8.0
 const COIL_DEPTH := 0.55
 const COIL_SWELL_LEN := 260.0
 const COIL_SWELL_PX := 2.0
+const COIL_CLOCK := 0.0           # far back the coil's skin is pinned at this time (#400)
 
 signal landed(live: bool)
 signal lifted_off(player_id: String)
@@ -136,7 +139,6 @@ var _far_sprite: Sprite2D = null    # the ship at FAR_SCALE (far back, #391)
 var _runs: Array = []               # the coil's runs at full size (ship space)
 var _horizon_y: float = 0.0         # the far sea's horizon (this node's space)
 var _k: float = ShipData.FAR_SCALE  # the size it is drawn at now
-var _tip_acc: float = 0.0
 var _handed: bool = false          # the ship has left the coil for the carrier
 var _fwd_t: float = -1.0            # seconds into being brought forward (-1: not)
 var _fwd: float = 0.0               # 0 far back .. 1 forward over the near lava
@@ -155,6 +157,8 @@ var _probe: Array = []
 var _seen_acc: float = 0.0
 var _view_acc: float = 0.0
 var _t: float = 0.0
+var _mt: float = 0.0              # the coil's motion clock: runs only once it leaves the far back (#400)
+var _skin_clock: float = -2.0     # the clock last sent to the coil's skins
 var _mat: ShaderMaterial = null
 var _taken: bool = false
 var _want_land: int = 0           # 1: snap to the dome once it is up, 2: animated
@@ -440,17 +444,18 @@ func _coil_skin(i: int):
 	sk.set_param("swell_speed", 0.7)
 	sk.set_param("seed", 4.2)
 	sk.set_param("sucker_side", -1.0)
+	sk.set_param("clock", COIL_CLOCK + _mt)
 	_coil.append(sk)
 	return sk
 
 
-# The free tip's points now: it curls on the ship's clock.
+# The free tip's points now: it curls on the coil's motion clock (still far back).
 func _curl_tip() -> void:
 	var ctrl: Array = []
 	for i in ShipArt.TIP.size():
 		var p: Vector2 = ShipArt.TIP[i]
 		var k: float = float(i) / float(ShipArt.TIP.size() - 1)
-		p += Vector2(sin(_t * 0.8 + float(i) * 0.9), cos(_t * 0.6 + float(i) * 1.1)) * (k * k * 6.0)
+		p += Vector2(sin(_mt * 0.8 + float(i) * 0.9), cos(_mt * 0.6 + float(i) * 1.1)) * (k * k * 6.0)
 		ctrl.append(p)
 	var sp: Array = _ShipArt.spline(ctrl, 5.0)
 	var pts: PackedVector2Array = sp[0]
@@ -952,9 +957,19 @@ func _process_ocean(delta: float) -> void:
 		return
 	if _depth_k != _fwd:
 		_apply_depth(_fwd)
+	# Far back it holds still (#400): the motion clock runs only once the
+	# cutscene brings it forward or drags it under, from where it stood, and
+	# the coil's skin runs on it too.
+	var still: bool = _fwd <= 0.0 and _sink_t < 0.0
+	if not still:
+		_mt += delta
+	if _skin_clock != COIL_CLOCK + _mt:
+		_skin_clock = COIL_CLOCK + _mt
+		for sk in _coil:
+			sk.set_param("clock", _skin_clock)
 	# The sway round the deep pivot, a slow bob, the grip's squeeze.
-	var sway: float = sin(_t * ShipData.SWAY_SPEED) * ShipData.SWAY_ANGLE + sin(_t * ShipData.SWAY_SPEED * 2.3 + 1.1) * ShipData.SWAY_ANGLE * 0.3
-	var bob: float = sin(_t * ShipData.BOB_SPEED) * ShipData.BOB_PX
+	var sway: float = sin(_mt * ShipData.SWAY_SPEED) * ShipData.SWAY_ANGLE + sin(_mt * ShipData.SWAY_SPEED * 2.3 + 1.1) * ShipData.SWAY_ANGLE * 0.3
+	var bob: float = sin(_mt * ShipData.BOB_SPEED) * ShipData.BOB_PX
 	var sink: float = 0.0
 	var fade: float = 1.0
 	if _sink_t >= 0.0:
@@ -972,9 +987,9 @@ func _process_ocean(delta: float) -> void:
 		for sk in _coil:
 			sk.set_param("alpha", fade)
 	var pivot: Vector2 = ShipData.SWAY_PIVOT * _k
-	if _fwd <= 0.0 and _sink_t < 0.0:
-		# Far back: the sway and the bob as whole-pixel drifts, never turned,
-		# so the small bake stays pixel for pixel (#391).
+	if still:
+		# Far back: where the sway and the bob stand, in whole pixels, never
+		# turned, so the small bake stays pixel for pixel (#391); still (#400).
 		ocean.rotation = 0.0
 		ocean.position = far_home + Vector2(round(sway * pivot.y), round(bob * _k))
 		_holder.position = Vector2.ZERO
@@ -987,12 +1002,10 @@ func _process_ocean(delta: float) -> void:
 		ocean.position = home + pivot
 		_holder.position = -pivot + Vector2(0, bob * _k + sink)
 		_holder.rotation = lerpf(ShipData.OCEAN_TILT, ShipData.FORWARD_TILT, _fwd) + sin(_fwd * PI * 2.0) * 0.06
-		var sq: float = 1.0 + 0.015 * sin(_t * ShipData.SQUEEZE_SPEED) * _fwd
+		var sq: float = 1.0 + 0.015 * sin(_mt * ShipData.SQUEEZE_SPEED) * _fwd
 		_holder.scale = Vector2(1.0, sq)
-	# The tip curls (far back, where it moves a pixel or two, 10 times a second).
-	_tip_acc += delta
-	if _fwd > 0.0 or _sink_t >= 0.0 or _tip_acc >= 0.1:
-		_tip_acc = 0.0
+	# The tip curls once it moves (far back it holds still, #400).
+	if not still:
 		_curl_tip()
 
 

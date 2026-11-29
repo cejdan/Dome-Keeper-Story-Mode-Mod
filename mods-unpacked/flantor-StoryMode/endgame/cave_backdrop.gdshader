@@ -11,7 +11,9 @@ render_mode unshaded;
 // the anchor (the far ship's x). The view's centre comes from this view's own
 // canvas transform, so each split-screen view gets its own parallax.
 // Life: the far tentacles sway a pixel or two, the lava pockets pulse, the
-// lava falls run. All on the shader's clock.
+// lava falls run, all on `clock`: pinned since #400 (the user found a moving
+// background distracting), so they keep the look of that moment; a clock < 0
+// runs them on the shader's TIME again.
 
 uniform sampler2D far_tex : filter_nearest, repeat_enable;
 uniform sampler2D mid_tex : filter_nearest, repeat_enable;
@@ -30,6 +32,7 @@ uniform float sway_px = 2.0;
 uniform float sway_speed = 0.45;
 uniform float pulse = 0.32;
 uniform float fall_speed = 16.0;
+uniform float clock = 0.0;             // the life's time: >= 0 pinned (still, #400), < 0 TIME
 uniform float alpha = 1.0;             // the fade-in once seen
 uniform float dim = 0.0;               // 0..1 toward the dark (the drained ocean)
 
@@ -61,8 +64,12 @@ bool is_lava(vec3 c) {
 	return c.r > 0.75 && c.b < 0.35 && c.g < 0.85;
 }
 
+float now() {
+	return clock >= 0.0 ? clock : TIME;
+}
+
 float throb(vec2 tp) {
-	return 1.0 + pulse * sin(TIME * 1.7 + hash(floor(tp / 8.0)) * 6.283);
+	return 1.0 + pulse * sin(now() * 1.7 + hash(floor(tp / 8.0)) * 6.283);
 }
 
 void fragment() {
@@ -82,7 +89,7 @@ void fragment() {
 		c = f.rgb;
 		if (f.a < 0.4) {
 			// A lava fall: bright runs going down.
-			float ph = fract((ty - TIME * fall_speed + hash(vec2(floor(fx / 4.0), 3.0)) * 9.0) / 9.0);
+			float ph = fract((ty - now() * fall_speed + hash(vec2(floor(fx / 4.0), 3.0)) * 9.0) / 9.0);
 			c *= ph < 0.3 ? 1.3 : (ph < 0.55 ? 1.0 : 0.82);
 		} else if (f.a < 0.75) {
 			c *= throb(vec2(fx, ty));
@@ -90,7 +97,7 @@ void fragment() {
 		// The giant tentacles far back, swaying more toward their tops.
 		float mx = tp.x + floor(dx * par_mid);
 		float up = clamp((hz - ty) / 70.0, 0.0, 1.0);
-		float sway = floor(sway_px * up * sin(TIME * sway_speed + mx * 0.006 + ty * 0.02) + 0.5);
+		float sway = floor(sway_px * up * sin(now() * sway_speed + mx * 0.006 + ty * 0.02) + 0.5);
 		vec4 m = tex_at(mid_tex, mx + sway, ty);
 		if (m.a > 0.5) {
 			c = m.rgb;
