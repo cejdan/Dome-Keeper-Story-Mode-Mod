@@ -5,13 +5,14 @@ extends Node2D
 #
 # When the last chain breaks (EndGame.when_free, live):
 #   hold     play freezes (the beats' own pause: keepers, monsters, waves, lava
-#            and gas all stop, nothing takes damage). Every local camera leans
-#            toward the ship in the ocean; the giant coil far back in the
-#            backdrop (#391) brings it forward out of the dark, growing to full
-#            size over the near lava (Ship.take_over()), then drags it down
-#            under the lava (release_ocean(true): the coil sinks, the ship
-#            sinks with it).
-#   rise     every local camera eases up from the ocean to the dome, pulling
+#            and gas all stop, nothing takes damage). Every local camera pans
+#            from wherever it is to the far ship in the cave backdrop (#391,
+#            #415; Ship.take_over(): it stays there, still) and settles on it.
+#   pull     the giant coil far back pulls the ship under the far sea
+#            (Ship.pull_under()): it shudders, a tug, then it is hauled under,
+#            lava splashing where it goes in. All in the background art;
+#            nothing is drawn in the foreground.
+#   rise     every local camera eases up from the far ship to the dome, pulling
 #            back halfway; something huge climbs through the rock with it
 #            (violet light in the cracks, a glow, dust) and the ground rumbles.
 #   crack    the ground left of the ship's spot by the dome splits and glows
@@ -84,7 +85,7 @@ static var _TentSkin = TentSkin  # calls go through this: lazy_preload makes con
 
 const NAME := "StoryLastChain"
 const DONE_KEY := "team1.story.lastchaincut"   # float: -1 while it plays, the run time once over
-const STEPS := ["idle", "hold", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"]
+const STEPS := ["idle", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"]
 const EARTH: Array = [Color("2a2130"), Color("3b2f44"), Color("1c1622"), Color("4a3d52")]
 # The arm wears the horror's skin (map/tentacle_skin.gd, #371) with a row of
 # open eyes, the way the finale's surface tentacles do (boss/surface_tentacle.gd).
@@ -110,7 +111,7 @@ var _ship = null
 var _ST = null                      # boss/surface_tentacle.gd, for its cracks and light
 var _input = null
 var _frozen: bool = false
-var _cams: Dictionary = {}          # playerId -> {"cam", "from", "z0", "hold_end"}
+var _cams: Dictionary = {}          # playerId -> {"cam", "keeper", "from", "z0", "hold_end" (the far shot), "zf" (its zoom)}
 var _shot_c: Vector2                # the dome shot's middle (global); each camera's own: shot_of(cam)
 var _shot_w: float = 640.0
 var _shot_l: float = 0.0            # the action's left and right ends (global x)
@@ -121,9 +122,9 @@ var _ground: float = 0.0
 var _has_dome: bool = false
 var _rise_s: float = 3.0
 var _ret_s: float = 2.4
-var _sink_from: Vector2
-var _sink_rot: float = 0.0
-var _sink_t: float = -1.0
+var _far: Vector2                   # the far ship's centre (global)
+var _tugged: bool = false
+var _hauled: bool = false
 var _burrow_from: Vector2
 var _cracks: Array = []
 var _crack_seed: int = 0
@@ -233,12 +234,10 @@ func _start() -> void:
 	live = true
 	_ship = _Ship.find()
 	if _ship != null:
-		# The far coil brings the ship forward out of the backdrop (#391);
-		# the sink starts from wherever the ship is once it lets go.
+		# The ship stays far back in its coil (#415): the cameras go to it.
 		_ship.take_over()
-		_sink_from = _ship.forward_to()
-		_sink_rot = 0.0
-		_burrow_from = _sink_from + Vector2(0, 260)
+		_far = _ship.far_at()
+		_burrow_from = _far + Vector2(0, 300)
 	else:
 		_burrow_from = Vector2.ZERO
 	_has_dome = _dome_geo()
@@ -251,16 +250,18 @@ func _start() -> void:
 		if cam == null:
 			continue
 		var from: Vector2 = cam.global_position
-		var lean_to: Vector2 = from
-		if _ship != null and from.distance_to(_sink_from) < Cut.OCEAN_LEAN_RANGE:
-			lean_to = from.lerp(_sink_from + Vector2(0, 30), Cut.OCEAN_LEAN)
-		_cams[k.playerId] = {"cam": cam, "keeper": k, "from": from, "z0": cam.zoom.x, "hold_end": lean_to}
+		var far_shot: Vector2 = from
+		var zf: float = cam.zoom.x
+		if _ship != null:
+			far_shot = _far + Vector2(0, Cut.FAR_SHOT_DROP)
+			zf = _far_zoom(cam)
+		_cams[k.playerId] = {"cam": cam, "keeper": k, "from": from, "z0": cam.zoom.x, "hold_end": far_shot, "zf": zf}
 	if _burrow_from == Vector2.ZERO:
 		for pid in _cams:
 			_burrow_from = _cams[pid]["from"]
 			break
-	_Sfx.play("pull", -3.0, 0.7)
-	InputSystem.shake(8.0, 0.4, 14.0)
+	_Sfx.play("eerie", -8.0, 0.55)
+	InputSystem.shake(5.0, 0.3, 14.0)
 	ModLoaderLog.info("Last chain: the cutscene starts (%d camera(s), the dome %s)" % [_cams.size(), "found" if _has_dome else "missing"], _Story.LOG)
 	_go("hold")
 
@@ -383,6 +384,10 @@ func _go(s: String) -> void:
 	events.append({"what": "step", "step": s, "total": snappedf(total, 0.01)})
 	ModLoaderLog.info("Last chain: %s (%.2f s)" % [s, total], _Story.LOG)
 	match s:
+		"pull":
+			if _ship != null:
+				_ship.pull_under()
+			_Sfx.play("pull", -6.0, 0.55)
 		"rise":
 			_rise_s = Cut.RISE_MIN_S
 			for pid in _cams:
@@ -419,17 +424,13 @@ func _tick(delta: float) -> void:
 		return
 	match step:
 		"hold":
-			if t >= Cut.RELEASE_AT and _sink_t < 0.0 and _ship != null and _ship.forward_done():
-				_ship.release_ocean(true)
-				_sink_from = _ship.carrier.global_position
-				_sink_rot = _ship.carrier.rotation
-				_sink_t = 0.0
-				_Sfx.play("burrow", -3.0, 0.7)
-			_sink_ship(delta)
-			if t >= Cut.HOLD_S:
+			if t >= Cut.PAN_S + Cut.SETTLE_S:
+				_go("pull" if _ship != null else "rise")
+		"pull":
+			_pull_fx(delta)
+			if t >= ShipData.PULL_S + Cut.PULL_LINGER_S:
 				_go("rise")
 		"rise":
-			_sink_ship(delta)
 			_burrow(delta)
 			_rumble(delta, Cut.SHAKE_RISE * (0.6 + 0.4 * sin(t * 3.0)), 0.55)
 			if t >= _rise_s:
@@ -515,17 +516,22 @@ func _tick(delta: float) -> void:
 				_finish()
 
 
-# The coil drags the ship down into the lava with it (the ship's own sink).
-func _sink_ship(delta: float) -> void:
-	if _ship == null or _sink_t < 0.0 or not _ship.carrier.visible:
-		return
-	_sink_t += delta
-	var u: float = clampf(_sink_t / ShipData.OCEAN_SINK_S, 0.0, 1.0)
-	var jolt: float = sin(_sink_t * 9.0) * 0.01 * (1.0 - u)
-	_ship.carrier.global_position = _sink_from + Vector2(sin(_sink_t * 13.0) * 1.5 * (1.0 - u), 300.0 * u * u)
-	_ship.carrier.rotation = _sink_rot + jolt
-	if u >= 1.0:
-		_ship.carrier.visible = false
+# The far pull's sound and feel (the ship moves itself, Ship.pull_under()):
+# a rumble while it shudders, a jolt at the tug, the haul under.
+func _pull_fx(delta: float) -> void:
+	if t < ShipData.PULL_SHUDDER_S:
+		_rumble(delta, 2.5, 0.12)
+	elif not _tugged:
+		_tugged = true
+		_Sfx.play("whip", -8.0, 0.6)
+		InputSystem.shake(7.0, 0.3, 18.0)
+	elif t < ShipData.PULL_S:
+		if not _hauled and t >= ShipData.PULL_SHUDDER_S + ShipData.PULL_TUG_S:
+			_hauled = true
+			_Sfx.play("burrow", -3.0, 0.6)
+			_Sfx.play("roar", -16.0, 0.6)
+		if _hauled:
+			_rumble(delta, 4.0, 0.25)
 
 
 func _place(at: Vector2, rot: float) -> void:
@@ -846,8 +852,7 @@ func host_step(s: String) -> void:
 # Everything up to the beat at once: the ship stands at the dome.
 func _jump_landed() -> void:
 	if _ship != null:
-		if _sink_t < 0.0:
-			_ship.release_ocean(false)
+		_ship.release_ocean(false)
 		if _ship.mode != "dome":
 			_free_grip()
 			_ship.clip_to_ground(false)
@@ -930,6 +935,15 @@ func _fresh_suits() -> void:
 
 # --- the cameras -----------------------------------------------------------------------
 
+# The far shot's zoom for `cam` (#415): FAR_SHOT_W x FAR_SHOT_H round the far
+# ship; a narrow view crops the sides, down to FAR_MIN_W.
+func _far_zoom(cam) -> float:
+	var vs: Vector2 = cam.get_viewport_rect().size
+	var z: float = minf(vs.x / Cut.FAR_SHOT_W, vs.y / Cut.FAR_SHOT_H)
+	z = maxf(z, minf(vs.y / Cut.FAR_SHOT_H, vs.x / Cut.FAR_MIN_W))
+	return clampf(z, 0.5, Cut.FAR_MAX_ZOOM)
+
+
 func _shot_zoom(cam) -> float:
 	var vs: Vector2 = cam.get_viewport_rect().size
 	var z: float = minf(vs.x / (_shot_w * 1.04), vs.y / Cut.SHOT_H)
@@ -986,12 +1000,22 @@ func _cameras() -> void:
 		var shot: Vector2 = shot_of(cam)
 		match step:
 			"hold":
-				at = c["from"].lerp(c["hold_end"], _smoother(t / (Cut.HOLD_S * 0.8)))
+				# The pan to the far ship (#415), pulling back a little on a long one.
+				var u: float = clampf(t / Cut.PAN_S, 0.0, 1.0)
+				var s: float = _smoother(u)
+				var dip: float = Cut.PAN_DIP * clampf(c["from"].distance_to(c["hold_end"]) / Cut.PAN_DIP_PX, 0.0, 1.0)
+				at = c["from"].lerp(c["hold_end"], s)
+				z = exp(lerpf(log(float(c["z0"])), log(float(c["zf"])), s)) * (1.0 - dip * sin(u * PI))
+			"pull":
+				var u: float = clampf(t / (ShipData.PULL_S + Cut.PULL_LINGER_S), 0.0, 1.0)
+				at = c["hold_end"]
+				z = float(c["zf"]) * (1.0 + Cut.PULL_PUSH * _smoother(u))
 			"rise":
 				var u: float = clampf(t / _rise_s, 0.0, 1.0)
 				var s: float = _smoother(u)
+				var zf: float = float(c["zf"]) * (1.0 + Cut.PULL_PUSH)
 				at = c["hold_end"].lerp(shot, s)
-				z = exp(lerpf(log(float(c["z0"])), log(zs), s)) * (1.0 - Cut.ZOOM_DIP * sin(u * PI))
+				z = exp(lerpf(log(zf), log(zs), s)) * (1.0 - Cut.ZOOM_DIP * sin(u * PI))
 			"return":
 				var u: float = clampf(t / _ret_s, 0.0, 1.0)
 				var s: float = _smoother(u)

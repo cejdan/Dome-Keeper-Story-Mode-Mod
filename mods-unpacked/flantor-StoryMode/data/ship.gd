@@ -52,21 +52,36 @@ const FAR_MIX := 0.4
 const FAR_SKIN_DEPTH := 1.0
 const FAR_SKIN_TINT := Color(0.24, 0.15, 0.36)
 const FAR_SKIN_TONE := -0.10
-# At the last chain (#367's cutscene, ship.take_over()) the far coil brings
-# the ship forward out of the backdrop over FORWARD_S: it grows to full size
-# while it swings down to FORWARD_TO (from ocean_home, the old foreground
-# spot over the lava), nose up to FORWARD_TILT; then it drags it under.
-const FORWARD_S := 1.6
-const FORWARD_TO := Vector2(0.0, -24.0)
-const FORWARD_ARC_PX := 26.0               # it lifts this much on the way, then comes down
-const FORWARD_TILT := -0.22
+# At the last chain (#367's cutscene, ship.pull_under(); #415) the far coil
+# pulls the ship under the far sea, all far back at FAR_SCALE: it shudders
+# (PULL_SHUDDER_S, side to side a pixel SHUDDER_HZ times a second), the coil
+# tugs it down PULL_TUG_PX and it rocks back up a little (PULL_TUG_S), then the
+# coil hauls it under, a little faster as it goes, PULL_DEPTH_PX down in PULL_DRAG_S,
+# its nose tipping up by PULL_TILT. The coil's motion clock runs PULL_CLOCK
+# times as fast meanwhile (its swells and its tip working). Where the hull
+# goes in (its belly PULL_BELLY_PX ship px under its middle; PULL_HULL_PX
+# world px from the belly to the coil tip's top, far back), the far sea splashes:
+# SPLASH_RATE drops a second off SPLASH_HALF_W px each side, a glow on the
+# horizon, then bubbles, SPLASH_S after the pull.
+const PULL_SHUDDER_S := 0.5
+const SHUDDER_HZ := 16.0
+const PULL_TUG_S := 0.4
+const PULL_TUG_PX := 5.0
+const PULL_DRAG_S := 1.6
+const PULL_DEPTH_PX := 72.0
+const PULL_TILT := -0.12
+const PULL_CLOCK := 2.2
+const PULL_S := PULL_SHUDDER_S + PULL_TUG_S + PULL_DRAG_S
+const PULL_BELLY_PX := 30.0
+const PULL_HULL_PX := 32.0
+const SPLASH_RATE := 70.0
+const SPLASH_HALF_W := 38.0
+const SPLASH_S := 0.9
 
-# --- the placeholder move (until #367's cutscene) -----------------------------------
-# At the last chain: the coil drags the ship under the lava (OCEAN_SINK_S),
+# --- the placeholder move (no #367 cutscene node) -----------------------------------
+# At the last chain: the far coil pulls the ship under (PULL_S, as above),
 # then the ground beside the dome cracks and the ship is pushed up out of it
-# (DOME_RISE_S), legs out, a thud and dust. LAND_DELAY_S after the last chain.
-const OCEAN_SINK_S := 2.6
-const LAND_DELAY_S := 1.4
+# (DOME_RISE_S), legs out, a thud and dust.
 const DOME_RISE_S := 2.2
 const DOME_RISE_FROM_PX := 150.0           # how deep under the ground it starts
 
