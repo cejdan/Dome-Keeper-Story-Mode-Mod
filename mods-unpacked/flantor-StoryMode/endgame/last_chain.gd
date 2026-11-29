@@ -87,6 +87,8 @@ const EARTH: Array = [Color("2a2130"), Color("3b2f44"), Color("1c1622"), Color("
 # The arm wears the horror's skin (map/tentacle_skin.gd, #371) with a row of
 # open eyes, the way the finale's surface tentacles do (boss/surface_tentacle.gd).
 const ARM_EYE_GAP := 64.0
+# A step darker than the ocean's: the finale's surface tentacles' deep purple.
+const ARM_TONE := -0.14
 
 signal cutscene_finished(live: bool)
 signal step_changed(step: String)
@@ -637,6 +639,7 @@ func _make_lines(parent: Node2D, eyes: bool) -> Array:
 	sk.set_param("swell_px", 2.0)
 	sk.set_param("seed", 4.2)
 	sk.set_param("sucker_side", -1.0)
+	sk.set_param("tone", ARM_TONE)
 	if eyes:
 		sk.set_param("eye_gap", ARM_EYE_GAP)
 		sk.set_param("eye_awake", 1.0)

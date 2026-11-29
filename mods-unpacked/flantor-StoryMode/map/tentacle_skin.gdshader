@@ -46,6 +46,7 @@ uniform float eyes = 1.0;          // 0: no eyes on this one
 uniform float eye_gap = 0.0;       // px between eyes; 0: now and then (by its width)
 uniform float eye_awake = 0.0;     // 1: every eye open (blinking), else open now and then
 uniform float flash = 0.0;
+uniform float tone = 0.0;           // shifts the flesh's ramp (negative: darker)
 
 varying vec2 world;
 varying vec3 q;                    // s px, y px, half width px
@@ -160,7 +161,7 @@ void fragment() {
 		float csp = clamp(hw * 0.9, 7.0, 22.0);
 		float cr = s + 0.5 * hw * (1.0 - tube);
 		float crease = mod(cr, csp) < 1.0 && abs(v) < 0.8 ? 0.16 : 0.0;
-		float val = -0.05 + 0.15 * tube + 0.6 * lam + 0.24 * pulse - crease;
+		float val = -0.05 + tone + 0.15 * tube + 0.6 * lam + 0.24 * pulse - crease;
 		col = TEN[ramp(val, bayer * 0.3)];
 		// The shadow side's inner rim, a band of the darkest flesh.
 		if (e < edge_w + 1.5 + hw * 0.06 && lam < 0.42) {
