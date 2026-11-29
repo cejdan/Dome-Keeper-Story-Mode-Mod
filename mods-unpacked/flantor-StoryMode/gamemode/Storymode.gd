@@ -318,7 +318,16 @@ func _end_won(title: String, subtitle: String) -> void:
 	_to_clients(_end_won.bind(title, subtitle))
 	GameWorld.handleGameWon()
 	Audio.stopBattleMusic()
+	# Vanilla's win music (#398). Audio.startEnding only plays from a silent
+	# music player: with a track on it fades that and calls itself again
+	# with a delay, and from then on it only ever reschedules. Since #368 the
+	# mining music can be on by now (the walk to the ship), so it fades here.
+	var player = Audio.get_node_or_null("Music")
+	if player != null and player.playing:
+		Audio.stopMusic(0.0, 2.0)
 	await get_tree().create_timer(2.5).timeout
+	if player != null and player.playing:
+		player.stop()
 	Audio.startEnding()
 	await get_tree().create_timer(4.0).timeout
 	var popup = load("res://content/gamemode/relichunt/RunFinishedPopup.tscn").instantiate()
