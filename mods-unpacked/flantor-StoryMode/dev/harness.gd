@@ -226,6 +226,14 @@ func _key(action: String, pressed: bool) -> void:
 		if ev is InputEventKey:
 			var e: InputEventKey = ev.duplicate()
 			e.pressed = pressed
+			# A real key press comes from the keyboard, device 0; a binding may
+			# be for every device (-1). The Infiltrator's jump (Space) reaches
+			# its processor only when the event is `ui_select` too
+			# (Keeper3InputProcessor.buttonEvent), and `ui_select`'s Space is
+			# bound for device 0 only: from device -1 the harness's jump never
+			# arrived (#364, `t297_keeper3`'s shaft climb).
+			if e.device < 0:
+				e.device = 0
 			Input.parse_input_event(e)
 			return
 	# An action bound to the mouse only (keeper3's rope, #297): its button, where

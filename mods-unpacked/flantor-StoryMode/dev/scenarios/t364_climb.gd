@@ -205,10 +205,10 @@ func _wall_jumps(h, k, r) -> Dictionary:
 			h.up(toward)
 			continue
 		slides += 1
-		# The wall jump (the jump as Keeper3InputProcessor hands it on: the
-		# harness's key events for keeper3_jump don't reach it unfocused).
-		k.justPressedUp = true
-		k.pressingUp = true
+		# The wall jump, by the jump key (it reaches the Infiltrator in a
+		# background window since the sweep's harness fix: keyboard events
+		# come from device 0).
+		h.down("keeper3_jump")
 		h.up(toward)
 		h.down(away)
 		await _frames(h, k, 6)
@@ -216,7 +216,7 @@ func _wall_jumps(h, k, r) -> Dictionary:
 		h.up(away)
 		h.down(toward)
 		await _frames(h, k, 10)
-		k.pressingUp = false
+		h.up("keeper3_jump")
 		best_y = minf(best_y, k.global_position.y)
 		h.up(toward)
 	h.up("ui_left")
