@@ -31,6 +31,7 @@ func run(h) -> void:
 	var dug = await shared(h, "dug", 200.0)
 	if not h.check("host dug the shaft", dug != null):
 		return
+	await h.until(func(): return _Maze.find() != null, 30.0)
 	var maze = _Maze.find()
 	var lava = Level.map.get_node("StoryLavaField")
 	var ocean: Dictionary = Level.map.tileData.get_meta("story_ocean")
@@ -45,7 +46,7 @@ func run(h) -> void:
 	var beat = await shared(h, "beat", 120.0)
 	var open: bool = await h.until(func(): return h.beat_box() != null, 10.0)
 	h.check("client: the beat after Velle opens here too", open)
-	await h.shot("client_beat")
+	await h.read_beat("client_velle_dead")
 	var reveal: bool = await h.until(func(): return maze.step == "reveal", 30.0)
 	h.check("client: the host's word starts the reveal here (play frozen)", reveal and GameWorld.paused, [maze.step, GameWorld.paused])
 	await h.wait(2.6)

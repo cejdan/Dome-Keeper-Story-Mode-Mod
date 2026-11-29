@@ -217,7 +217,7 @@ func _physics_process(delta: float) -> void:
 		last = trail[trail.size() - 1]
 		trail.append(kp)
 		dist.append(dist[dist.size() - 1] + kp.distance_to(last))
-	keeper_speed = float(keeper.currentSpeed()) if keeper.has_method("currentSpeed") else 60.0
+	keeper_speed = _speed_of(keeper, delta)
 	gap = trail_length() + kp.distance_to(trail[trail.size() - 1]) - float(heads[0])
 	if held:
 		queue_redraw()
@@ -248,7 +248,7 @@ func _physics_process(delta: float) -> void:
 # maze, #370, or round a loop anywhere): the tentacles know the way and leave
 # the detour out, as long as the lead tip has not gone into it yet. The trail
 # goes on from that old point.
-const CUT_NEAR := 30.0       # px: back at an old point
+const CUT_NEAR := 40.0       # px: back at an old point
 const CUT_MIN := 140.0       # px of trail a detour must be to be cut
 
 
@@ -282,6 +282,30 @@ func _cut_detour(kp: Vector2) -> void:
 	dist.resize(best + 1)
 	_sent = mini(_sent, best + 1)
 	cuts += 1
+
+
+# The hunted keeper's top speed (px/s), which the tips' speed is a share of.
+# The Engineer's and the Assessor's currentSpeed() is px/s (#161 tuned the
+# chase on them); the Infiltrator's and the Beastmaster's are in other units
+# (the Beastmaster's came out near 6,000, so the tips flew at ~10,000 px/s and
+# hit every frame, #370): theirs is the fastest they have been seen to move,
+# fading slowly, kept within REF_SPEED.
+const REF_SPEED := [70.0, 200.0]
+var _ref_speed: float = 0.0
+var _ref_pos := Vector2.INF
+var _ref_k = null
+
+
+func _speed_of(keeper, delta: float) -> float:
+	if keeper.has_method("currentSpeed") and keeper.techId in ["keeper1", "keeper2"]:
+		return float(keeper.currentSpeed())
+	if _ref_k != keeper:
+		_ref_k = keeper
+		_ref_pos = keeper.global_position
+	var v: float = keeper.global_position.distance_to(_ref_pos) / maxf(delta, 0.001)
+	_ref_pos = keeper.global_position
+	_ref_speed = maxf(_ref_speed * exp(-delta / 20.0), minf(v, float(REF_SPEED[1])))
+	return clampf(_ref_speed, float(REF_SPEED[0]), float(REF_SPEED[1]))
 
 
 func _touch() -> void:

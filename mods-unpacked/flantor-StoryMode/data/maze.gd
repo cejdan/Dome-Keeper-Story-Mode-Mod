@@ -31,6 +31,8 @@ const TOP_CLEAR := 3
 # zig-zags, and the way on is out of sight from the gap below).
 const GAP_TILES := [3, 4]
 const GAP_SHIFT := [9, 24]
+# The first gap stays nearer the lair's entries (the way there is over lava).
+const FIRST_GAP_SHIFT := [5, 11]
 # Poles: a stalk (a vertical tentacle from the floor) beside each gap, rising
 # POLE_OVER rows over its rib: a wall to wall-jump and claw up through the gap
 # and hop onto the rib from. Short, so the corridor over it stays open both ways.
@@ -53,6 +55,7 @@ const ENTRY_GAP := 2
 # Shape: segments about SEG px long, tapering from the root to the tip, a
 # rounded tip knuckle (map/tentacle_rig.gd Pad).
 const SEG := 28.0
+const RIB_SEG := 40.0                    # ribs are near straight: longer segments, fewer bodies
 const RIB_WIDTH := [30.0, 16.0]
 const STALK_WIDTH := [34.0, 18.0]
 const PAD_WIDTH := 22.0

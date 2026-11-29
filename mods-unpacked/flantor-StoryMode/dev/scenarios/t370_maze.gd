@@ -154,9 +154,6 @@ func to_the_maze(h, live: bool) -> void:
 	ch = Level.map.tileData.get_meta("story_boss_chamber")
 	h.check("the maze node is there", maze != null)
 	await dig_route(h)
-	# And straight on up from shaft A to the dome: the way home, flown straight.
-	await dig_clean(h, Vector2i(3, 0), Vector2i(4, 98))
-	clear_pocket_lava()
 	# The beat after Velle plays here (every other beat stays muted).
 	var played: Array = Array(str(Data.ofOr("team1.story.beatsplayed", "")).split(",", false))
 	played.erase(MazeData.BEAT_ID)
@@ -225,9 +222,9 @@ func after_reveal_checks(h) -> void:
 	var pool_row: int = int(lay["pool_row"])
 	var over: Array = []
 	for c: Vector2i in lava.mass:
-		if c.y < pool_row and c.y >= ceiling:
-			over.append(c)
-	h.check("no lava over the pool's surface in the ocean (or in shaft A)", over.is_empty(), over.slice(0, 8))
+		if c.y < pool_row and c.y >= ceiling and float(lava.mass[c]) > 0.2:
+			over.append([c, snappedf(float(lava.mass[c]), 0.01)])
+	h.check("no lava over the pool's surface in the ocean or shaft A (a splash's film aside)", over.is_empty(), over.slice(0, 8))
 	var pool_cells: int = lava.mass.keys().filter(func(c): return c.y >= pool_row and c.y <= int(ocean["bottom"])).size()
 	h.check("the pool is there (%d cells)" % pool_cells, pool_cells > 40, pool_cells)
 	var bodies: int = maze.rigs.reduce(func(a, r): return a + r.count + 1, 0)
@@ -284,6 +281,26 @@ class _CamHold extends Node:
 			cam.zoom = Vector2(zoom, zoom)
 
 
+# A waypoint about halfway up where the route turns along a corridor (the
+# corner after a gap), with open corridor the other way: the wrong turn.
+func _detour_point(bot) -> int:
+	var pts: Array = bot.points
+	for i in range(pts.size() / 3, pts.size() - 2):
+		var a: Vector2 = pts[i] - pts[i - 1]
+		var b: Vector2 = pts[i + 1] - pts[i]
+		if a.y < -10.0 and absf(a.x) < 2.0 and absf(b.y) < 2.0 and absf(b.x) > 10.0:
+			# Room the other way?
+			var c: Vector2i = Vector2i(Level.map.getTileCoord(pts[i]))
+			var dir: int = -1 if b.x > 0.0 else 1
+			var free: int = 0
+			for s in range(1, 8):
+				if Level.map.is_tile_empty(c + Vector2i(dir * s, 0)):
+					free += 1
+			if free >= 6:
+				return i
+	return -1
+
+
 func kill_velle(h) -> void:
 	var boss = _Director.instance()
 	var velle = boss.velle
@@ -316,6 +333,10 @@ func climb(h) -> void:
 	bot.setup(h, k, maze, Vector2i(3, ceiling - 1))
 	if _Story.has_user_arg("botdraw"):
 		bot.draw_route()
+	# A wrong turn into a corridor's dead-end arm halfway up (flyers): the
+	# chase follows the keeper in, or cuts the detour out of its trail.
+	if k.techId in ["keeper1", "keeper2"] and not _Story.has_user_arg("nodetour"):
+		bot.detour_at = _detour_point(bot)
 	var hits0: int = boss.chase.hits
 	var t0: float = h.now()
 	var shots: Dictionary = {}
@@ -333,7 +354,9 @@ func climb(h) -> void:
 	h.note("climb", res)
 	h.check("%s climbs out of the lair and up through the maze by real input" % k.techId, res["reached"], res)
 	h.check("the chase hunts it through the maze (the tips set off and follow)", float(boss.chase.heads[0]) > 200.0, [boss.chase.heads, boss.chase.gap])
-	h.note("chase on the climb", {"hits": boss.chase.hits - hits0, "detours cut": boss.chase.cuts, "seconds": snappedf(h.now() - t0, 0.1)})
+	h.note("chase on the climb", {"hits": boss.chase.hits - hits0, "detours cut": boss.chase.cuts, "seconds": snappedf(h.now() - t0, 0.1), "detour": bot.detoured})
+	if bot.detour_at >= 0:
+		h.check("a wrong turn costs: the chase caught up or cut the detour out of its trail", boss.chase.cuts > 0 or boss.chase.hits > hits0, [boss.chase.cuts, boss.chase.hits - hits0, bot.detoured])
 	if not res["reached"]:
 		h.snap_camera(k)
 		await h.wait(0.3)

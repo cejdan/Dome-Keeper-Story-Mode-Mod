@@ -316,7 +316,8 @@ func _build(ext: float) -> void:
 		r.base = _w(t["root"])
 		r.base_angle = float(t["angle"])
 		var length: float = float(t["len"]) * T
-		r.count = maxi(3, int(round((length - MazeData.PAD_HEIGHT) / MazeData.SEG)))
+		var seg: float = MazeData.RIB_SEG if t["kind"] == "rib" else MazeData.SEG
+		r.count = maxi(3, int(round((length - MazeData.PAD_HEIGHT) / seg)))
 		r.seg_len = (length - MazeData.PAD_HEIGHT) / float(r.count)
 		r.width0 = float(t["w0"])
 		r.width1 = float(t["w1"])
@@ -414,10 +415,20 @@ func _play_ready() -> bool:
 
 # A rig poses (moves its bodies) only while a keeper is near its reach or a
 # view shows it; far ones hold still.
+#
+# A body collides only near a keeper this instance moves (each keeper moves on
+# its own instance; a far one still waves and draws): COLLIDE_TILES round each.
+const COLLIDE_TILES := 6.0
+
+
 func _refresh_near() -> void:
-	var keepers: Array = Keepers.getAll()
+	var keepers: Array = _Story.local_keepers()
 	var views: Array = _Story.view_rects(T)
 	var grow: float = MazeData.NEAR_TILES * T
+	var rects: Array = []
+	for k in keepers:
+		if k != null and is_instance_valid(k):
+			rects.append(Rect2(k.global_position, Vector2.ZERO).grow(COLLIDE_TILES * T))
 	for i in rigs.size():
 		var b: Rect2 = _bounds[i]
 		var on: bool = false
@@ -432,6 +443,8 @@ func _refresh_near() -> void:
 					on = true
 					break
 		rigs[i].active = on
+		rigs[i].collide_rects = rects
+		rigs[i].collide_filter = true
 
 
 # How many rigs pose now (playtests and the frame meter).

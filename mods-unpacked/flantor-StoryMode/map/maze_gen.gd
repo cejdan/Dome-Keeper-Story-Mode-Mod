@@ -17,6 +17,9 @@ extends RefCounted
 #   dividers more stalks of random heights that cut corridors into pockets.
 #   giants   the two great ocean tentacles (#364), slumped to a share of their
 #            height: the tallest stalks.
+#   posts    a short stalk just outside each pair of chamber entries, a row
+#            out of the pool: the climb out of the lava for clawing and
+#            wall-jumping keepers.
 # Tentacles may cross (the horror's arms are tangled): a rib that ends near a
 # stalk is grown on through it, so every joint is closed for good.
 #
@@ -152,6 +155,18 @@ static func _candidate(f: Funnel, giants: Array, rng: RandomNumberGenerator) -> 
 		t["full_rows"] = full
 		tents.append(t)
 		stalk_xs.append(int(g["x"]))
+	# Posts: a short stalk just outside each pair of chamber entries, rising a
+	# row out of the pool: something to claw or wall-jump up out of the lava
+	# as a keeper leaves the lair (unless a great tentacle stands there).
+	for side in [-1, 1]:
+		var px: int = (f.entries.min() - MazeData.ENTRY_GAP - 1) if side < 0 else (f.entries.max() + MazeData.ENTRY_GAP + 1)
+		var pr: int = f.root_row(px)
+		if _crowded(stalk_xs, px, 4) or pr <= f.pool_row:
+			continue
+		var post: Dictionary = _stalk(px, pr, f.pool_row - 1, "post")
+		if _clear_of_rock(f, post):
+			tents.append(post)
+			stalk_xs.append(px)
 	# Rib rows, bottom up.
 	var ribs: Array = []
 	var r: int = f.pool_row - MazeData.FIRST_RIB
@@ -180,7 +195,8 @@ static func _candidate(f: Funnel, giants: Array, rng: RandomNumberGenerator) -> 
 		var centre: float = (cur_lo + cur_hi) * 0.5
 		var pick: Array = []
 		var w: int = int(MazeData.GAP_TILES[rng.randi_range(0, MazeData.GAP_TILES.size() - 1)]) + 2
-		var want: float = rng.randf_range(float(MazeData.GAP_SHIFT[0]), float(MazeData.GAP_SHIFT[1]))
+		var shifts: Array = MazeData.FIRST_GAP_SHIFT if k == 0 else MazeData.GAP_SHIFT
+		var want: float = rng.randf_range(float(shifts[0]), float(shifts[1]))
 		# Mostly the other way from the last step: the climb zig-zags.
 		var flip: float = (-last_dir if rng.randf() < 0.75 else last_dir) if last_dir != 0.0 else (-1.0 if rng.randf() < 0.5 else 1.0)
 		var best_cost: float = INF
@@ -213,7 +229,13 @@ static func _candidate(f: Funnel, giants: Array, rng: RandomNumberGenerator) -> 
 						has_wall = true
 				if not has_wall:
 					var pr: int = f.root_row(px)
-					if pr <= rr + 2 or _near_entry(f, px, pr) or _crowded(stalk_xs, px, 4):
+					# A post in the way gives up its place to the pole (which
+					# does its job too).
+					var xs: Array = stalk_xs.duplicate()
+					for t: Dictionary in tents:
+						if t["kind"] == "post" and absi(int(t["x"]) - px) < 4:
+							xs.erase(int(t["x"]))
+					if pr <= rr + 2 or _near_entry(f, px, pr) or _crowded(xs, px, 4):
 						continue
 					pole = _stalk(px, pr, maxi(top_rib, rr - MazeData.POLE_OVER), "pole")
 					if not _clear_of_rock(f, pole):
@@ -232,8 +254,13 @@ static func _candidate(f: Funnel, giants: Array, rng: RandomNumberGenerator) -> 
 		spans.append(pick[2])
 		gaps.append([pick[0], pick[1]])
 		if not (pick[3] as Dictionary).is_empty():
+			var px: int = int(pick[3]["x"])
+			for t: Dictionary in tents.duplicate():
+				if t["kind"] == "post" and absi(int(t["x"]) - px) < 4:
+					tents.erase(t)
+					stalk_xs.erase(int(t["x"]))
 			tents.append(pick[3])
-			stalk_xs.append(int(pick[3]["x"]))
+			stalk_xs.append(px)
 		last_dir = signf(float(pick[0] + pick[1]) * 0.5 - centre)
 		cur_lo = pick[0]
 		cur_hi = pick[1]

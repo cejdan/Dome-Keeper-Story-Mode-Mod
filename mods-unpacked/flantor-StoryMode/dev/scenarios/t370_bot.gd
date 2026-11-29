@@ -24,6 +24,9 @@ var points: Array = []         # waypoints, global
 var stage: String = "lair"
 var best_y: float = INF
 var log: Array = []
+var detour_at: int = -1         # flyers: at this waypoint, a wrong turn first (a dead end's arm)
+var detour_s: float = 1.4
+var detoured: Dictionary = {}
 
 
 func setup(p_h, p_k, p_maze, p_shaft: Vector2i) -> void:
@@ -51,6 +54,15 @@ func setup(p_h, p_k, p_maze, p_shaft: Vector2i) -> void:
 				cur = Vector2i(e, f.bottom)
 				entry = e
 				break
+	# Already in the maze (a load mid-climb): from where it is.
+	var near_kc: Vector2i = Vector2i(-99999, 0)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var c: Vector2i = kc + Vector2i(dx, dy)
+			if g.inside(c.x, c.y) and d[g.idx(c.x, c.y)] >= 0 and kc.y < f.bottom - 1:
+				near_kc = c
+	if near_kc.x != -99999:
+		cur = near_kc
 	cells = []
 	if kc.y > f.floor_top:
 		cells.append(Vector2i(entry, kc.y))
@@ -126,6 +138,21 @@ func follow(pts: Array, tick: Callable, timeout: float, reach: float = 9.0) -> D
 		var tgt: Vector2 = pts[i]
 		var dv: Vector2 = tgt - p
 		if dv.length() < reach or (i < pts.size() - 1 and _past(p, i, pts)):
+			if i == detour_at and not detoured.has(i) and i + 1 < pts.size():
+				# The wrong way along the corridor, then back.
+				detoured[i] = {"from": Vector2i(Level.map.getTileCoord(p))}
+				_release_all()
+				held.clear()
+				var away: String = "ui_left" if pts[i + 1].x > p.x else "ui_right"
+				h.down(away)
+				var t1: float = h.now()
+				while h.now() - t1 < detour_s:
+					await h.get_tree().physics_frame
+					tick.call("detour", float(i) / float(pts.size()))
+				h.up(away)
+				detoured[i]["to"] = Vector2i(Level.map.getTileCoord(k.global_position))
+				best_d = INF
+				continue
 			i += 1
 			best_d = INF
 			stuck_t = 0.0
@@ -189,11 +216,15 @@ func run_route(tick: Callable, timeout: float) -> Dictionary:
 	return await follow(points, tick, timeout)
 
 
-# Up shaft A, dug straight on to the dome.
+# Up shaft A to its top by real input; then (the winding mine route is #161's
+# and #369's to test) put at the top of shaft C, just under the dome, and
+# into the dome by real input.
 func fly_home(tick: Callable, timeout: float) -> bool:
-	var pts: Array = [Vector2(3.5, -1.0)]
-	var w: Array = pts.map(func(c): return Level.map.getTilePos(Vector2.ZERO) + c * T)
+	var w: Array = [Level.map.getTilePos(Vector2(3.5, 100.0))]
 	var res: Dictionary = await follow(w, func(_s, _f): tick.call(), timeout, 14.0)
+	log.append({"shaft A": res})
+	await h.teleport_tile(Vector2i(0, 3), k)
+	await h.wait(0.3)
 	h.down("ui_up")
 	var home: bool = await h.until(func():
 		tick.call()
@@ -203,93 +234,196 @@ func fly_home(tick: Callable, timeout: float) -> bool:
 
 
 # --- the Infiltrator ---------------------------------------------------------------
-# It has no jetpack: it climbs by throwing its hook at a body or rock above and
-# reeling in (holding up), and by wall jumps. The harness's keeper3_jump key
-# doesn't reach it in a background window, so the jump is handed on the way
-# Keeper3InputProcessor does (t364_climb). Each waypoint above: hook something
-# solid up near it; level ones: walk.
+# It has no jetpack: it climbs by wall jumps (on a stalk beside the way, or
+# rock) and its hook (thrown at a body or rock over the way, reeled in by
+# holding up). The harness's keeper3_jump key doesn't reach it in a background
+# window, so the jump is handed on the way Keeper3InputProcessor does
+# (t364_climb). The route as legs: each climb up to its top row, each level
+# run walked.
 
 func _infiltrator(tick: Callable, timeout: float) -> Dictionary:
-	var i: int = 0
+	# The way as climbs and walks: each run of route cells going up is a climb
+	# (to the top cell's row), each level run a walk.
+	var legs: Array = []
+	var i0: int = 0
+	while i0 < cells.size() - 1:
+		var up: bool = cells[i0 + 1].y < cells[i0].y
+		var j: int = i0 + 1
+		while j < cells.size() - 1 and (cells[j + 1].y < cells[j].y) == up and (up or cells[j + 1].y == cells[j].y):
+			j += 1
+		legs.append({"up": up, "from": cells[i0], "to": cells[j]})
+		i0 = j
 	var t0: float = h.now()
-	var throws: int = 0
-	var hits: int = 0
-	var fails: int = 0
-	while i < points.size() and h.now() - t0 < timeout:
-		var p: Vector2 = k.global_position
-		tick.call(stage, float(i) / float(points.size()))
-		var tgt: Vector2 = points[i]
-		var dv: Vector2 = tgt - p
-		if dv.length() < 16.0 or (i < points.size() - 1 and _past(p, i, points)):
-			i += 1
-			fails = 0
-			continue
-		if dv.y < -20.0:
-			# Up: hook a body or rock above, toward the waypoint, and reel in.
-			var aim: Vector2 = _hook_target(p, tgt)
-			if is_instance_valid(k.hook):
-				k.releaseHookInput()
-				await _frames(2)
-			# A jump first (the hook goes further from the air).
+	var done: int = 0
+	var jumps: int = 0
+	var hooks: int = 0
+	var notes: Array = []
+	for leg: Dictionary in legs:
+		if h.now() - t0 > timeout:
+			break
+		tick.call(stage, float(done) / float(legs.size()))
+		var to_w: Vector2 = Level.map.getTilePos(Vector2(leg["to"]))
+		if leg["up"]:
+			var ok: bool = false
+			for attempt in 3:
+				var r: Dictionary = await _climb_to(to_w, tick, t0, timeout)
+				jumps += int(r["jumps"])
+				hooks += int(r["hooks"])
+				if r["ok"]:
+					ok = true
+					break
+			if not ok:
+				notes.append({"stuck climbing to": leg["to"], "at": Vector2i(Level.map.getTileCoord(k.global_position))})
+				break
+		else:
+			if not await _walk_to(to_w.x, tick):
+				notes.append({"stuck walking to": leg["to"], "at": Vector2i(Level.map.getTileCoord(k.global_position))})
+				break
+		done += 1
+		_update_stage()
+		best_y = minf(best_y, k.global_position.y)
+	if is_instance_valid(k.hook):
+		k.releaseHookInput()
+	_release_all()
+	var reached: bool = done >= legs.size()
+	return {"reached": reached, "legs": done, "of": legs.size(), "seconds": snappedf(h.now() - t0, 0.1), "stage": stage, "wall jumps": jumps, "hooks": hooks,
+		"at": Vector2i(Level.map.getTileCoord(k.global_position)), "rose rows": snappedf((points[0].y - best_y) / T, 0.1), "notes": notes}
+
+
+# Walks (with a hop when blocked) to x.
+func _walk_to(x: float, tick: Callable) -> bool:
+	var side: String = "ui_left" if x < k.global_position.x else "ui_right"
+	h.down(side)
+	var last_x: float = k.global_position.x
+	var still: int = 0
+	var ok: bool = false
+	for f in 600:
+		await h.get_tree().physics_frame
+		tick.call(stage, 0.0)
+		if (x - k.global_position.x) * (1.0 if side == "ui_right" else -1.0) < 4.0:
+			ok = true
+			break
+		if absf(k.global_position.x - last_x) < 0.3:
+			still += 1
+			if still % 20 == 19:
+				k.justPressedUp = true
+				k.pressingUp = true
+				await _frames(10)
+				k.pressingUp = false
+		else:
+			still = 0
+		last_x = k.global_position.x
+		if still > 150:
+			break
+	h.up(side)
+	return ok
+
+
+# Up to `to` (its row): wall jumps on the nearest wall (a stalk beside the way,
+# or rock), else the hook at something over it.
+func _climb_to(to: Vector2, tick: Callable, t0: float, timeout: float) -> Dictionary:
+	var jumps: int = 0
+	var hooks: int = 0
+	for n in 24:
+		if k.global_position.y < to.y + 6.0:
+			# Up: onto the floor beside it (the rib top), toward the way on.
+			return {"ok": true, "jumps": jumps, "hooks": hooks}
+		if h.now() - t0 > timeout:
+			break
+		tick.call(stage, 0.0)
+		var wall: int = _wall_side(to)
+		if wall != 0:
+			var toward: String = "ui_right" if wall > 0 else "ui_left"
+			var away: String = "ui_left" if wall > 0 else "ui_right"
+			h.down(toward)
+			# Off the floor first: a wall slide starts in the air.
 			if k.is_on_floor():
 				k.justPressedUp = true
 				k.pressingUp = true
 				await _frames(8)
 				k.pressingUp = false
-			k.networkThrowHook((aim - k.global_position).normalized(), k.global_position)
-			throws += 1
-			var hit: bool = await h.until(func(): return k.hook != null and is_instance_valid(k.hook) and k.hook.has_hit, 0.8)
-			if hit:
-				hits += 1
-			h.down("ui_up")
-			var y0: float = k.global_position.y
-			for f in 50:
+			var sliding: bool = false
+			for f in 30:
 				await _frames(1)
-				tick.call(stage, float(i) / float(points.size()))
-			h.up("ui_up")
-			# Hanging under it: swing toward the waypoint and jump off.
-			if k.chainHanging:
-				var side: String = "ui_left" if tgt.x < k.global_position.x else "ui_right"
-				h.down(side)
-				await _frames(4)
+				if k.wallSlideActive:
+					sliding = true
+					break
+			if sliding:
 				k.justPressedUp = true
 				k.pressingUp = true
+				h.up(toward)
+				h.down(away)
+				await _frames(6)
+				h.up(away)
+				h.down(toward)
 				await _frames(10)
 				k.pressingUp = false
-				await _frames(14)
-				h.up(side)
-			if k.global_position.y > y0 - 6.0:
-				fails += 1
-			else:
-				fails = 0
-		else:
-			# Level or down: walk (or drop) toward it.
-			var side: String = "ui_left" if dv.x < 0.0 else "ui_right"
+				h.up(toward)
+				jumps += 1
+				continue
+			h.up(toward)
+		# The hook, at something solid over the target.
+		if is_instance_valid(k.hook):
+			k.releaseHookInput()
+			await _frames(2)
+		var aim: Vector2 = _hook_target(k.global_position, to)
+		if k.is_on_floor():
+			k.justPressedUp = true
+			k.pressingUp = true
+			await _frames(8)
+			k.pressingUp = false
+		k.networkThrowHook((aim - k.global_position).normalized(), k.global_position)
+		hooks += 1
+		await h.until(func(): return k.hook != null and is_instance_valid(k.hook) and k.hook.has_hit, 0.8)
+		h.down("ui_up")
+		await _frames(45)
+		h.up("ui_up")
+		if k.chainHanging:
+			var side: String = "ui_left" if to.x < k.global_position.x else "ui_right"
 			h.down(side)
-			var moved: float = k.global_position.x
-			for f in 20:
-				await _frames(1)
-				if absf(points[i].x - k.global_position.x) < 6.0:
-					break
+			await _frames(4)
+			k.justPressedUp = true
+			k.pressingUp = true
+			await _frames(10)
+			k.pressingUp = false
+			await _frames(16)
 			h.up(side)
-			if absf(k.global_position.x - moved) < 2.0:
-				fails += 1
-				# Blocked: a small jump over it.
-				k.justPressedUp = true
-				k.pressingUp = true
-				h.down(side)
-				await _frames(12)
-				k.pressingUp = false
-				h.up(side)
-		_update_stage()
-		best_y = minf(best_y, k.global_position.y)
-		if fails > 14:
-			break
-	if is_instance_valid(k.hook):
-		k.releaseHookInput()
-	_release_all()
-	return {"reached": i >= points.size(), "waypoint": i, "of": points.size(), "seconds": snappedf(h.now() - t0, 0.1), "stage": stage, "throws": throws, "hook hits": hits,
-		"at": Vector2i(Level.map.getTileCoord(k.global_position)), "rose rows": snappedf((points[0].y - best_y) / T, 0.1)}
+	return {"ok": k.global_position.y < to.y + 6.0, "jumps": jumps, "hooks": hooks}
+
+
+# Which side a wall to climb is on, near the keeper and reaching up toward
+# `to`: a maze stalk's body, a great tentacle's, or rock (1 right, -1 left, 0 none).
+func _wall_side(to: Vector2) -> int:
+	var p: Vector2 = k.global_position
+	var best: float = 3.2 * T
+	var side: int = 0
+	var bodies: Array = []
+	for r in maze.rigs:
+		if absf(r.base_angle + PI / 2.0) < 0.2:
+			bodies.append_array(r.bodies())
+	var ot = Level.map.get_node_or_null("StoryOceanTentacles")
+	if ot != null:
+		for r in ot.rigs:
+			bodies.append_array(r.bodies())
+	for b in bodies:
+		if not b.visible:
+			continue
+		var bp: Vector2 = b.global_position
+		if bp.y > p.y + 12.0 or bp.y < p.y - 50.0:
+			continue
+		var dx: float = bp.x - p.x
+		if absf(dx) < best:
+			best = absf(dx)
+			side = 1 if dx > 0.0 else -1
+	if side != 0:
+		return side
+	var c: Vector2i = Vector2i(Level.map.getTileCoord(p))
+	for d in [1, 2]:
+		if not Level.map.is_tile_empty(c + Vector2i(d, 0)):
+			return 1
+		if not Level.map.is_tile_empty(c + Vector2i(-d, 0)):
+			return -1
+	return 0
 
 
 func _update_stage() -> void:
