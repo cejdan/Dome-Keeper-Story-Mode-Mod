@@ -70,10 +70,18 @@ func _process(_delta: float) -> void:
 			map.add_child(seal)
 		else:
 			seal.free()
-		# The ship (#368): held in the ocean by a third tentacle, set down by
-		# the dome at the last chain, boarded there. At the anchors' and the
-		# tentacles' z (7, over the lava and its glow) but before them in the
-		# tree, so they stay in front of it.
+		# The deep-cave backdrop behind the ocean (#391): the far ship is
+		# drawn in it, between its back and front layers (absolute z).
+		var backdrop = load(_Story.MOD_DIR + "endgame/cave_backdrop.gd").new()
+		if backdrop.setup(map):
+			map.add_child(backdrop)
+		else:
+			backdrop.free()
+		# The ship (#368): held far back in the backdrop by a giant tentacle
+		# (#391), set down by the dome at the last chain, boarded there. At
+		# the anchors' and the tentacles' z (7, over the lava and its glow)
+		# but before them in the tree, so they stay in front of it once the
+		# cutscene brings it forward.
 		var ship = load(_Story.MOD_DIR + "endgame/ship.gd").new()
 		if ship.setup(map):
 			map.add_child(ship)

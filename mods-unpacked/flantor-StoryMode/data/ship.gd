@@ -36,6 +36,31 @@ const SOAK_PX := 18.0                      # px under the surface to fully soake
 const DEPTH_TINT := Color(0.55, 0.16, 0.10)
 const DEPTH_MIX := 0.18
 
+# --- far back, in the deep-cave backdrop (#391) --------------------------------------
+# Before the last chain the coil and the ship are drawn FAR_SCALE of their
+# size, behind the lava and the play area, in the backdrop (endgame/
+# cave_backdrop.gd): the ship's middle FAR_Y px under the ocean ceiling's
+# bottom, over the chamber's middle; the coil rises out of the far lava sea's
+# horizon (data/cave_backdrop.gd ART_HZ) and fades into it within FAR_FADE_PX.
+# Hazed toward the backdrop's dark: FAR_TINT mixed in by FAR_MIX (the ship)
+# and the skin's depth FAR_SKIN_DEPTH, darkened by FAR_SKIN_TONE (the coil).
+const FAR_SCALE := 0.3
+const FAR_Y := 42.0
+const FAR_FADE_PX := 5.0
+const FAR_TINT := Color(0.30, 0.20, 0.42)
+const FAR_MIX := 0.4
+const FAR_SKIN_DEPTH := 1.0
+const FAR_SKIN_TINT := Color(0.24, 0.15, 0.36)
+const FAR_SKIN_TONE := -0.10
+# At the last chain (#367's cutscene, ship.take_over()) the far coil brings
+# the ship forward out of the backdrop over FORWARD_S: it grows to full size
+# while it swings down to FORWARD_TO (from ocean_home, the old foreground
+# spot over the lava), nose up to FORWARD_TILT; then it drags it under.
+const FORWARD_S := 1.6
+const FORWARD_TO := Vector2(0.0, -24.0)
+const FORWARD_ARC_PX := 26.0               # it lifts this much on the way, then comes down
+const FORWARD_TILT := -0.22
+
 # --- the placeholder move (until #367's cutscene) -----------------------------------
 # At the last chain: the coil drags the ship under the lava (OCEAN_SINK_S),
 # then the ground beside the dome cracks and the ship is pushed up out of it
