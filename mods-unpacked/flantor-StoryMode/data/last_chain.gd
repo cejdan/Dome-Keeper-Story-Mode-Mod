@@ -27,12 +27,17 @@ const GLINTS_PER_S := 26.0
 const BURROW_LEAD := 0.06         # the head runs this share of the way ahead of the camera
 
 # --- at the dome --------------------------------------------------------------------
-# The shot: its middle SHOT_LEFT px left of the dome's middle (the surface's
-# backdrop ends not far past the ship: a shot further left shows its edge),
-# SHOT_W x SHOT_H world px at least, the ground SHOT_DROP px under its middle,
-# at most SHOT_MAX_ZOOM.
+# The shot (#401): the action runs from SHOT_LEFT_REACH px left of the hole
+# (the ship's tail at the break-out, about 125 px, and a margin) to
+# SHOT_RIGHT_REACH px right of the dome's middle. A view wide enough for it
+# puts its left edge there (the HUD off the hole; the surface's backdrop ends
+# not far past it, so a shot further left shows its edge) and shows the extra
+# on the dome's side; a narrower one is centred on it. SHOT_W (or the action,
+# if wider) x SHOT_H world px at least, the ground SHOT_DROP px under its
+# middle, at most SHOT_MAX_ZOOM.
 const HOLE_BACK := 110.0          # the hole: this far left of where the ship stands (under its tail)
-const SHOT_LEFT := 75.0
+const SHOT_LEFT_REACH := 150.0
+const SHOT_RIGHT_REACH := 110.0
 const SHOT_W := 640.0
 const SHOT_H := 420.0
 const SHOT_DROP := 150.0
