@@ -1,4 +1,4 @@
-extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
+﻿extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 135: a falling lava stream is drawn attached to the lava it pours
 # from, the flow is goopy (it necks down and breaks into drops as it thins),
@@ -74,9 +74,12 @@ func run(h) -> void:
 	field.sources.clear()
 
 	# Somewhere with solid rock all round, turned to plain rock, then the cavern.
+	# (The search reached rows 24..59 and columns -12..5 until the sweep after
+	# End game 2.0: on seed 12345 small pockets now break every 19 x 11 window
+	# there, so it looks wider and deeper, nearest rows first.)
 	var found: bool = false
-	for oy in range(24, 60):
-		for ox in range(-12, 6):
+	for oy in range(24, 160):
+		for ox in range(-30, 24):
 			if not found and _fits(ox, oy):
 				OX = ox
 				OY = oy
