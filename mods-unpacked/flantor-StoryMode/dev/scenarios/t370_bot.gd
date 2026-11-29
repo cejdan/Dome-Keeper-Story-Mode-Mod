@@ -236,10 +236,9 @@ func fly_home(tick: Callable, timeout: float) -> bool:
 # --- the Infiltrator ---------------------------------------------------------------
 # It has no jetpack: it climbs by wall jumps (on a stalk beside the way, or
 # rock) and its hook (thrown at a body or rock over the way, reeled in by
-# holding up). The harness's keeper3_jump key doesn't reach it in a background
-# window, so the jump is handed on the way Keeper3InputProcessor does
-# (t364_climb). The route as legs: each climb up to its top row, each level
-# run walked.
+# holding up). The jump is the real keeper3_jump key (it reaches the
+# Infiltrator since the #363 sweep's harness fix). The route as legs: each
+# climb up to its top row, each level run walked.
 
 func _infiltrator(tick: Callable, timeout: float) -> Dictionary:
 	# The way as climbs and walks: each run of route cells going up is a climb
@@ -306,10 +305,9 @@ func _walk_to(x: float, tick: Callable) -> bool:
 		if absf(k.global_position.x - last_x) < 0.3:
 			still += 1
 			if still % 20 == 19:
-				k.justPressedUp = true
-				k.pressingUp = true
+				h.down("keeper3_jump")
 				await _frames(10)
-				k.pressingUp = false
+				h.up("keeper3_jump")
 		else:
 			still = 0
 		last_x = k.global_position.x
@@ -338,10 +336,9 @@ func _climb_to(to: Vector2, tick: Callable, t0: float, timeout: float) -> Dictio
 			h.down(toward)
 			# Off the floor first: a wall slide starts in the air.
 			if k.is_on_floor():
-				k.justPressedUp = true
-				k.pressingUp = true
+				h.down("keeper3_jump")
 				await _frames(8)
-				k.pressingUp = false
+				h.up("keeper3_jump")
 			var sliding: bool = false
 			for f in 30:
 				await _frames(1)
@@ -349,15 +346,14 @@ func _climb_to(to: Vector2, tick: Callable, t0: float, timeout: float) -> Dictio
 					sliding = true
 					break
 			if sliding:
-				k.justPressedUp = true
-				k.pressingUp = true
+				h.down("keeper3_jump")
 				h.up(toward)
 				h.down(away)
 				await _frames(6)
 				h.up(away)
 				h.down(toward)
 				await _frames(10)
-				k.pressingUp = false
+				h.up("keeper3_jump")
 				h.up(toward)
 				jumps += 1
 				continue
@@ -368,10 +364,9 @@ func _climb_to(to: Vector2, tick: Callable, t0: float, timeout: float) -> Dictio
 			await _frames(2)
 		var aim: Vector2 = _hook_target(k.global_position, to)
 		if k.is_on_floor():
-			k.justPressedUp = true
-			k.pressingUp = true
+			h.down("keeper3_jump")
 			await _frames(8)
-			k.pressingUp = false
+			h.up("keeper3_jump")
 		k.networkThrowHook((aim - k.global_position).normalized(), k.global_position)
 		hooks += 1
 		await h.until(func(): return k.hook != null and is_instance_valid(k.hook) and k.hook.has_hit, 0.8)
@@ -382,10 +377,9 @@ func _climb_to(to: Vector2, tick: Callable, t0: float, timeout: float) -> Dictio
 			var side: String = "ui_left" if to.x < k.global_position.x else "ui_right"
 			h.down(side)
 			await _frames(4)
-			k.justPressedUp = true
-			k.pressingUp = true
+			h.down("keeper3_jump")
 			await _frames(10)
-			k.pressingUp = false
+			h.up("keeper3_jump")
 			await _frames(16)
 			h.up(side)
 	return {"ok": k.global_position.y < to.y + 18.0, "jumps": jumps, "hooks": hooks}
