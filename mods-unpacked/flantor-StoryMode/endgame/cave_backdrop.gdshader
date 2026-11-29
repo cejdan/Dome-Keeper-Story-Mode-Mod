@@ -7,23 +7,19 @@ render_mode unshaded;
 // (near) over it. Every fragment samples its world pixel, so the art stays
 // crisp at any zoom.
 //
-// Parallax: the far and mid layers slide by a share of the view's offset from
-// the anchor (the far ship's x). The view's centre comes from this view's own
-// canvas transform, so each split-screen view gets its own parallax.
+// No parallax (#414: the user found the backdrop sliding against the rock
+// annoying): every layer is fixed to the world and scrolls 1:1 with the play
+// area, in every view. The layers repeat every tex_size.x px.
 // Life: the far tentacles sway a pixel or two, the lava pockets pulse, the
-// lava falls run, all on `clock`: pinned since #400 (the user found a moving
-// background distracting), so they keep the look of that moment; a clock < 0
-// runs them on the shader's TIME again.
+// lava falls run, all on `clock`: < 0 runs them on the shader's TIME (#414,
+// animated again), >= 0 pins them at that time (#400 had them still).
 
 uniform sampler2D far_tex : filter_nearest, repeat_enable;
 uniform sampler2D mid_tex : filter_nearest, repeat_enable;
 uniform sampler2D near_tex : filter_nearest, repeat_enable;
 uniform int layer = 0;                 // 0 back (far + mid), 1 front (near)
-uniform vec2 origin = vec2(0.0);       // world position of texture px (0, 0) at parallax 0
-uniform float anchor_x = 0.0;          // world x where the parallax is 0
+uniform vec2 origin = vec2(0.0);       // world position of texture px (0, 0)
 uniform vec2 tex_size = vec2(1024.0, 224.0);
-uniform float par_far = 0.34;
-uniform float par_mid = 0.17;
 uniform float hz = 110.0;              // texture rows: the far horizon,
 uniform float ll = 144.0;              // the near lava's surface
 uniform float top_fade = 26.0;
@@ -32,17 +28,14 @@ uniform float sway_px = 2.0;
 uniform float sway_speed = 0.45;
 uniform float pulse = 0.32;
 uniform float fall_speed = 16.0;
-uniform float clock = 0.0;             // the life's time: >= 0 pinned (still, #400), < 0 TIME
+uniform float clock = -1.0;            // the life's time: < 0 TIME (animated), >= 0 pinned there
 uniform float alpha = 1.0;             // the fade-in once seen
 uniform float dim = 0.0;               // 0..1 toward the dark (the drained ocean)
 
 varying vec2 world;
-varying flat float view_x;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
-	vec4 c = inverse(CANVAS_MATRIX) * inverse(SCREEN_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0);
-	view_x = c.x / c.w;
 }
 
 float hash(vec2 p) {
@@ -76,7 +69,6 @@ void fragment() {
 	vec2 wp = floor(world) + 0.5;
 	vec2 tp = wp - origin;
 	float ty = tp.y;
-	float dx = view_x - anchor_x;
 	float b = bayer(wp);
 	float a = alpha * clamp(ty / top_fade, 0.0, 1.0);
 	vec3 c;
@@ -84,7 +76,7 @@ void fragment() {
 		// The far layers stop just under the near lava, behind the shore.
 		float stop = 1.0 - clamp((ty - (ll + far_stop)) / 4.0, 0.0, 1.0);
 		a *= stop;
-		float fx = tp.x + floor(dx * par_far);
+		float fx = tp.x;
 		vec4 f = tex_at(far_tex, fx, ty);
 		c = f.rgb;
 		if (f.a < 0.4) {
@@ -95,7 +87,7 @@ void fragment() {
 			c *= throb(vec2(fx, ty));
 		}
 		// The giant tentacles far back, swaying more toward their tops.
-		float mx = tp.x + floor(dx * par_mid);
+		float mx = tp.x;
 		float up = clamp((hz - ty) / 70.0, 0.0, 1.0);
 		float sway = floor(sway_px * up * sin(now() * sway_speed + mx * 0.006 + ty * 0.02) + 0.5);
 		vec4 m = tex_at(mid_tex, mx + sway, ty);

@@ -11,7 +11,9 @@ extends Node2D
 # a near fringe of stalactites and a low shore. The ship the horror holds
 # (endgame/ship.gd) is drawn small and hazy in it, between the back and the
 # front layer, so it reads as far away and out of reach. Nothing here
-# collides or plays: two rects with one shader each, behind the rock.
+# collides or plays: two rects with one shader each, behind the rock. No
+# parallax (#414): it is fixed to the world, scrolling 1:1 with the rock; its
+# own life (sway, pulse, falls) runs on the shader's clock.
 #
 # The ocean's states: chained, the band shows it; the rising lava (#369)
 # floods the band and covers it; drained for the maze (#370), it shows over
@@ -36,7 +38,7 @@ var seen: bool = false
 var band_top: float = 0.0          # world y of the ocean ceiling's bottom
 var horizon_y: float = 0.0         # world y of the far sea's horizon
 var lava_y: float = 0.0            # world y of the near lava's surface
-var anchor_x: float = 0.0          # world x of the far ship (the parallax's zero)
+var anchor_x: float = 0.0          # world x of the far ship (the art's SHIP_X column)
 var rect: Rect2                    # where it is drawn (this node's space = the map's)
 var proc_us: int = 0
 
@@ -102,10 +104,7 @@ func _layer(n: String, shader: Shader, which: int, z: int, origin: Vector2, far:
 	mat.set_shader_parameter("near_tex", near)
 	mat.set_shader_parameter("layer", which)
 	mat.set_shader_parameter("origin", origin)
-	mat.set_shader_parameter("anchor_x", anchor_x)
 	mat.set_shader_parameter("tex_size", Vector2(BD.TEX_W, BD.TEX_H))
-	mat.set_shader_parameter("par_far", BD.PARALLAX_FAR)
-	mat.set_shader_parameter("par_mid", BD.PARALLAX_MID)
 	mat.set_shader_parameter("hz", float(BD.ART_HZ))
 	mat.set_shader_parameter("ll", float(BD.ART_LL))
 	mat.set_shader_parameter("top_fade", BD.TOP_FADE)
@@ -132,7 +131,6 @@ func _ready() -> void:
 	var g: Transform2D = get_global_transform()
 	for m in _mats:
 		m.set_shader_parameter("origin", g * Vector2(anchor_x - BD.ART_SHIP_X, band_top - BD.ART_BT))
-		m.set_shader_parameter("anchor_x", (g * Vector2(anchor_x, 0.0)).x)
 
 
 func _set_alpha(a: float) -> void:
