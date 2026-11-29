@@ -406,7 +406,7 @@ func _process(delta: float) -> void:
 
 func _play_ready() -> bool:
 	var stage = Level.stage
-	if stage == null or not (stage is LevelStage) or not stage.keeperInputStarted:
+	if stage == null or not ("keeperInputStarted" in stage) or not stage.keeperInputStarted:
 		return false
 	if SaveGame.currentLoadingSavegame or _Story.local_keeper() == null:
 		return false
