@@ -308,8 +308,9 @@ class _Body extends AnimatableBody2D:
 		if on == colliding:
 			return
 		colliding = on
-		# Off: no shapes in the broadphase and moved as a plain transform.
-		set_deferred("sync_to_physics", on)
+		# Off: no shapes in the broadphase; it still moves and draws. (Taking
+		# the body out of the space, or off sync_to_physics, makes it snap to a
+		# stale physics transform, the world's origin, when it comes back.)
 		for c in get_children():
 			if c is CollisionShape2D:
 				c.set_deferred("disabled", not on)

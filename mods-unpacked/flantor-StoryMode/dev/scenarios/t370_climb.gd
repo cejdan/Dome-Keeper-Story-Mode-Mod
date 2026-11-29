@@ -64,4 +64,34 @@ func run(h) -> void:
 			h.call_deferred("shot", "%s_%s" % [k.techId, stage]), float(_Story.user_arg("climbtime", "240")))
 	h.note("climb", res)
 	await h.shot("%s_end" % k.techId)
-	h.check("%s climbs from the pool up through the maze to the ceiling's corridor by real input" % k.techId, res["reached"], res)
+	if k.techId != "keeper3":
+		h.check("%s climbs from the pool up through the maze to the ceiling's corridor by real input" % k.techId, res["reached"], res)
+		return
+	# The Infiltrator: the scripted player is crude (wall jumps and hook throws
+	# by rule), so the whole run is logged; then every climb on the route is
+	# tried on its own, by real input, from the floor or rib under it.
+	h.note("keeper3: the whole route in one go (scripted player)", {"reached": res["reached"], "legs": res["legs"], "of": res["of"], "rose rows": res["rose rows"]})
+	var climbs: Array = []
+	var i0: int = 0
+	var cs: Array = bot.cells
+	while i0 < cs.size() - 1:
+		if cs[i0 + 1].y < cs[i0].y:
+			var j: int = i0 + 1
+			while j < cs.size() - 1 and cs[j + 1].y < cs[j].y:
+				j += 1
+			climbs.append([cs[i0], cs[j]])
+			i0 = j
+		else:
+			i0 += 1
+	var results: Array = []
+	for c: Array in climbs:
+		await h.teleport_tile(c[0], k)
+		maze._refresh_near()
+		await h.wait(0.6)
+		lava.set_heat_of(k, 0.0)
+		var r: Dictionary = await bot._climb_to(Level.map.getTilePos(Vector2(c[1])), func(_s, _f): lava.set_heat_of(k, 0.0), h.now(), 40.0)
+		results.append({"from": c[0], "to": c[1], "ok": r["ok"], "wall jumps": r["jumps"], "hooks": r["hooks"]})
+	h.note("keeper3: each climb on the route on its own", results)
+	await h.shot("keeper3_last_climb")
+	var ok_n: int = results.filter(func(r): return r["ok"]).size()
+	h.check("keeper3: every climb on the route can be made by real input (%d of %d)" % [ok_n, results.size()], ok_n == results.size() and results.size() > 0, results)

@@ -76,6 +76,11 @@ func run(h) -> void:
 	share("maze", {"rigs": base.maze.rigs.size(), "route": lay["route_len"], "try": lay["try"], "pool": lay["pool_row"]})
 	await h.shot("host_maze")
 	var boss = _Director.instance()
+	# The host's keeper waits in the maze: the chase is the client's test here.
+	boss.health.invulnerable = 9999.0
+	h.get_tree().process_frame.connect(func():
+		if boss.health != null and is_instance_valid(boss.health) and boss.health.hearts() < 3:
+			boss.health.refill())
 	var t_end: float = h.now() + 12.0
 	while h.now() < t_end:
 		await h.wait(1.0)

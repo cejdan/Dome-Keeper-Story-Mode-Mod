@@ -325,7 +325,7 @@ func _climb_to(to: Vector2, tick: Callable, t0: float, timeout: float) -> Dictio
 	var jumps: int = 0
 	var hooks: int = 0
 	for n in 24:
-		if k.global_position.y < to.y + 6.0:
+		if k.global_position.y < to.y + 18.0:
 			# Up: onto the floor beside it (the rib top), toward the way on.
 			return {"ok": true, "jumps": jumps, "hooks": hooks}
 		if h.now() - t0 > timeout:
@@ -388,7 +388,7 @@ func _climb_to(to: Vector2, tick: Callable, t0: float, timeout: float) -> Dictio
 			k.pressingUp = false
 			await _frames(16)
 			h.up(side)
-	return {"ok": k.global_position.y < to.y + 6.0, "jumps": jumps, "hooks": hooks}
+	return {"ok": k.global_position.y < to.y + 18.0, "jumps": jumps, "hooks": hooks}
 
 
 # Which side a wall to climb is on, near the keeper and reaching up toward

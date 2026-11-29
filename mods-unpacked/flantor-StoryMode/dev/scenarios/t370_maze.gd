@@ -233,7 +233,7 @@ func after_reveal_checks(h) -> void:
 	for r in maze.rigs:
 		for b in r.bodies():
 			if b.global_position.y < Level.map.getTilePos(Vector2(0, ceiling)).y:
-				outside.append(r.name)
+				outside.append([r.name, Level.map.getTileCoord(b.global_position), Level.map.getTileCoord(r.base), r.count, snappedf(r.seg_len, 0.1), r.extend])
 				break
 	h.check("only in the lava ocean: no maze body over its ceiling", outside.is_empty(), outside)
 	var ot = load("res://mods-unpacked/flantor-StoryMode/map/ocean_tentacles.gd").find()
@@ -326,7 +326,7 @@ func kill_velle(h) -> void:
 
 # The way out by real input: the bot follows the route the generator found
 # (the pool over an entry -> the exit row), then shaft A, home.
-func climb(h) -> void:
+func climb(h, detour: bool = true) -> void:
 	var k = h.keeper()
 	var boss = _Director.instance()
 	var bot = Bot.new()
@@ -335,7 +335,7 @@ func climb(h) -> void:
 		bot.draw_route()
 	# A wrong turn into a corridor's dead-end arm halfway up (flyers): the
 	# chase follows the keeper in, or cuts the detour out of its trail.
-	if k.techId in ["keeper1", "keeper2"] and not _Story.has_user_arg("nodetour"):
+	if detour and k.techId in ["keeper1", "keeper2"] and not _Story.has_user_arg("nodetour"):
 		bot.detour_at = _detour_point(bot)
 	var hits0: int = boss.chase.hits
 	var t0: float = h.now()

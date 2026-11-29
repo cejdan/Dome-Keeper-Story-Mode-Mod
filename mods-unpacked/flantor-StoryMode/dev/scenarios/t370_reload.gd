@@ -52,4 +52,4 @@ func run(h) -> void:
 	await h.wait(1.0)
 	await base.after_reveal_checks(h)
 	await h.shot("after_load")
-	await base.climb(h)
+	await base.climb(h, false)

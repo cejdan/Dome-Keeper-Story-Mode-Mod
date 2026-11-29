@@ -56,6 +56,10 @@ func run(h) -> void:
 				var kinds: Dictionary = {}
 				for t: Dictionary in lay["tentacles"]:
 					kinds[t["kind"]] = int(kinds.get(t["kind"], 0)) + 1
+				for t: Dictionary in lay["tentacles"]:
+					var tip: Vector2 = t["root"] + Vector2.from_angle(float(t["angle"])) * float(t["len"])
+					if tip.y < float(ocean["ceiling"]) + 0.5 or t["root"].y < float(ocean["ceiling"]) + 0.5:
+						bad.append({"size": size, "seed": sd, "above the ceiling": t})
 				row.merge({"route": lay["route_len"], "dead ends": lay["dead_ends"], "try": lay["try"], "tentacles": kinds, "ribs": lay["ribs"].size()})
 			else:
 				bad.append(row)
