@@ -772,6 +772,15 @@ func _dev_boss(what: String) -> void:
 	ModLoaderLog.info("Dev command: boss (%s)" % what, Story.LOG)
 	if not _ensure_layer():
 		return
+	# On the first frame the map is ready its view still reports a height of
+	# -2^31 (on screen too), and vanilla's tile-break particles
+	# (Tile.position_in_view) log "Rect2 size is negative" for every tile the
+	# shaft below breaks. Wait for a real view (one frame); no wait once there.
+	var vp: Viewport = Level.map.get_viewport()
+	for i in 30:
+		if vp == null or vp.get_visible_rect().size.y > 0.0:
+			break
+		await get_tree().process_frame
 	var dev = load(Story.MOD_DIR + "dev/boss_dev.gd")
 	var keeper = _Story.local_keeper()
 	# Every keeper's gear, Heat Shielding IV included (#265: per keeper).
