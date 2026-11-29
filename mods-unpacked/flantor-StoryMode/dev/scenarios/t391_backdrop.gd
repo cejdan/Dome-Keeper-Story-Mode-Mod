@@ -17,7 +17,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t347_meter.gd"
 # band; nothing of it collides; the cutscene still sets the ship down at the
 # dome (taken, handed over at full size, landed live); the backdrop dims with
 # the maze up. Frame meter: the ocean with the backdrop and the far ship on
-# screen vs the same spot with both hidden, twice each.
+# screen vs the same spot with both hidden, three times each.
 
 const Ship = preload("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
 static var _Ship = Ship  # calls go through this: lazy_preload makes const-preload calls slow
@@ -154,7 +154,7 @@ func run(h) -> void:
 	hold_cam(h, Vector2(far.x, band_mid + 30.0), z0 * 0.8)
 	k.teleport(a + Vector2(0, -16))
 	await h.wait(1.0)
-	for i in 2:
+	for i in 3:
 		bd.visible = false
 		ship.ocean.visible = false
 		ship.process_mode = Node.PROCESS_MODE_DISABLED
@@ -169,8 +169,8 @@ func run(h) -> void:
 		cool(h)
 		await measure(h, "ocean, backdrop on %d" % (i + 1), 4.0)
 	var rep: Dictionary = report(h)
-	var off: float = (avg(rep, "ocean, backdrop hidden 1") + avg(rep, "ocean, backdrop hidden 2")) * 0.5
-	var with: float = (avg(rep, "ocean, backdrop on 1") + avg(rep, "ocean, backdrop on 2")) * 0.5
+	var off: float = (avg(rep, "ocean, backdrop hidden 1") + avg(rep, "ocean, backdrop hidden 2") + avg(rep, "ocean, backdrop hidden 3")) / 3.0
+	var with: float = (avg(rep, "ocean, backdrop on 1") + avg(rep, "ocean, backdrop on 2") + avg(rep, "ocean, backdrop on 3")) / 3.0
 	h.note("added ms a frame (backdrop + far ship on screen)", {"hidden": off, "on": with, "added": with - off,
 		"gpu hidden": (avg(rep, "ocean, backdrop hidden 1", "render gpu ms") + avg(rep, "ocean, backdrop hidden 2", "render gpu ms")) * 0.5,
 		"gpu on": (avg(rep, "ocean, backdrop on 1", "render gpu ms") + avg(rep, "ocean, backdrop on 2", "render gpu ms")) * 0.5,

@@ -136,6 +136,7 @@ var _far_sprite: Sprite2D = null    # the ship at FAR_SCALE (far back, #391)
 var _runs: Array = []               # the coil's runs at full size (ship space)
 var _horizon_y: float = 0.0         # the far sea's horizon (this node's space)
 var _k: float = ShipData.FAR_SCALE  # the size it is drawn at now
+var _tip_acc: float = 0.0
 var _handed: bool = false          # the ship has left the coil for the carrier
 var _fwd_t: float = -1.0            # seconds into being brought forward (-1: not)
 var _fwd: float = 0.0               # 0 far back .. 1 forward over the near lava
@@ -965,8 +966,8 @@ func _process_ocean(delta: float) -> void:
 		if _sink_t >= ShipData.OCEAN_SINK_S:
 			release_ocean(false)
 			return
-	_mat.set_shader_parameter("fade_all", fade)
 	if fade != _coil_alpha:
+		_mat.set_shader_parameter("fade_all", fade)
 		_coil_alpha = fade
 		for sk in _coil:
 			sk.set_param("alpha", fade)
@@ -988,8 +989,11 @@ func _process_ocean(delta: float) -> void:
 		_holder.rotation = lerpf(ShipData.OCEAN_TILT, ShipData.FORWARD_TILT, _fwd) + sin(_fwd * PI * 2.0) * 0.06
 		var sq: float = 1.0 + 0.015 * sin(_t * ShipData.SQUEEZE_SPEED) * _fwd
 		_holder.scale = Vector2(1.0, sq)
-	# The tip curls.
-	_curl_tip()
+	# The tip curls (far back, where it moves a pixel or two, 10 times a second).
+	_tip_acc += delta
+	if _fwd > 0.0 or _sink_t >= 0.0 or _tip_acc >= 0.1:
+		_tip_acc = 0.0
+		_curl_tip()
 
 
 func _process_rise(delta: float) -> void:
