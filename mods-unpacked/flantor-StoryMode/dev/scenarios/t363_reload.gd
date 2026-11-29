@@ -21,6 +21,9 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t363_full_run.gd"
 #                        real input: the saved ending.
 
 
+var _row_at_load: float = INF
+
+
 func boot() -> Dictionary:
 	return {"load": int(_Story.user_arg("slot", "81")), "keeper": _Story.user_arg("keeper", "keeper1")}
 
@@ -37,6 +40,8 @@ func run(h) -> void:
 	tents = _Ocean.find()
 	ship = _Ship.find()
 	cut = _LastChain.find()
+	# The level right after the load (setup waits a second; the rise eases in).
+	_row_at_load = rise.row
 	var slot: int = int(_Story.user_arg("slot", "81"))
 	h.check("loaded: ten chains broken, the ship at the dome, the cutscene over", _EndGame.chains_broken() == 10 and _EndGame.is_free() and ship != null and ship.mode == "dome" and _LastChain.is_done(),
 		[_EndGame.state(), ship.mode if ship != null else null, _LastChain.is_done()])
@@ -56,7 +61,7 @@ func run(h) -> void:
 
 func _mid_rise(h) -> void:
 	var saved: float = float(Data.ofOr(_RisingLava.ROW_KEY, -1.0))
-	h.check("mid-rise: rising, at the saved level", _RisingLava.state() == "rising" and lava.flood_active() and absf(rise.row - saved) < 1.5, [_RisingLava.state(), rise.row, saved])
+	h.check("mid-rise: rising, at the saved level", _RisingLava.state() == "rising" and lava.flood_active() and absf(_row_at_load - saved) < 1.5, [_RisingLava.state(), _row_at_load, saved])
 	h.check("a suit death is still the too-late loss", _RisingLava.ends_run())
 	h.check("the tentacles at ten chains", _Ocean.chains_broken() == 10, _Ocean.chains_broken())
 	h.check("the boss is not awake yet, nobody entered the lair", _Director.current() == "" and not _EndGame.is_lair_entered(), [_Director.current(), _EndGame.state()])
