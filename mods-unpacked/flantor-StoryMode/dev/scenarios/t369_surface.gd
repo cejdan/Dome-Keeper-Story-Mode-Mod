@@ -4,8 +4,10 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t369_rise.gd"
 # the "too late" loss. Huge map, seed 12345, the chains broken quietly, shaft
 # C dug from the dome down. The keeper waits in the dome (not boarding); the
 # rise starts 14 rows down. The warning grows in the dome as it comes up the
-# shaft; it reaches the surface: the state "surfaced", the moment (the ground
-# heaves, the roar), the [DRAFT] card, the end screen ("[DRAFT] Too Late"),
+# shaft; it reaches the surface: since #406 the breach and the boarding window
+# (beats muted here: no beat; t406_breach plays it), then the state
+# "surfaced", the moment (the lava takes the ship, #403), the [DRAFT] card,
+# the end screen ("[DRAFT] Too Late"),
 # the run lost. `-Extra "--board"` (t369_board): the keeper boards the ship
 # mid-rise instead: the doom ending, a won run, no too-late, and the lava stops
 # where it was once the ending starts.
@@ -49,7 +51,7 @@ func run(h) -> void:
 	if load("res://mods-unpacked/flantor-StoryMode/story.gd").has_user_arg("board"):
 		await _board(h, k, ship)
 		return
-	var got: bool = await h.until(func(): return _RisingLava.state() == "surfaced", 20.0)
+	var got: bool = await h.until(func(): return _RisingLava.state() == "surfaced", 32.0)
 	h.check("it reaches the surface: surfaced", got and surfaced == [true] and is_equal_approx(rise.row, float(Flood.SURFACE_ROW)), [_RisingLava.state(), rise.row])
 	await h.wait(0.3)
 	await h.shot("at_the_surface")

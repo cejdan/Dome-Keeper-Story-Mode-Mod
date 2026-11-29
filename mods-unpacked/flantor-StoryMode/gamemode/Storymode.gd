@@ -407,7 +407,8 @@ func keeper_lost() -> void:
 
 
 # Too late (#369, endgame/rising_lava.gd): after the last chain the lava rose
-# to the surface with nobody aboard the ship or fighting (`cause` "surface"),
+# to the surface and nobody boarded the ship in the window after it (#406;
+# `cause` "surface"),
 # or a keeper died in the suit before anyone entered the lair (`cause` "lava"
 # or "gas", `pid` that keeper). The run ends in failure for everyone: play
 # stops, the moment plays on every instance (the lost keeper sinks into the
@@ -446,20 +447,17 @@ var too_late_shown: Array = []
 
 
 # The moment, on this instance: the lost keeper glows and sinks away into the
-# lava; at the surface, the ground heaves and the horror roars.
+# lava; at the surface, the lava takes the ship (#403, endgame/surface_breach.gd).
 func _too_late_fx(cause: String, pid: String) -> void:
 	too_late_shown.append(cause)
 	var Sfx = load(Story.MOD_DIR + "boss/sfx.gd")
 	if cause == "surface":
-		InputSystem.shake(22.0, 1.8, 12.0)
-		Sfx.play("roar", -1.0, 0.55)
-		Sfx.play("boom", -4.0, 0.5)
-		# The ground round the dome splits and the lava bursts through.
-		var dome = Level.getDome("team1")
-		if dome != null and Level.map != null and is_instance_valid(Level.map):
-			var fx = load(Story.MOD_DIR + "endgame/too_late_fx.gd").new()
-			fx.setup(dome.global_position, dome.global_position.y + 2.0)
-			Level.map.add_child(fx)
+		var rise = load(Story.MOD_DIR + "endgame/rising_lava.gd").find()
+		if rise != null:
+			rise.breach_wreck()
+		else:
+			InputSystem.shake(22.0, 1.8, 12.0)
+			Sfx.play("roar", -1.0, 0.55)
 		return
 	InputSystem.shake(12.0, 0.8, 14.0)
 	Sfx.play("keeper_down", -4.0, 0.8)

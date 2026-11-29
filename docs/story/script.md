@@ -145,6 +145,9 @@ Then fly free from this prison.
 ---
 [DRAFT] The lava is rising now. Get to the ship before it reaches you.
 
+### surface_breach (tier 3)
+> [DRAFT] The ground around the dome splits open and the lava bursts through. It's time to go. Get to the ship, now!
+
 ### boss_chamber (tier 4)
 Why did you come here, little digger? We are both free now. You could have flown home.
 ---
@@ -400,13 +403,13 @@ Then, the teeth.
 
 ## Too late
 
-Draft lines for the rising lava's loss (#369, `data/endings.gd` TOO_LATE_*), waiting for the user's words: after the last chain a suit death no longer recalls the keeper to the dome, and the lava reaching the surface with nobody aboard the ship or fighting ends the run.
+Draft lines for the rising lava's loss (#369, `data/endings.gd` TOO_LATE_*), waiting for the user's words: after the last chain a suit death no longer recalls the keeper to the dome, and when the lava reaches the surface and nobody boards the ship in the few seconds after the warning (#406), the lava takes the ship (#403) and the run ends.
 
 ### too_late_death
 [DRAFT] Your suit gave out. Nothing carried you home this time.
 
 ### too_late_surface
-[DRAFT] The lava reached the surface. The ship never left.
+[DRAFT] The lava reached the surface and took the ship with it.
 
 ## End screen titles
 

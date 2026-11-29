@@ -181,12 +181,13 @@ func run(h) -> void:
 	all_lines.append_array(Endings.TOO_LATE_DEATH_CARDS + Endings.TOO_LATE_SURFACE_CARDS)
 
 	# No placeholder text anywhere in the story data. A line marked "[DRAFT] "
-	# (#368) is a builder's stand-in the user is to replace: listed, not failed.
+	# (#368) is a builder's stand-in the user is to replace: listed, not failed;
+	# a narrator's line ("> ", #137) may carry it after its marker (#406).
 	var re: RegEx = RegEx.create_from_string(PLACEHOLDER)
-	var drafts: Array = all_lines.filter(func(l): return str(l).begins_with("[DRAFT] "))
+	var drafts: Array = all_lines.filter(func(l): return str(l).trim_prefix("> ").begins_with("[DRAFT] "))
 	h.note("draft lines waiting for the user", drafts)
-	var odd: Array = all_lines.filter(func(l): return (re.search(str(l).trim_prefix("[DRAFT] ")) != null) or str(l).strip_edges() == "")
+	var odd: Array = all_lines.filter(func(l): return (re.search(str(l).trim_prefix("> ").trim_prefix("[DRAFT] ")) != null) or str(l).strip_edges() == "")
 	h.check("no placeholder text in %d story lines (%d marked drafts)" % [all_lines.size(), drafts.size()], odd.is_empty(), odd)
 	# The parser itself found the whole script (guards against a check that
 	# passes because it read nothing).
-	h.check("the script parse found 18 story beats, 3 doom sections, 4 plea stages, 10 logs (8 miners', the keeper's welcome and the evacuation refusal)", beats_md.size() == 18 and doom_md.size() == 3 and pleas_md.size() == 4 and logs_md.size() == 10, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})
+	h.check("the script parse found 19 story beats, 3 doom sections, 4 plea stages, 10 logs (8 miners', the keeper's welcome and the evacuation refusal)", beats_md.size() == 19 and doom_md.size() == 3 and pleas_md.size() == 4 and logs_md.size() == 10, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})
