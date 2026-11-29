@@ -443,26 +443,31 @@ func _cam_of(k):
 
 
 # The warning, for each local keeper: how close the lava's surface is below
-# it (0 far .. 1 at the screen's edge or in it), a camera shake and jolts that
-# grow with it, and the rumble at the closest keeper's strength.
+# it (0 far .. 1 at the screen's edge or in it), a camera shake that is there
+# from the rise's start and grows with it, jolts when it is close, and the
+# rumble at the closest keeper's strength. The camera's own shake() scales by
+# the game's screen-shake option (0: none), as vanilla's shakes do.
 func _warn(delta: float) -> void:
 	var on: bool = (_state == "rising" or _fade > 0.0) and _lava.flood_active() and not _halted()
 	var loudest: float = 0.0
 	var ly: float = _lava.flood_y() if on else INF
+	var f: float = 0.0  # the warning's weight: 1 rising, fading out after a stop
+	if on:
+		f = 1.0 if _state == "rising" else _fade
 	for k in _Story.local_keepers():
 		if k == null or not is_instance_valid(k):
 			continue
 		var pid: String = k.playerId
-		var u: float = 0.0
+		var g: float = 0.0  # closeness by distance alone
 		if on:
 			var d: float = (ly - k.global_position.y) / TILE
-			u = 1.0 - clampf((d - Flood.NEAR_ROWS) / (Flood.FAR_ROWS - Flood.NEAR_ROWS), 0.0, 1.0)
+			g = 1.0 - clampf((d - Flood.NEAR_ROWS) / (Flood.FAR_ROWS - Flood.NEAR_ROWS), 0.0, 1.0)
 			if _lava.keeper_in_lava(k):
-				u = 1.0
-			u *= _fade if _state != "rising" else 1.0
+				g = 1.0
+		var u: float = g * f
 		closeness[pid] = snappedf(u, 0.001)
-		loudest = maxf(loudest, u)
-		if u <= 0.01:
+		loudest = maxf(loudest, f * maxf(g, Flood.RUMBLE_FLOOR))
+		if f <= 0.01:
 			continue
 		var cam = _cam_of(k)
 		if cam == null:
@@ -470,7 +475,8 @@ func _warn(delta: float) -> void:
 		_shake_t[pid] = float(_shake_t.get(pid, 0.0)) - delta
 		if _shake_t[pid] <= 0.0:
 			_shake_t[pid] = Flood.SHAKE_EVERY
-			cam.shake(lerpf(Flood.SHAKE_MIN, Flood.SHAKE_MAX, pow(u, 1.5)), Flood.SHAKE_EVERY * 1.6, 18.0)
+			var s: float = lerpf(Flood.SHAKE_MIN, Flood.SHAKE_MAX, pow(g, Flood.SHAKE_CURVE)) * f
+			cam.shake(s, Flood.SHAKE_LAST, Flood.SHAKE_PERIOD)
 		if u >= Flood.JOLT_CLOSE and _state == "rising":
 			_jolt_t[pid] = float(_jolt_t.get(pid, 1.0)) - delta
 			if _jolt_t[pid] <= 0.0:

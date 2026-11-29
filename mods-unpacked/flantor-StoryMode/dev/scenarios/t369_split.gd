@@ -4,7 +4,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t369_rise.gd"
 # route of t369_rise dug. Keeper 1 waits in shaft A just over the ocean's
 # ceiling, keeper 2 far up in shaft B. The rise starts: each keeper's warning
 # is its own (keeper 1's grows as the lava comes up under it, keeper 2's stays
-# low; each camera shakes by its own keeper's), the lava shows in keeper 1's
+# low; each camera shakes by its own keeper's; keeper 2's only the rise's tremor), the lava shows in keeper 1's
 # view, then in keeper 2's when it comes down to meet it (shots of both
 # halves), each keeper is in lava only when the line is over it, and keeper 1
 # caught in it doesn't end the run while its heat holds.
@@ -42,7 +42,7 @@ func run(h) -> void:
 	h.check("each keeper's warning is its own: keeper 1 (lava close) strong, keeper 2 (far up) none", u1 > 0.9 and u2 < 0.05, rise.closeness)
 	var c1 = Level.viewports.getPlayerCam(k1.playerId)
 	var c2 = Level.viewports.getPlayerCam(k2.playerId)
-	h.check("keeper 1's camera shakes, keeper 2's doesn't", c1.shake_strength > c2.shake_strength, [c1.shake_strength, c2.shake_strength])
+	h.check("keeper 1's camera shakes harder than keeper 2's (only the rise's tremor, #404)", c1.shake_strength > c2.shake_strength, [c1.shake_strength, c2.shake_strength])
 	await h.shot("split_lava_under_keeper1")
 	# Keeper 1 caught in it; keeper 2 not.
 	await h.until(func():
