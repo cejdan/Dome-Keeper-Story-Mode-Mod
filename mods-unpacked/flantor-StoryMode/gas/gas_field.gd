@@ -689,7 +689,7 @@ func _update_fire(delta: float) -> void:
 		_GasSfx.play("ignite", clampf(-10.0 + burning * 0.6, -10.0, 2.0))
 		InputSystem.shake(minf(2.0 + burning * 0.25, 9.0), 0.3, 22.0)
 	# A keeper in the fire: suit heat, as lava gives it (every local keeper, #231).
-	if _lava == null:
+	if _lava == null or _Story.run_over():
 		return
 	for keeper in _Story.local_keepers():
 		if keeper.killed or keeper.disabled:
@@ -727,6 +727,10 @@ func _ember(c: Vector2i) -> void:
 # --- toxin (#202) ----------------------------------------------------------------
 
 func _update_toxin(delta: float) -> void:
+	# The run is over (#418): the bars hold where they are, no gassing on the
+	# end screen or behind an ending (the dome's gas stays).
+	if _Story.run_over():
+		return
 	# Every keeper this instance plays breathes on its own (#231).
 	for keeper in _Story.local_keepers():
 		_update_keeper_toxin(keeper, delta)

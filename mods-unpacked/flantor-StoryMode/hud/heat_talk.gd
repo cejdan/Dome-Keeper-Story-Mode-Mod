@@ -73,7 +73,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_follow()
-	if GameWorld.paused:
+	if GameWorld.paused or _Story.run_over():
 		return
 	_time += delta
 	var map = Level.map
