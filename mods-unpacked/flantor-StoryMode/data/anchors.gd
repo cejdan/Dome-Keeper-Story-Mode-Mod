@@ -32,6 +32,13 @@ const BANDS := [2, 4, 7]
 const BAND_LAST := 12
 # Farthest an anchor may sit from its tentacle's column, in tiles.
 const MAX_OUT := 24
+# The ship (#368) hangs over the chamber's middle with its belly in the lava:
+# no anchor inside this box round it (#371: the top anchors sat over its tail
+# and nose). Px left and right of the chamber's middle (endgame/ship_art.gd
+# BODY_RECT, -152 .. 130, plus its tilt and a little room), and rows: from the
+# ceiling down to SHIP_CLEAR_ROWS under the lava's top row.
+const SHIP_CLEAR_PX := [168.0, 150.0]
+const SHIP_CLEAR_ROWS := 1
 # Open tiles kept between two anchors.
 const GAP := 2
 # An anchor may sit half in the ocean's rock wall, floor or ceiling, set into

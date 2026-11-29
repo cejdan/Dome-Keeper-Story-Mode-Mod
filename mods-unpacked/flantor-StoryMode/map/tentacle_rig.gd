@@ -9,7 +9,7 @@ extends Node2D
 # Infiltrator's hook and kunai hit it. No "destructable" meta, so nothing mines
 # it. Each segment tapers joint to joint (a rect per piece left a ledge at
 # every joint that stopped a walking keeper) with a round knuckle on its lower
-# joint; the tip is a club with a flat top (Pad) the Infiltrator can stand on.
+# joint; the tip is a rounded knuckle (Pad), for wall jumps and claws.
 # Grips on a moving body follow it through script extensions:
 # extensions/content/keeper/keeper4/Tentacle.gd, Keeper4.gd and
 # extensions/content/keeper/keeper3/Hook.gd look for the GRIP_META meta.
@@ -17,6 +17,11 @@ extends Node2D
 # The pose is a pure function of the wave clock `t` and the swing `share`
 # (0..1 of `sweep` px at the tip), so every peer that has the same clock draws
 # and collides with the same tentacle (map/ocean_tentacles.gd syncs it).
+#
+# The look (#371) is not the bodies': they draw nothing. One skin
+# (map/tentacle_skin.gd) draws the whole tentacle as a continuous tube through
+# the joints the bodies are posed on, its rounded tip included; pose() hands it
+# the joints' new positions (one uniform upload), and the shader animates it.
 #
 # Each segment's angle off the rest line (`base_angle`) is
 #   amp * share * ((0.25 + 0.75 f) sin(2t + phase - k i) + LEAN f sin(t/2 + 0.7 phase))
@@ -26,6 +31,7 @@ extends Node2D
 # which the map generator keeps clear of rock.
 
 const GRIP_META := "story_moving_grip"   # on every body here: grips follow it
+const TentSkin = preload("res://mods-unpacked/flantor-StoryMode/map/tentacle_skin.gd")
 const LEAN := 0.6
 const SAMPLES := 96          # clock samples over one full cycle (4 pi) for the fit
 const T := 24.0
@@ -46,7 +52,12 @@ var tip_level: float = 0.0   # 0: the pad follows the tip; 1: it stays level
 var level_up := Vector2.UP   # "level" for the pad: its top faces this way
 var ease_share: float = 0.12
 var ease_speed: float = 0.5
-var lava_y: float = INF      # global y of the lava's surface: segments below look soaked
+# Global y of the lava's surface: the skin scorches under it.
+var lava_y: float = INF:
+	set(v):
+		lava_y = v
+		if skin != null:
+			skin.set_param("lava_y", v if v != INF else 1e9)
 # How far the tentacle is out of its root (#370): 1 all of it; less pushes the
 # whole chain back along the root's direction into the wall or floor it grows
 # from, and hides (and stops colliding) every segment still inside. The maze
@@ -69,10 +80,14 @@ var active: bool = true      # false: the pose holds (nobody near, nothing on sc
 var amp: float = 0.0         # radians at share 1 (fitted)
 var segments: Array = []
 var pad = null
+var skin = null              # map/tentacle_skin.gd: the look
 var poses: int = 0           # poses done (cost accounting)
 var pose_us: int = 0         # microseconds spent posing, in all
 
 var _ang := PackedFloat32Array()
+var _pad_x := PackedFloat32Array()   # the skin's joints past the tip, px along the tip
+var _jp := PackedVector2Array()      # the skin's joints, this node's space
+var _back: float = -1.0
 
 
 func _ready() -> void:
@@ -97,7 +112,54 @@ func _ready() -> void:
 	pad.width = pad_width
 	pad.height = pad_height
 	add_child(pad)
+	_make_skin()
 	pose()
+
+
+# The skin: a joint at every segment joint, then a few round the tip's dome.
+func _make_skin() -> void:
+	skin = TentSkin.new()
+	skin.name = "Skin"
+	add_child(skin)
+	move_child(skin, 0)
+	var r: float = pad_width * 0.5
+	var cx: float = maxf(0.0, pad_height - r)
+	var hws := PackedFloat32Array()
+	var ss := PackedFloat32Array()
+	for i in count + 1:
+		hws.append(lerpf(width0, width1, float(i) / float(count)) * 0.5)
+		ss.append(float(i) * seg_len)
+	_pad_x.clear()
+	var tip_s: float = float(count) * seg_len
+	if cx >= 1.0:
+		_pad_x.append(cx)
+		hws.append(r)
+		ss.append(tip_s + cx)
+	for deg in [24.0, 44.0, 60.0, 72.0, 81.0, 87.0, 90.0]:
+		var th: float = deg_to_rad(deg)
+		_pad_x.append(cx + r * sin(th))
+		hws.append(r * cos(th) if deg < 90.0 else 0.0)
+		ss.append(tip_s + cx + r * sin(th))
+	skin.set_profile(hws, ss)
+	_jp.resize(count + 1 + _pad_x.size())
+	skin.set_param("seed", phase)
+	skin.set_param("swell_px", clampf(width0 * 0.05, 1.0, 2.5))
+	skin.set_param("swell_len", clampf(seg_len * float(count) * 0.35, 90.0, 260.0))
+	skin.set_param("soak_px", T * 1.5)
+	skin.set_param("lava_y", lava_y if lava_y != INF else 1e9)
+	# Suckers on the underside of a tentacle out of a wall; on a standing one,
+	# the side facing the map's middle.
+	var dir := Vector2.from_angle(base_angle)
+	var side: float = 1.0
+	if absf(dir.x) > 0.6:
+		side = signf(dir.x)
+	else:
+		side = 1.0 if base.x < 0.0 else -1.0
+	skin.set_param("sucker_side", side)
+	# Off every view (its whole reach), it isn't drawn.
+	var length: float = seg_len * float(count) + pad_height
+	var reach := Rect2(base, Vector2.ZERO).expand(base + dir * length).expand(base - dir * length).grow(sweep * 1.3 + width0 + pad_width + 16.0)
+	skin.set_cull(global_transform.affine_inverse() * reach)
 
 
 func _physics_process(delta: float) -> void:
@@ -126,6 +188,8 @@ func pose() -> void:
 	angles(n, t, phase, amp * share, wave_k, _ang)
 	var back: float = (1.0 - clampf(extend, 0.0, 1.0)) * (seg_len * float(n) + pad_height)
 	var pos: Vector2 = base - Vector2.from_angle(base_angle) * back
+	var inv: Transform2D = global_transform.affine_inverse()
+	_jp[0] = inv * pos
 	var a: float = base_angle
 	var hidden: int = 0
 	for i in n:
@@ -133,15 +197,21 @@ func pose() -> void:
 		var dir := Vector2.from_angle(a)
 		var s = segments[i]
 		s.global_transform = Transform2D(a, pos + dir * seg_len * 0.5)
-		s.set_soak(lava_y)
 		pos += dir * seg_len
+		_jp[i + 1] = inv * pos
 		if back > 0.0 and float(i + 1) * seg_len < back + 4.0:
 			hidden = i + 1
 	# The pad: on the tip joint, turned back toward level by tip_level.
 	var up_a: float = level_up.angle()
 	var pa: float = lerp_angle(a, up_a, tip_level)
 	pad.global_transform = Transform2D(pa, pos)
-	pad.set_soak(lava_y)
+	var pdir := Vector2.from_angle(pa)
+	for k in _pad_x.size():
+		_jp[n + 1 + k] = inv * (pos + pdir * _pad_x[k])
+	skin.set_points(_jp)
+	if back != _back:
+		_back = back
+		skin.set_param("back", back - 0.5 if back > 0.0 else -1.0)
 	if back > 0.0 and float(n) * seg_len + pad_height < back + 4.0:
 		hidden = n + 1
 	if hidden != _hidden:
@@ -284,24 +354,10 @@ static func _envelope_raw(n: int, seg_len: float, k: float, a: float) -> PackedF
 	return env
 
 
-# ---------------------------------------------------------------- the look
+# ---------------------------------------------------------------- the bodies
 
-const COL_DARK := Color(0.14, 0.07, 0.24)
-const COL_BODY := Color(0.36, 0.17, 0.55)
-const COL_LIGHT := Color(0.55, 0.33, 0.78)
-const COL_SUCKER := Color(0.76, 0.58, 0.88)
-const COL_VEIN := Color(1.0, 0.55, 0.2)
-# Under the lava: scorched, with a hot rim, so it reads on the orange.
-const COL_SOAK_DARK := Color(0.10, 0.02, 0.05)
-const COL_SOAK_BODY := Color(0.27, 0.06, 0.12)
-const COL_SOAK_LIGHT := Color(0.55, 0.16, 0.10)
-const COL_SOAK_RIM := Color(1.0, 0.86, 0.45)
-
-
-# The bodies' shared look: soak 0 in the air .. 6 a tile and a half under the
-# lava's surface (a body redraws only when its step changes).
+# The bodies draw nothing (the skin is the look, #371); they only collide.
 class _Body extends AnimatableBody2D:
-	var soak: int = -1
 	var colliding: bool = true
 
 	func set_colliding(on: bool) -> void:
@@ -315,17 +371,6 @@ class _Body extends AnimatableBody2D:
 			if c is CollisionShape2D:
 				c.set_deferred("disabled", not on)
 
-	func set_soak(lava_y: float) -> void:
-		var s: int = 0
-		if lava_y != INF:
-			s = clampi(int(ceil((global_position.y - lava_y) / (T * 1.5) * 6.0)), 0, 6)
-		if s != soak:
-			soak = s
-			queue_redraw()
-
-	func _mix(a: Color, b: Color, s: float) -> Color:
-		return a.lerp(b, s)
-
 
 class Segment extends _Body:
 	var width: float = 24.0     # mean width, for callers
@@ -337,10 +382,6 @@ class Segment extends _Body:
 	func _ready() -> void:
 		sync_to_physics = true
 		set_meta(GRIP_META, true)
-		# Unshaded: seen in the dark, not only in the keeper's light.
-		var mat := CanvasItemMaterial.new()
-		mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-		material = mat
 		collision_layer = 1
 		collision_mask = 0
 		var shape := CollisionShape2D.new()
@@ -361,35 +402,6 @@ class Segment extends _Body:
 		var b: float = w_tip * 0.5 - inset
 		return PackedVector2Array([Vector2(-hl, -a), Vector2(hl, -b), Vector2(hl, b), Vector2(-hl, a)])
 
-	func _draw() -> void:
-		var hl: float = length * 0.5
-		var s: float = float(maxi(soak, 0)) / 6.0
-		var dark: Color = _mix(COL_DARK, COL_SOAK_DARK, s)
-		var body: Color = _mix(COL_BODY, COL_SOAK_BODY, s)
-		var light: Color = _mix(COL_LIGHT, COL_SOAK_LIGHT, s)
-		if s > 0.0:
-			# A hot rim round the soaked part, so it stands out on the lava.
-			var rim: Color = COL_SOAK_RIM
-			rim.a = s
-			var o: PackedVector2Array = _outline(-1.5)
-			draw_colored_polygon(o, rim)
-			draw_circle(Vector2(-hl, 0), w_root * 0.5 + 1.5, rim)
-		draw_colored_polygon(_outline(0.0), dark)
-		draw_circle(Vector2(-hl, 0), w_root * 0.5, dark)
-		var a: float = w_root * 0.5 - 2.0
-		var b: float = w_tip * 0.5 - 2.0
-		draw_colored_polygon(_outline(2.0), body)
-		draw_circle(Vector2(-hl, 0), a, body)
-		# A light stripe down one side, suckers down the other.
-		draw_colored_polygon(PackedVector2Array([Vector2(-hl, -a), Vector2(hl, -b), Vector2(hl, -b + 3), Vector2(-hl, -a + 3)]), light)
-		var sy: float = (a + b) * 0.5 - 4.0
-		draw_circle(Vector2(0, sy), 3.5, _mix(COL_SUCKER, COL_SOAK_LIGHT, s))
-		draw_circle(Vector2(0, sy), 1.7, dark)
-		if index % 2 == 0:
-			var v: Color = COL_VEIN
-			v.a = 1.0 - 0.5 * s
-			draw_line(Vector2(-5, -2), Vector2(2, 3), v, 1.5)
-
 
 # The tip: a rounded knuckle, a little wider than the last segment, that ends
 # the tentacle in a blunt dome (#364 review: the flat club was an
@@ -405,9 +417,6 @@ class Pad extends _Body:
 	func _ready() -> void:
 		sync_to_physics = true
 		set_meta(GRIP_META, true)
-		var mat := CanvasItemMaterial.new()
-		mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-		material = mat
 		collision_layer = 1
 		collision_mask = 0
 		var shape := CollisionShape2D.new()
@@ -435,26 +444,3 @@ class Pad extends _Body:
 			out.append(Vector2(cx + cos(a) * r, sin(a) * r))
 		out.append(Vector2(-2.0 + inset, hn))
 		return out
-
-	func _draw() -> void:
-		var s: float = float(maxi(soak, 0)) / 6.0
-		var dark: Color = _mix(COL_DARK, COL_SOAK_DARK, s)
-		var body: Color = _mix(COL_BODY, COL_SOAK_BODY, s)
-		var light: Color = _mix(COL_LIGHT, COL_SOAK_LIGHT, s)
-		if s > 0.0:
-			var rim: Color = COL_SOAK_RIM
-			rim.a = s
-			draw_colored_polygon(outline(-1.5), rim)
-		draw_colored_polygon(outline(0.0), dark)
-		draw_circle(Vector2.ZERO, w_root * 0.5, dark)
-		draw_colored_polygon(outline(2.0), body)
-		draw_circle(Vector2.ZERO, w_root * 0.5 - 2.0, body)
-		# A light sheen round the dome's upper side, suckers round its lower.
-		var r: float = width * 0.5 - 2.0
-		var cx: float = maxf(0.0, height - 2.0 - r)
-		draw_arc(Vector2(cx, 0.0), r - 1.5, -PI * 0.45, PI * 0.05, 8, light, 2.0)
-		for i in 3:
-			var a: float = PI * (0.18 + 0.16 * float(i))
-			var p := Vector2(cx + cos(a) * (r - 4.0), sin(a) * (r - 4.0))
-			draw_circle(p, 2.2, _mix(COL_SUCKER, COL_SOAK_LIGHT, s))
-			draw_circle(p, 1.0, dark)

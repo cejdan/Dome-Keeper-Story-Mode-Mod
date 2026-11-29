@@ -77,14 +77,16 @@ const BeatData = preload("res://mods-unpacked/flantor-StoryMode/data/beats.gd")
 const StoryNet = preload("res://mods-unpacked/flantor-StoryMode/net/story_net.gd")
 static var _StoryNet = StoryNet  # calls go through this: lazy_preload makes const-preload calls slow
 const TENTACLE := "res://mods-unpacked/flantor-StoryMode/boss/surface_tentacle.gd"
+const TentSkin = preload("res://mods-unpacked/flantor-StoryMode/map/tentacle_skin.gd")
+static var _TentSkin = TentSkin  # calls go through this: lazy_preload makes const-preload calls slow
 
 const NAME := "StoryLastChain"
 const DONE_KEY := "team1.story.lastchaincut"   # float: -1 while it plays, the run time once over
 const STEPS := ["idle", "hold", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"]
 const EARTH: Array = [Color("2a2130"), Color("3b2f44"), Color("1c1622"), Color("4a3d52")]
-const COIL_DARK := Color(0.11, 0.05, 0.19)
-const COIL_BODY := Color(0.29, 0.13, 0.45)
-const COIL_LIGHT := Color(0.45, 0.26, 0.64)
+# The arm wears the horror's skin (map/tentacle_skin.gd, #371) with a row of
+# open eyes, the way the finale's surface tentacles do (boss/surface_tentacle.gd).
+const ARM_EYE_GAP := 64.0
 
 signal cutscene_finished(live: bool)
 signal step_changed(step: String)
@@ -130,8 +132,11 @@ var _glint_acc: float = 0.0
 var _rumble_acc: float = 0.0
 var _grip_back: Node2D = null
 var _grip_front: Node2D = null
-var _arm: Array = []                # the arm's Line2Ds (edge, body, light)
+var _arm: Array = []                # the arm's skin (map/tentacle_skin.gd), in a one-item list
 var _pieces: Array = []             # the coil round the hull: {"pts","ws","s0","len","cum","lines"}
+var _arm_pts := PackedVector2Array() # the arm's points and widths as last set (the coil's ghost)
+var _arm_ws := PackedFloat32Array()
+var _arm_back: float = 0.0
 var _coil_len: float = 0.0
 var _arm_to: Vector2                # ship space: where the arm meets the coil
 var _host_step: String = ""         # client: what the host said last
@@ -612,89 +617,94 @@ func _build_grip() -> void:
 			cum.append(cum[i - 1] + p[i].distance_to(p[i - 1]))
 		var piece := {"pts": p, "ws": r["ws"], "s0": s0, "len": cum[cum.size() - 1], "cum": cum, "lines": []}
 		var parent: Node2D = _grip_front if r["front"] else _grip_back
-		piece["lines"] = _make_lines(parent, r["front"])
+		piece["lines"] = _make_lines(parent, false)
 		_pieces.append(piece)
 		s0 += float(piece["len"])
 	_coil_len = s0
 	_arm_to = ctrl[0]
 	_set_coil_shown(1.0)
 	# The arm, from the hole to the coil (behind the hull).
-	_arm = _make_lines(_grip_back, false)
+	_arm = _make_lines(_grip_back, true)
 	for i in _arm.size():
 		_grip_back.move_child(_arm[i], i)
 
 
-func _make_lines(parent: Node2D, suckers: bool) -> Array:
-	var out: Array = []
-	for layer in [["edge", COIL_DARK], ["body", COIL_BODY], ["light", COIL_LIGHT]]:
-		var l := Line2D.new()
-		l.name = "Cut_" + str(layer[0])
-		l.default_color = layer[1]
-		l.joint_mode = Line2D.LINE_JOINT_ROUND
-		l.begin_cap_mode = Line2D.LINE_CAP_ROUND
-		l.end_cap_mode = Line2D.LINE_CAP_ROUND
-		l.round_precision = 4
-		l.antialiased = false
-		parent.add_child(l)
-		out.append(l)
-	if suckers:
-		var s = Ship._Suckers.new()
-		s.name = "Cut_suckers"
-		parent.add_child(s)
-		out.append(s)
-	return out
+func _make_lines(parent: Node2D, eyes: bool) -> Array:
+	var sk = _TentSkin.new()
+	sk.name = "CutSkin"
+	sk.set_cull(Rect2(-1200, -900, 2400, 1800))
+	sk.set_param("swell_len", 220.0)
+	sk.set_param("swell_px", 2.0)
+	sk.set_param("seed", 4.2)
+	sk.set_param("sucker_side", -1.0)
+	if eyes:
+		sk.set_param("eye_gap", ARM_EYE_GAP)
+		sk.set_param("eye_awake", 1.0)
+	else:
+		sk.set_param("eyes", 0.0)
+	parent.add_child(sk)
+	return [sk]
 
 
-# Points and widths on `lines` (edge, body, light[, suckers]).
-func _set_lines(lines: Array, pts: PackedVector2Array, ws: PackedFloat32Array) -> void:
-	var show: bool = pts.size() >= 2
-	for l in lines:
-		l.visible = show
-	if not show:
+# Points and full widths on a skin (`lines`, from _make_lines), `s0` px along
+# the tentacle; `cap` rounds its far end (where it stops short). `gprev` /
+# `gnext` ([point, full width], or empty): the neighbouring run's joint next
+# to the shared one, so the runs meet without a seam.
+func _set_lines(lines: Array, pts: PackedVector2Array, ws: PackedFloat32Array, s0: float = 0.0, cap: bool = false, gprev: Array = [], gnext: Array = [], cap_start: bool = false) -> void:
+	var sk = lines[0]
+	if pts.size() < 2:
+		sk.visible = false
 		return
-	var wmax: float = 1.0
+	var p := PackedVector2Array(pts)
+	var hws := PackedFloat32Array()
 	for w in ws:
-		wmax = maxf(wmax, w)
-	var curve := Curve.new()
-	var total_len: float = 0.0
-	var acc := PackedFloat32Array([0.0])
-	for i in range(1, pts.size()):
-		total_len += pts[i].distance_to(pts[i - 1])
-		acc.append(total_len)
-	for i in pts.size():
-		curve.add_point(Vector2(clampf(acc[i] / maxf(total_len, 1.0), 0.0, 1.0), ws[i] / wmax))
-	lines[0].points = pts
-	lines[0].width = wmax + 3.0
-	lines[0].width_curve = curve
-	lines[1].points = pts
-	lines[1].width = wmax
-	lines[1].width_curve = curve
-	var side := PackedVector2Array()
-	for i in pts.size():
-		var a: Vector2 = pts[maxi(i - 1, 0)]
-		var b: Vector2 = pts[mini(i + 1, pts.size() - 1)]
-		side.append(pts[i] + (b - a).normalized().orthogonal() * ws[i] * -0.24)
-	lines[2].points = side
-	lines[2].width = wmax * 0.2
-	lines[2].width_curve = curve
-	if lines.size() > 3:
-		lines[3].pts = pts
-		lines[3].widths = ws
-		lines[3].queue_redraw()
+		hws.append(w * 0.5)
+	if cap:
+		var c: Array = _TentSkin.capped(p, hws)
+		p = c[0]
+		hws = c[1]
+	if cap_start and gprev.is_empty():
+		var c2: Array = _TentSkin.capped(p, hws, true)
+		p = c2[0]
+		hws = c2[1]
+		s0 -= float(c2[2])
+	var g := Vector2i.ZERO
+	if not gprev.is_empty():
+		s0 -= Vector2(gprev[0]).distance_to(p[0])
+		p.insert(0, gprev[0])
+		hws.insert(0, float(gprev[1]) * 0.5)
+		g.x = 1
+	if not gnext.is_empty() and not cap:
+		p.append(gnext[0])
+		hws.append(float(gnext[1]) * 0.5)
+		g.y = 1
+	sk.set_path(p, hws, s0, g)
 
 
 # The coil shown from its start (at the arm) out to `share` of its length:
 # it unwinds from the tip back.
 func _set_coil_shown(share: float) -> void:
 	var show_len: float = _coil_len * clampf(share, 0.0, 1.0)
-	for p in _pieces:
+	for k in _pieces.size():
+		var p: Dictionary = _pieces[k]
 		var s0: float = p["s0"]
 		var pts: PackedVector2Array = p["pts"]
 		var ws: PackedFloat32Array = p["ws"]
 		var cum: PackedFloat32Array = p["cum"]
 		var keep: float = show_len - s0
+		var last: bool = k == _pieces.size() - 1
+		# Ghosts: the run before (or the arm), and the run after while it shows.
+		var gprev: Array = []
+		if k > 0:
+			var pp: PackedVector2Array = _pieces[k - 1]["pts"]
+			gprev = [pp[pp.size() - 2], _pieces[k - 1]["ws"][pp.size() - 2]]
+		elif _arm_pts.size() >= 2 and _arm_back <= 0.02:
+			gprev = [_arm_pts[_arm_pts.size() - 2], _arm_ws[_arm_ws.size() - 2]]
 		if keep >= float(p["len"]):
-			_set_lines(p["lines"], pts, ws)
+			var gnext: Array = []
+			if not last and show_len > float(_pieces[k + 1]["s0"]) + float(_pieces[k + 1]["cum"][1]):
+				gnext = [_pieces[k + 1]["pts"][1], _pieces[k + 1]["ws"][1]]
+			_set_lines(p["lines"], pts, ws, s0, last, gprev, gnext, k == 0)
 			continue
 		var vp := PackedVector2Array()
 		var vw := PackedFloat32Array()
@@ -708,7 +718,7 @@ func _set_coil_shown(share: float) -> void:
 					vp.append(pts[i - 1].lerp(pts[i], f))
 					vw.append(lerpf(ws[i - 1], ws[i], f))
 					break
-		_set_lines(p["lines"], vp, vw)
+		_set_lines(p["lines"], vp, vw, s0, true, gprev if vp.size() >= 2 else [], [], k == 0)
 
 
 # The arm from the hole to the coil, in the carrier's space. `back` 0..1: it
@@ -727,13 +737,21 @@ func _arm_follow(back: float) -> void:
 	var pts := PackedVector2Array()
 	var ws := PackedFloat32Array()
 	var n: int = 18
+	# As wide as the coil where it meets it.
+	var end_w: float = float(_pieces[0]["ws"][0]) if not _pieces.is_empty() else ShipData.COIL_BAND_W
 	for i in n + 1:
 		var u: float = float(i) / float(n)
 		var w: Vector2 = p0.bezier_interpolate(p1, p2, p3, u)
 		w += Vector2(sin(u * 7.0 - total * 3.0), 0) * 3.0 * sin(u * PI)
 		pts.append(carrier.to_local(w))
-		ws.append(lerpf(Cut.ARM_ROOT_W, ShipData.COIL_BAND_W, u))
-	_set_lines(_arm, pts, ws)
+		ws.append(lerpf(Cut.ARM_ROOT_W, end_w, u))
+	_arm_pts = pts
+	_arm_ws = ws
+	_arm_back = back
+	var gnext: Array = []
+	if back <= 0.02 and not _pieces.is_empty() and _pieces[0]["lines"][0].visible:
+		gnext = [_pieces[0]["pts"][1], _pieces[0]["ws"][1]]
+	_set_lines(_arm, pts, ws, 0.0, back > 0.02, [], gnext)
 
 
 func _free_grip() -> void:
@@ -744,6 +762,8 @@ func _free_grip() -> void:
 	_grip_front = null
 	_arm = []
 	_pieces = []
+	_arm_pts = PackedVector2Array()
+	_arm_ws = PackedFloat32Array()
 
 
 # --- the beat and back ------------------------------------------------------------------

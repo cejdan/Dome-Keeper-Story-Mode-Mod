@@ -369,8 +369,11 @@ static func place_anchors(map_data) -> Array:
 			return 2
 		return 0
 	var out: Array = []
-	var ctx: Dictionary = {"kind": kind, "entries": entries, "bottom": bottom, "placed": out}
 	var T: float = 24.0
+	# The ship's box (tile edges: x from, x to, the last row it covers).
+	var ship_mid: float = float(ch.position.x) + float(ch.size.x) * 0.5
+	var ship: Array = [ship_mid - float(AnchorData.SHIP_CLEAR_PX[0]) / T, ship_mid + float(AnchorData.SHIP_CLEAR_PX[1]) / T, top + AnchorData.SHIP_CLEAR_ROWS]
+	var ctx: Dictionary = {"kind": kind, "entries": entries, "bottom": bottom, "placed": out, "ship": ship}
 	for ti in tents.size():
 		var p: Dictionary = tents[ti]
 		var x: int = int(p["x"])
@@ -462,6 +465,9 @@ static func _anchor_score(map_data, at: Vector2i, ctx: Dictionary) -> float:
 				if absi(c.x - e) <= TentData.ENTRY_GAP:
 					return INF
 	if opens < AnchorData.MIN_OPEN:
+		return INF
+	var ship: Array = ctx.get("ship", [])
+	if not ship.is_empty() and at.y <= int(ship[2]) and float(at.x + AnchorData.SIZE) > float(ship[0]) and float(at.x) < float(ship[1]):
 		return INF
 	var x: int = ctx["x"]
 	var half: float = 0.5 * float(AnchorData.SIZE) - 0.5

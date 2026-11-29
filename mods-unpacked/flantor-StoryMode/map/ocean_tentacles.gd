@@ -23,8 +23,9 @@ extends Node2D
 # tentacle.
 #
 # Cost: 2 x ~30 bodies posed per physics frame while any keeper is near the
-# ocean or any view shows a tentacle, nothing but the clock otherwise; each
-# segment redraws only when it crosses into or out of the lava.
+# ocean or any view shows a tentacle, nothing but the clock otherwise; the
+# look (#371) is each rig's skin (map/tentacle_skin.gd): one uniform upload a
+# pose, never a redraw.
 
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
