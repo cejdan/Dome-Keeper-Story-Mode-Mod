@@ -1,4 +1,4 @@
-﻿extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
+extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 135: a falling lava stream is drawn attached to the lava it pours
 # from, the flow is goopy (it necks down and breaks into drops as it thins),
