@@ -53,6 +53,8 @@ const TentData = preload("res://mods-unpacked/flantor-StoryMode/data/tentacles.g
 static var _TentData = TentData  # calls go through this: lazy_preload makes const-preload calls slow
 const StoryBeats = preload("res://mods-unpacked/flantor-StoryMode/beats/story_beats.gd")
 static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes const-preload calls slow
+const AnchorData = preload("res://mods-unpacked/flantor-StoryMode/data/anchors.gd")
+static var _AnchorData = AnchorData  # calls go through this: lazy_preload makes const-preload calls slow
 
 const NAME := "StoryEndGame"
 const ANCHORS_KEY := "team1.story.anchorsbroken"   # int: bit `id` set = anchor `id` broken
@@ -170,9 +172,12 @@ static func record_break(id: int) -> void:
 	if _inst != null:
 		_inst._live_chain(id, n)
 		_inst._send_chain(id, n)
-	# Each chain has a beat trigger, as each unobtainium piece had (#95); no
-	# beat is on any of them today (the user cut those beats in #285).
-	_StoryBeats.trigger("chain:%d" % n)
+	# Each chain has a beat trigger, as each unobtainium piece had (#95). The
+	# 1st and 5th have a beat (#402); the 10th's is the last-chain cutscene's
+	# own (`last_chain`, endgame/last_chain.gd), so chain:10 carries none. A
+	# beat waits a moment so the break lands first.
+	if _StoryBeats.trigger("chain:%d" % n) > 0:
+		_StoryBeats.hold(_AnchorData.BEAT_HOLD_S)
 	if n >= chains_total() and freed_at() < 0.0:
 		Data.apply(FREED_KEY, GameWorld.runTime)
 		ModLoaderLog.info("End game: the last chain is broken at %.1f s" % GameWorld.runTime, _Story.LOG)
