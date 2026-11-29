@@ -1399,6 +1399,12 @@ func _fl_tick(delta: float) -> void:
 		_fl_scan_t = 0.0
 		_fl_rescan()
 		_fl_rescan_band()
+	_fl_draw_sync()
+
+
+# The implied lava's mask and place to the shaders (every flood tick; and
+# while play is frozen, after the line moved down, #370).
+func _fl_draw_sync() -> void:
 	if _fl_mask_dirty and _fl_img != null:
 		_fl_mask_dirty = false
 		_fl_img.set_data(_fl_x1 - _fl_x0, fl_r1 - _fl_my0, false, Image.FORMAT_R8, _fl_mask)
@@ -1530,6 +1536,14 @@ func _fl_setup_draw() -> void:
 		return
 	_fl_img = Image.create_from_data(w, hgt, false, Image.FORMAT_R8, _fl_mask)
 	_fl_tex = ImageTexture.create_from_image(_fl_img)
+	if _fb != null:
+		# Started again (the line moved down, #370): the same nodes, a new mask.
+		_fb_mat.set_shader_parameter("mask", _fl_tex)
+		_fg_mat.set_shader_parameter("mask", _fl_tex)
+		_fl_origin = Vector2.INF
+		_fb.visible = fl_r0 < fl_r1
+		_fg.visible = _fb.visible
+		return
 	_fb_mat = ShaderMaterial.new()
 	_fb_mat.shader = load(FLOOD_BODY_SHADER)
 	_fb_mat.set_shader_parameter("mask", _fl_tex)
@@ -1575,6 +1589,137 @@ func _draw_flood_glow_rect() -> void:
 		return
 	var o: Vector2 = _fl_origin + Vector2(-2, fl_r0 - _fl_my0 - 2) * TILE
 	_fg.draw_rect(Rect2(o, Vector2(_fl_x1 - _fl_x0 + 4, fl_r1 - fl_r0 + 2) * TILE), Color.WHITE)
+
+
+# --- after the boss (#370, endgame/maze.gd) ------------------------------------------
+# Velle's body is dead and its lava goes back down: the held flood line (#369)
+# drains down the shafts, then the ocean sinks to a pool at its bottom. Every
+# peer runs it on its own copy while play is frozen (the band and the implied
+# rows never go over the stream; the ocean's cells do, and the host's stream
+# then says the same).
+
+# The flood line down to `row` (it only goes down here). At the ocean's top it
+# is gone.
+func flood_lower(row: float) -> void:
+	if not fl_on or row <= fl_row:
+		return
+	if row >= float(fl_r1):
+		flood_clear()
+		return
+	var top: int = int(floor(row))
+	if top != _fl_top:
+		_fl_teardown()
+		_fl_start(row)
+	else:
+		fl_row = row
+		_fl_hold_rows(false, 0.0)
+		for c: Vector2i in _fl_rows.get(_fl_top, []):
+			if mass.has(c):
+				shown[c] = mass[c]
+			else:
+				shown.erase(c)
+	_fl_draw_sync()
+	_view_dirty = true
+	queue_redraw()
+	_glow.queue_redraw()
+
+
+# No flood line any more: the band's cells emptied, the implied lava gone.
+func flood_clear() -> void:
+	if not fl_on:
+		return
+	_fl_teardown()
+	fl_on = false
+	fl_row = INF
+	fl_r0 = 0
+	fl_r1 = 0
+	_fl_top = 0
+	_open_cache.clear()
+	if _fb != null:
+		_fb.visible = false
+		_fg.visible = false
+	_view_dirty = true
+	queue_redraw()
+	_glow.queue_redraw()
+	ModLoaderLog.info("Flood line: drained (no flood line any more)", "flantor-StoryMode")
+
+
+func _fl_teardown() -> void:
+	for c: Vector2i in _fl_band:
+		mass.erase(c)
+		shown.erase(c)
+		_shown_dirty.erase(c)
+		sources.erase(c)
+	_fl_band.clear()
+	_fl_rows.clear()
+	if not _fl_mask.is_empty():
+		_fl_mask.fill(0)
+		_fl_mask_dirty = true
+	fl_cells_implied = 0
+	_fl_draw_sync()
+
+
+# The ocean's surface down to `level` (tile rows, smaller is higher): every
+# ocean cell over it emptied, the one it is in part full. Drawn at once (play
+# may be frozen).
+func ocean_drain_to(level: float) -> void:
+	if _ocean.is_empty():
+		return
+	var top: int = int(_ocean["top"])
+	var r0: int = mini(int(floor(level)), int(_ocean["bottom"]))
+	for y in range(top, r0 + 1):
+		var f: float = 0.0 if y < r0 else clampf(float(y + 1) - level, 0.0, 1.0)
+		for x in range(int(_ocean["x0"]), int(_ocean["x1"]) + 1):
+			var c := Vector2i(x, y)
+			if not mass.has(c):
+				continue
+			if f <= MIN_MASS:
+				mass.erase(c)
+				shown.erase(c)
+			elif mass[c] > f:
+				mass[c] = f
+				shown[c] = f
+			else:
+				continue
+			_shown_dirty.erase(c)
+			if not net_client:
+				_net_dirty[c] = true
+	_view_dirty = true
+	queue_redraw()
+	_glow.queue_redraw()
+
+
+# The drained ocean settles: its open cells from `pool_row` down full and
+# hydrostatic (as a new run fills it), nothing over them.
+func ocean_settle(pool_row: int) -> void:
+	if _ocean.is_empty():
+		return
+	ocean_drain_to(float(pool_row))
+	var cells: Array = []
+	for y in range(pool_row, int(_ocean["bottom"]) + 1):
+		for x in range(int(_ocean["x0"]), int(_ocean["x1"]) + 1):
+			var c := Vector2i(x, y)
+			if _raw_open(c):
+				cells.append(c)
+				if not net_client:
+					_net_dirty[c] = true
+	_fill_hydrostatic(cells, pool_row)
+	wake_all()
+	queue_redraw()
+	_glow.queue_redraw()
+
+
+func ocean_level() -> float:
+	# The ocean's surface (rows): its highest row holding lava, less what is
+	# missing from it.
+	if _ocean.is_empty():
+		return INF
+	var cx: int = int(_chamber.get_center().x) if _chamber.size != Vector2i.ZERO else 0
+	for y in range(int(_ocean["top"]), int(_ocean["bottom"]) + 1):
+		var m: float = mass.get(Vector2i(cx, y), 0.0)
+		if m > MIN_MASS:
+			return float(y + 1) - minf(m, 1.0)
+	return INF
 
 
 func flood_stats() -> Dictionary:

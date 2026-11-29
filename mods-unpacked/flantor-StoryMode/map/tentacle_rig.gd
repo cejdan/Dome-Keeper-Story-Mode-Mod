@@ -47,6 +47,12 @@ var level_up := Vector2.UP   # "level" for the pad: its top faces this way
 var ease_share: float = 0.12
 var ease_speed: float = 0.5
 var lava_y: float = INF      # global y of the lava's surface: segments below look soaked
+# How far the tentacle is out of its root (#370): 1 all of it; less pushes the
+# whole chain back along the root's direction into the wall or floor it grows
+# from, and hides (and stops colliding) every segment still inside. The maze
+# bursts out with it; the ocean's two great tentacles slump with it.
+var extend: float = 1.0
+var _hidden: int = 0         # segments hidden (pad last), as last posed
 
 var share: float = 0.0       # swing now, 0..1 of `sweep`
 var speed: float = 1.0       # wave speed now (clock units a second, before tempo)
@@ -112,8 +118,10 @@ func pose() -> void:
 	var us0: int = Time.get_ticks_usec()
 	poses += 1
 	angles(n, t, phase, amp * share, wave_k, _ang)
-	var pos: Vector2 = base
+	var back: float = (1.0 - clampf(extend, 0.0, 1.0)) * (seg_len * float(n) + pad_height)
+	var pos: Vector2 = base - Vector2.from_angle(base_angle) * back
 	var a: float = base_angle
+	var hidden: int = 0
 	for i in n:
 		a = base_angle + _ang[i]
 		var dir := Vector2.from_angle(a)
@@ -121,11 +129,22 @@ func pose() -> void:
 		s.global_transform = Transform2D(a, pos + dir * seg_len * 0.5)
 		s.set_soak(lava_y)
 		pos += dir * seg_len
+		if back > 0.0 and float(i + 1) * seg_len < back + 4.0:
+			hidden = i + 1
 	# The pad: on the tip joint, turned back toward level by tip_level.
 	var up_a: float = level_up.angle()
 	var pa: float = lerp_angle(a, up_a, tip_level)
 	pad.global_transform = Transform2D(pa, pos)
 	pad.set_soak(lava_y)
+	if back > 0.0 and float(n) * seg_len + pad_height < back + 4.0:
+		hidden = n + 1
+	if hidden != _hidden:
+		_hidden = hidden
+		for i in n + 1:
+			var b = segments[i] if i < n else pad
+			var show: bool = i >= hidden
+			b.visible = show
+			b.collision_layer = 1 if show else 0
 	pose_us += Time.get_ticks_usec() - us0
 
 
@@ -139,7 +158,8 @@ func transforms_at(tt: float, sh: float) -> Array:
 	ang.resize(n)
 	angles(n, tt, phase, amp * sh, wave_k, ang)
 	var out: Array = []
-	var pos: Vector2 = base
+	var back: float = (1.0 - clampf(extend, 0.0, 1.0)) * (seg_len * float(n) + pad_height)
+	var pos: Vector2 = base - Vector2.from_angle(base_angle) * back
 	var a: float = base_angle
 	for i in n:
 		a = base_angle + ang[i]

@@ -30,7 +30,8 @@ var _lava_checks: Array = []
 
 
 func boot() -> Dictionary:
-	return {"seed": 12345}
+	# The straight chase of #161: no tentacle maze (#370, t370_* test it).
+	return {"seed": 12345, "maze": false}
 
 
 func _find_script(n: Node, tail: String, out: Array) -> void:

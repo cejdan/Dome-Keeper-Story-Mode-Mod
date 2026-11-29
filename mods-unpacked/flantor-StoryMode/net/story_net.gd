@@ -698,6 +698,37 @@ func _tentacle_clock(data: PackedFloat32Array) -> void:
 		f.net_apply(data)
 
 
+# --- the tentacle maze (#370, endgame/maze.gd) -------------------------------------
+# The host leads the maze's reveal ("rise", "up"; "skip" when the host held the
+# skip) and streams the maze's one wave clock.
+
+static func maze_step(step: String) -> void:
+	if _inst == null or Network.is_offline_mode() or Network.is_client():
+		return
+	Network.rpc_if_state(_inst._maze_step.bind(Level.levelSeed, step), Network.ConnectionState.LEVEL_STAGE_SYNC)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _maze_step(seed: int, step: String) -> void:
+	if seed != Level.levelSeed:
+		return
+	var n = load("res://mods-unpacked/flantor-StoryMode/endgame/maze.gd").find()
+	if n != null:
+		n.host_step(step)
+
+
+static func maze_clock(data: PackedFloat32Array) -> void:
+	if _inst != null and not Network.is_offline_mode() and not Network.is_client():
+		Network.rpc_if_state(_inst._maze_clock.bind(data), Network.ConnectionState.LEVEL_STAGE_SYNC)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _maze_clock(data: PackedFloat32Array) -> void:
+	var n = load("res://mods-unpacked/flantor-StoryMode/endgame/maze.gd").find()
+	if n != null:
+		n.net_clock(data)
+
+
 # --- gas (#228) ----------------------------------------------------------------
 # As the lava: the host's GasField streams, a client's draws.
 

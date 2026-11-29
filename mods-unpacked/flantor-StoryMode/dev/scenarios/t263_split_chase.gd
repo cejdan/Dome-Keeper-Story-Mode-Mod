@@ -18,7 +18,8 @@ var k2
 
 
 func boot() -> Dictionary:
-	return {"loadout": true, "splitscreen": true}
+	# The straight chase of #161: no tentacle maze (#370, t370_* test it).
+	return {"loadout": true, "splitscreen": true, "maze": false}
 
 
 func run(h) -> void:

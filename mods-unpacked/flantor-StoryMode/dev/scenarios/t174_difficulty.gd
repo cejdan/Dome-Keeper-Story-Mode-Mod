@@ -29,7 +29,8 @@ func difficulty() -> int:
 
 func boot() -> Dictionary:
 	# The last chain already broken (#366): the lair seal lets the keeper in.
-	return {"seed": 12345, "difficulty": difficulty(), "free": true}
+	# The straight chase of #161: no tentacle maze (#370, t370_* test it).
+	return {"seed": 12345, "difficulty": difficulty(), "free": true, "maze": false}
 
 
 func _rays(velle) -> int:

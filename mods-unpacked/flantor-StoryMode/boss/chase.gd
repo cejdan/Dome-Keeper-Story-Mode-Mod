@@ -53,6 +53,8 @@ var target = null            # the keeper being hunted
 var turns: int = 0           # times the tentacles turned on another keeper
 var _rumble: float = 0.0
 var _switch_t: float = 0.0
+var held: bool = false       # #370: waiting for the maze's beat and reveal
+var cuts: int = 0            # detours cut out of the trail (playtests)
 
 # Online (#230).
 var puppet: bool = false     # a client's copy: draws what the host sends
@@ -74,6 +76,18 @@ func setup(p_health: Node, origin: Vector2) -> void:
 		heads.append(-STAGGER * i)
 		seeds.append(randf() * TAU)
 	_net_heads = heads.duplicate()
+
+
+# The maze's beat and reveal play first (#370): the tips wait in the wreck
+# (clients see the same through `wait`), then get their head start.
+func hold() -> void:
+	held = true
+	wait = maxf(wait, Boss.CHASE_HEAD_START)
+
+
+func release() -> void:
+	held = false
+	wait = Boss.CHASE_HEAD_START
 
 
 func _ok(k) -> bool:
@@ -199,10 +213,15 @@ func _physics_process(delta: float) -> void:
 	var kp: Vector2 = _kp()
 	var last: Vector2 = trail[trail.size() - 1]
 	if kp.distance_to(last) >= STEP:
+		_cut_detour(kp)
+		last = trail[trail.size() - 1]
 		trail.append(kp)
 		dist.append(dist[dist.size() - 1] + kp.distance_to(last))
 	keeper_speed = float(keeper.currentSpeed()) if keeper.has_method("currentSpeed") else 60.0
 	gap = trail_length() + kp.distance_to(trail[trail.size() - 1]) - float(heads[0])
+	if held:
+		queue_redraw()
+		return
 	if wait > 0.0:
 		wait -= delta
 		speed = 0.0
@@ -223,6 +242,46 @@ func _physics_process(delta: float) -> void:
 		_touch()
 	_feel(delta)
 	queue_redraw()
+
+
+# The keeper came back to where it was a while ago (out of a dead end in the
+# maze, #370, or round a loop anywhere): the tentacles know the way and leave
+# the detour out, as long as the lead tip has not gone into it yet. The trail
+# goes on from that old point.
+const CUT_NEAR := 30.0       # px: back at an old point
+const CUT_MIN := 140.0       # px of trail a detour must be to be cut
+
+
+func _cut_detour(kp: Vector2) -> void:
+	var n: int = trail.size()
+	if n < 4:
+		return
+	var lead: float = float(heads[0]) + 24.0
+	var end: float = dist[n - 1]
+	if end - lead < CUT_MIN:
+		return
+	# Only points ahead of the lead tip and far enough back along the trail.
+	var lo: int = 0
+	var hi: int = n - 1
+	while hi - lo > 1:
+		var mid: int = (lo + hi) / 2
+		if dist[mid] <= lead:
+			lo = mid
+		else:
+			hi = mid
+	var best: int = -1
+	for i in range(hi, n):
+		if end - dist[i] < CUT_MIN:
+			break
+		if trail[i].distance_to(kp) <= CUT_NEAR:
+			best = i
+			break
+	if best < 0:
+		return
+	trail.resize(best + 1)
+	dist.resize(best + 1)
+	_sent = mini(_sent, best + 1)
+	cuts += 1
 
 
 func _touch() -> void:

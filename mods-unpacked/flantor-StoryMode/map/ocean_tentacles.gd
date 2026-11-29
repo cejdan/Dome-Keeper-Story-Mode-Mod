@@ -59,6 +59,7 @@ var _net_t: float = 0.0
 var _net: PackedFloat32Array = PackedFloat32Array()   # client: the host's last word
 var _net_age: float = 0.0
 var net_client: bool = false
+var maze: bool = false           # #370: the maze holds their wake (and endgame/maze.gd their height)
 
 
 static func find():
@@ -165,6 +166,8 @@ func setup(map) -> bool:
 
 
 func _apply_chains(snap: bool) -> void:
+	if maze:
+		return
 	var n: int = chains_broken()
 	if n == _chains and not snap:
 		return
@@ -209,6 +212,17 @@ func refresh_near() -> void:
 		near = on
 		for r in rigs:
 			r.active = on   # the next physics frame poses it
+
+
+# After the boss (#370, endgame/maze.gd): the two are the maze's tallest
+# stalks, calmer than their ten-chain wake (the horror is spent). Every peer.
+func maze_mode(share: float, speed: float, snap: bool) -> void:
+	maze = true
+	for r in rigs:
+		r.target_share = share
+		r.target_speed = speed
+		if snap:
+			r.snap_to_target()
 
 
 # --- every frame ----------------------------------------------------------------
@@ -307,13 +321,15 @@ class _Splash extends Node2D:
 			return
 		# The root: a flared foot sunk into the ocean's floor, not a round end.
 		var s0 = _rig.segments[0]
-		var root: Vector2 = to_local(s0.global_transform * Vector2(-s0.length * 0.5, 0.0))
+		var root: Vector2 = to_local(_rig.base)
 		var rw: float = s0.w_root * 0.5
 		var foot := PackedVector2Array([root + Vector2(-rw, -6.0), root + Vector2(rw, -6.0), root + Vector2(rw * 1.9, 10.0), root + Vector2(-rw * 1.9, 10.0)])
 		draw_colored_polygon(foot, Color(0.10, 0.02, 0.05))
 		draw_polyline(PackedVector2Array([foot[3], foot[0], foot[1], foot[2]]), Color(1.0, 0.86, 0.45, 0.8), 1.5)
 		# The segment that crosses the surface.
 		for s in _rig.segments:
+			if not s.visible:
+				continue
 			var a: Vector2 = s.global_transform * Vector2(-s.length * 0.5, 0.0)
 			var b: Vector2 = s.global_transform * Vector2(s.length * 0.5, 0.0)
 			if (a.y - ly) * (b.y - ly) > 0.0:

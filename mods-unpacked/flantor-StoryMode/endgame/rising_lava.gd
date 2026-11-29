@@ -20,6 +20,8 @@ extends Node2D
 #             stays where it is). What is under the line stays lava.
 #   surfaced  it reached the surface (data SURFACE_ROW) with nobody boarded or
 #             fighting: the "too late" loss (Storymode.too_late("surface")).
+#   drained   Velle's body died and its lava went back down (#370,
+#             endgame/maze.gd): the held line drained to the ocean and is gone.
 #
 # The rule that comes with it: from the last chain until a keeper enters the
 # lair, a suit death (lava, the depth's heat or gas) ends the run, "too late"
@@ -59,7 +61,7 @@ static var _Sfx = Sfx  # calls go through this: lazy_preload makes const-preload
 const Flood = preload("res://mods-unpacked/flantor-StoryMode/data/rising_lava.gd")
 
 const NAME := "StoryRisingLava"
-const STATE_KEY := "team1.story.floodstate"   # "" | armed | rising | stopped | surfaced
+const STATE_KEY := "team1.story.floodstate"   # "" | armed | rising | stopped | surfaced | drained
 const ROW_KEY := "team1.story.floodrow"       # float: the level (rows) at the last change or save
 const TILE := 24.0
 
@@ -253,6 +255,22 @@ func stop(why: String) -> void:
 	_stopped_fx(why)
 
 
+# After the boss (#370): the line has gone back down (the maze's reveal drains
+# it on every peer, endgame/maze.gd). Host: final, saved; a client's own copy
+# says so too until the host's word comes.
+func drained() -> void:
+	_fade = 0.0
+	if _lava.flood_active():
+		_lava.flood_clear()
+	if Network.is_client():
+		_state = "drained"
+		return
+	if _state == "drained":
+		return
+	_set_state("drained")
+	_send_state(false)
+
+
 # Dev and playtests (host): the rise at `at` (rows; default the ocean), now.
 func dev_start(at: float = INF) -> void:
 	if Network.is_client():
@@ -365,7 +383,11 @@ func net_state(at: float, s: String, live: bool) -> void:
 	var was: String = _state
 	_state = s
 	row = minf(row, at) if row != INF else at
-	if s != "armed" and s != "":
+	if s == "drained":
+		_fade = 0.0
+		if _lava.flood_active():
+			_lava.flood_clear()
+	elif s != "armed" and s != "" and was != "drained":
 		_lava.flood_set(row)
 	events.append({"what": "net_state", "state": s, "row": snappedf(at, 0.01), "live": live})
 	if s == "rising" and was != "rising":

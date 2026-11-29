@@ -14,7 +14,8 @@ const TIMEOUT := 420
 
 
 func boot() -> Dictionary:
-	return {"loadout": true, "nethost": true}
+	# The straight chase of #161: no tentacle maze (#370, t370_* test it).
+	return {"loadout": true, "nethost": true, "maze": false}
 
 
 func _client_keeper(h):
