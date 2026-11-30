@@ -184,7 +184,7 @@ func to_the_maze(h, live: bool) -> void:
 	var boss = _Director.instance()
 	if live:
 		var beat: bool = await h.until(func(): return h.beat_box() != null, 8.0)
-		h.check("the [DRAFT] beat after Velle opens", beat and _Maze.state() == "beat" and maze.step == "beat", [_Maze.state(), maze.step])
+		h.check("the beat after Velle opens", beat and _Maze.state() == "beat" and maze.step == "beat", [_Maze.state(), maze.step])
 		h.check("the chase waits for it (held, no tip has moved)", boss.chase.held and float(boss.chase.heads[0]) <= 0.0, [boss.chase.held, boss.chase.heads])
 		h.check("the flood line is still held up shaft A under the beat", lava.flood_active() and is_equal_approx(rise.row, held_row), lava.flood_stats())
 		if _Story.has_user_arg("savebeat"):

@@ -45,7 +45,7 @@ func run(h) -> void:
 			seen.append(box.current_card())
 			await h.shot("card_%d" % seen.size())
 		await h.wait(0.2)
-	h.check("the [DRAFT] card shows", seen == Endings.TOO_LATE_DEATH_CARDS, seen)
+	h.check("the card shows", seen == Endings.TOO_LATE_DEATH_CARDS, seen)
 	await h.until(func(): return Level.stage.endingPanel != null, 20.0)
 	await h.wait(3.0)
 	var panel = Level.stage.endingPanel

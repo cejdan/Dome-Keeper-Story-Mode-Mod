@@ -62,12 +62,46 @@ func play_fallen() -> void:
 	_step("end_screen")
 
 
-# Too late (#369): the rising lava took the run.
+# Too late (#369): the rising lava took the run. Its card; after a suit death
+# (not "surface", which ends at the surface already) every camera then goes up
+# to the dome, where the lava breaks through, for a few seconds; then the
+# horror's last lines (beat too_late_thanks, the doom thanks without the thank
+# you), then the end screen. Online the host leads; clients get each step.
 func play_too_late(cause: String) -> void:
 	playing = "too_late"
 	_step("cards")
 	await _cards(Endings.TOO_LATE_SURFACE_CARDS if cause == "surface" else Endings.TOO_LATE_DEATH_CARDS, "doom")
+	if cause != "surface":
+		_step("surface")
+		if not Network.is_offline_mode() and multiplayer.is_server():
+			Network.rpc_if_state(_net_surface_shot, Network.ConnectionState.LEVEL_STAGE_SYNC)
+		_surface_shot()
+		await get_tree().create_timer(load(Story.MOD_DIR + "data/rising_lava.gd").DEATH_SURFACE_S).timeout
+	_step("thanks")
+	var beats = _StoryBeats.instance()
+	if beats != null:
+		await beats.play_now("too_late_thanks")
 	_step("end_screen")
+
+
+@rpc("authority", "call_remote", "reliable")
+func _net_surface_shot() -> void:
+	_surface_shot()
+
+
+# This instance: the lava breaks through at the surface (its look only) and
+# every local camera goes up to the dome and stays there.
+func _surface_shot() -> void:
+	var rise = load(Story.MOD_DIR + "endgame/rising_lava.gd").find()
+	if rise != null:
+		rise.breach_show()
+	if get_node_or_null("StorySurfaceShot") != null:
+		return
+	var shot = load(Story.MOD_DIR + "endings/surface_shot.gd").new()
+	if shot.setup():
+		add_child(shot)
+	else:
+		shot.free()
 
 
 var _card_input = null

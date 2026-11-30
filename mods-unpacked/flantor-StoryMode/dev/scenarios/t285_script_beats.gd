@@ -7,6 +7,9 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 # doom thanks' "{huge shake glitch} feast." biggest, shaking and glitching, and
 # no cue's braces reach the screen. The cut beats are gone from the data.
 # Second pass (2026-11-19): lava_death_1, the translators and the doom thanks.
+# Third pass (#424, 2026-11-29): biome_b2, b6, b7, b8, the lava ocean and the
+# End game 2.0 beats (chains 1 and 5, the last chain, the surface breach,
+# Velle's death, the too-late thanks).
 
 const StoryBeats = preload("res://mods-unpacked/flantor-StoryMode/beats/story_beats.gd")
 static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes const-preload calls slow
@@ -29,6 +32,13 @@ const BEATS := {
 	"translator_2": 4,
 	"translator_3": 6,
 	"doom_thanks": 8,
+	"biome_b2": 1,
+	"chain_1": 8,
+	"chain_5": 8,
+	"last_chain": 8,
+	"surface_breach": 8,
+	"velle_dead": 8,
+	"too_late_thanks": 8,
 }
 # Every page types out at the read-along pace, so the run is long.
 const TIMEOUT := 900
@@ -91,10 +101,18 @@ func run(h) -> void:
 			and _BeatBox.cue("{oops} hi") == {"text": "{oops} hi", "scale": 1.0, "shake": false, "glitch": false} and _BeatBox.cue("plain")["scale"] == 1.0)
 	for id: String in BEATS:
 		var pages: Array = await _play(h, id, BEATS[id])
+		# A "---" starts a page, and so does a change of speaker (narrator / horror).
 		var want: int = 1
+		var prev = null
 		for l in _BeatData.by_id(id)["lines"]:
 			if str(l).strip_edges() == "---":
 				want += 1
+				prev = null
+				continue
+			var narr: bool = _BeatBox.is_narration(str(l))
+			if prev != null and prev != narr:
+				want += 1
+			prev = narr
 		h.check("%s: %d pages as written" % [id, want], pages.size() == want, pages.size())
 		var braces: Array = pages.filter(func(p): return str(p["shown"]).contains("{") or str(p["shown"]).contains("}"))
 		h.check("%s: no cue braces on screen" % id, braces.is_empty(), braces)

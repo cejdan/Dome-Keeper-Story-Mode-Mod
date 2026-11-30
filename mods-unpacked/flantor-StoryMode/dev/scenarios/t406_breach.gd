@@ -61,7 +61,7 @@ func run(h) -> void:
 	br.ship_gone.connect(func(): sig.append(["ship_gone"]))
 	await h.burst("breakthrough", 12, 9)
 	var id: String = await h.read_beat("time_to_go", 6.0)
-	h.check("the narrator's [DRAFT] beat plays", id == BR.BEAT_ID, id)
+	h.check("the narrator's beat plays", id == BR.BEAT_ID, id)
 	var opened: bool = await h.until(func(): return _SurfaceBreach.phase_now() == "window", 3.0)
 	var t_open: float = h.now()
 	h.check("the beat closed: the boarding window opens (state window, saved)", opened and _RisingLava.state() == "window" and str(Data.ofOr(_RisingLava.STATE_KEY, "")) == "window" and sig.has(["window_opened", BR.WINDOW_S]), [_SurfaceBreach.phase_now(), _RisingLava.state(), sig])
@@ -97,7 +97,7 @@ func run(h) -> void:
 			seen.append(box.current_card())
 			await h.shot("card_%d" % seen.size())
 		await h.wait(0.2)
-	h.check("the [DRAFT] surface card shows", seen == Endings.TOO_LATE_SURFACE_CARDS, seen)
+	h.check("the surface card shows", seen == Endings.TOO_LATE_SURFACE_CARDS, seen)
 	await h.until(func(): return Level.stage.endingPanel != null, 20.0)
 	await h.wait(3.0)
 	var panel = Level.stage.endingPanel
