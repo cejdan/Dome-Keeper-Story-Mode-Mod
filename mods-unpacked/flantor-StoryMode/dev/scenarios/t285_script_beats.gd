@@ -39,6 +39,7 @@ const BEATS := {
 	"surface_breach": 8,
 	"velle_dead": 8,
 	"too_late_thanks": 8,
+	"biome_b3": 2,
 }
 # Every page types out at the read-along pace, so the run is long.
 const TIMEOUT := 900
@@ -104,15 +105,19 @@ func run(h) -> void:
 		# A "---" starts a page, and so does a change of speaker (narrator / horror).
 		var want: int = 1
 		var prev = null
+		var run: int = 0
 		for l in _BeatData.by_id(id)["lines"]:
 			if str(l).strip_edges() == "---":
 				want += 1
 				prev = null
+				run = 0
 				continue
 			var narr: bool = _BeatBox.is_narration(str(l))
-			if prev != null and prev != narr:
+			if (prev != null and prev != narr) or run == BeatBox.PAGE_LINES:
 				want += 1
+				run = 0
 			prev = narr
+			run += 1
 		h.check("%s: %d pages as written" % [id, want], pages.size() == want, pages.size())
 		var braces: Array = pages.filter(func(p): return str(p["shown"]).contains("{") or str(p["shown"]).contains("}"))
 		h.check("%s: no cue braces on screen" % id, braces.is_empty(), braces)

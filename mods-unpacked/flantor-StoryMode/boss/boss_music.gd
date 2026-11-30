@@ -20,9 +20,10 @@ extends Node
 #            local keeper (RisingLava.closeness); 3 the last seconds, in from
 #            the breakthrough at the surface through the boarding window
 #            (#406). Played from the rise's own state, on every peer: it
-#            starts when the rise does (at once and loud with its roar; faded
-#            in on a load or a late join), never during the cutscene (the
-#            state is "armed" then). Its endings:
+#            starts with the last chain's beat, at the cutscene's start
+#            (rise_early(), #424: loud, and on through the cutscene while the
+#            state is "armed"), or when the rise does if it hasn't (faded in on
+#            a load or a late join). Its endings:
 #              the lair    the lava stops: the swell goes, the climb plays on
 #                          (a little down) until the fight's music takes over,
 #                          crossfading (the rise fades slower, so they overlap
@@ -329,7 +330,7 @@ func _rise_tick(delta: float) -> void:
 				# The fight's music took over (the lair), or something stopped it.
 				rise_phase = "done"
 				return
-			if rise_phase == "on" and not (st in RISE_LIVE or st == "surfaced"):
+			if rise_phase == "on" and not (st in RISE_LIVE or st in ["surfaced", "armed", ""]):
 				rise_phase = "lair"
 				_lair_t = 0.0
 			if rise_phase == "lair":
@@ -365,6 +366,14 @@ func _rise_tick(delta: float) -> void:
 # at once, with its roar.
 func _on_rise_started(live: bool) -> void:
 	if live and rise_phase in ["", "done"] and mode == "" and _rise_can_start():
+		_rise_begin(true)
+
+
+# Every peer (endgame/last_chain.gd, the last chain's beat, #424): the rise's
+# music comes in now, loud, ahead of the rise itself; it plays on through the
+# cutscene (the state is "armed") into the rise.
+func rise_early() -> void:
+	if rise_phase in ["", "done"] and mode == "" and not (_run_ending() or GameWorld.won or GameWorld.lost):
 		_rise_begin(true)
 
 

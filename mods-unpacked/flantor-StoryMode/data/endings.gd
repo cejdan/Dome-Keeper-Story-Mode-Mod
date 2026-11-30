@@ -13,7 +13,8 @@ const DOOM_THANKS: Array = [
 	["It's time to"],
 	["{huge shake glitch} feast."],
 ]
-const DOOM_CARDS: Array = ["The keeper fled the planet, heavy with minerals.", "Below you, the ground shook and opened like an eye.", "Safe in your ship, you were spared from hearing the screams."]
+# The user cut the narration cards (#424): the thanks, the last words, the end screen.
+const DOOM_CARDS: Array = []
 const DOOM_LAST_WORDS: Array = ["Why, digger, *why*?", "We *tried*. We tried so hard.", "*Sleep* now, little ones. Close your *eyes*."]
 const DOOM_TITLE := "The Planet Is Lost"
 const DOOM_SUBTITLE := "The company gave you a 5% bonus."

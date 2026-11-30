@@ -2,10 +2,11 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 
 # #367: host half of the online cutscene. The host breaks all ten chains (the
 # last live) with its keeper in the ocean by the ship; the client's keeper is
-# in the dome. The host's cutscene plays: frozen, every step in order, the
-# ship set down at the dome; the host opens the beat for the team (the beats'
-# own team pause) and tells the client ("beat", then "return" once both have
-# closed it); then back to the keepers and play resumes, done once, live.
+# in the dome. The host's cutscene plays: frozen; first the host opens the
+# beat for the team (the beats' own team pause, #424: before the ship moves)
+# and tells the client ("beat", then "hold" once it is closed); then every
+# step in order, the ship set down at the dome, back to the keepers and play
+# resumes, done once, live.
 # Pair: t367_mp_client.
 
 const EndGame = preload("res://mods-unpacked/flantor-StoryMode/endgame/end_game.gd")
@@ -62,16 +63,16 @@ func run(h) -> void:
 			await h.wait(0.05)
 	var started: bool = await h.until(func(): return cut.step != "idle", 3.0)
 	h.check("host: free, the cutscene plays here, play frozen", _EndGame.is_free() and started and GameWorld.paused, [cut.step, GameWorld.paused])
+	var id: String = await h.read_beat("host_beat", 15.0)
+	h.check("host: the beat opens for the team, first", id == Cut.BEAT_ID and ship.mode == "carried", [id, ship.mode])
 	await h.until(func(): return cut.step == "burst", 15.0)
 	await h.wait(0.2)
 	await h.shot("host_burst")
 	await h.until(func(): return cut.step == "dock", 12.0)
 	await h.shot("host_docked")
-	var id: String = await h.read_beat("host_beat", 15.0)
-	h.check("host: the beat opens for the team", id == Cut.BEAT_ID, id)
 	var done: bool = await h.until(func(): return cut.step == "done", 90.0)
-	h.check("host: after the client closed it too, back to the keeper; play resumes", done and not GameWorld.paused, [cut.step, GameWorld.paused])
-	h.check("host: every step in order", steps == ["hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps)
+	h.check("host: back to the keeper; play resumes", done and not GameWorld.paused, [cut.step, GameWorld.paused])
+	h.check("host: every step in order", steps == ["beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "return", "done"], steps)
 	h.check("host: the ship at the dome, set down live", ship.mode == "dome" and _Ship.events.any(func(e): return e["what"] == "landed" and e["live"]), ship.mode)
 	h.check("host: done in Data", float(Data.ofOr(_LastChain.DONE_KEY, -1.0)) > 0.0, Data.ofOr(_LastChain.DONE_KEY, null))
 	await h.wait(0.5)

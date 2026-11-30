@@ -79,9 +79,10 @@ const SHAKE_CRACK := 12.0
 const SHAKE_BURST := 22.0
 const SHAKE_SET := 10.0
 
-# --- the beat and back ---------------------------------------------------------------
+# --- the beat (first) and back ---------------------------------------------------------------
 const BEAT_ID := "last_chain"     # data/beats.gd
-const BEAT_DELAY_S := 0.5         # after the tube is out
+const BEAT_DELAY_S := 0.5         # after the chain breaks (the beat opens first, #424)
+const RETURN_DELAY_S := 0.6       # after the tube is out, the cameras go back
 const RETURN_MIN_S := 1.9
 const RETURN_MAX_S := 3.2
 const RETURN_PX_PER_S := 1800.0

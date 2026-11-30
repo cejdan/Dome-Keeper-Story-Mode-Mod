@@ -4,7 +4,11 @@ extends Node2D
 # ship over. Values in data/last_chain.gd.
 #
 # When the last chain breaks (EndGame.when_free, live):
-#   hold     play freezes (the beats' own pause: keepers, monsters, waves, lava
+#   beat     play freezes and the story beat (data/beats.gd BEAT_ID) opens
+#            first, over the keeper where the chain broke (the user's call,
+#            #424); the rise's music (#405) comes in with it (BossMusic
+#            rise_early()) and plays on through the cutscene into the rise.
+#   hold     play stays frozen (the beats' own pause: keepers, monsters, waves, lava
 #            and gas all stop, nothing takes damage). Every local camera pans
 #            from wherever it is to the far ship in the cave backdrop (#391,
 #            #415; Ship.take_over(): it stays there, still) and settles on it.
@@ -26,7 +30,6 @@ extends Node2D
 #   release  the coil unwinds from the hull and the arm pulls back into the
 #            ground. The ship stands at the dome (Ship.land_now(true)) and its
 #            boarding tube comes out to the dome (the ship's own).
-#   beat     the story beat (data/beats.gd BEAT_ID) over the docked ship.
 #   return   every camera eases back down to its keeper.
 #   done     play resumes. `cutscene_finished(true)` and the when_done waiters.
 #
@@ -43,11 +46,13 @@ extends Node2D
 # Online: every peer plays its own copy from the live last chain (the host's
 # EndGame tells clients live), so each instance moves its own cameras and its
 # own ship. The host leads: it opens the beat for the team (the beats' own
-# team pause) and tells clients when to start back (StoryNet.last_chain_step:
-# "beat", "return", "skip"); a client waits at the beat for the host's word.
+# team pause) and tells clients when it closed (StoryNet.last_chain_step:
+# "beat", "hold", "return", "skip"); a client waits at the beat for the host's
+# word, then plays the rest of the cutscene at its own pace.
 #
-# Skipping: holding the use or accept key SKIP_HOLD_S (a ring fills, no words)
-# sets the ship down at once and goes to the beat. Online only the host can.
+# Skipping: after the beat, holding the use or accept key SKIP_HOLD_S (a ring
+# fills, no words) sets the ship down at once and goes back to the keepers.
+# Online only the host can.
 #
 # API (#369 and anyone after):
 #   LastChain.find()                 the node (under the map, every peer)
@@ -85,7 +90,7 @@ static var _TentSkin = TentSkin  # calls go through this: lazy_preload makes con
 
 const NAME := "StoryLastChain"
 const DONE_KEY := "team1.story.lastchaincut"   # float: -1 while it plays, the run time once over
-const STEPS := ["idle", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"]
+const STEPS := ["idle", "beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "return", "done"]
 const EARTH: Array = [Color("2a2130"), Color("3b2f44"), Color("1c1622"), Color("4a3d52")]
 # The arm wears the horror's skin (map/tentacle_skin.gd, #371) with a row of
 # open eyes, the way the finale's surface tentacles do (boss/surface_tentacle.gd).
@@ -150,6 +155,8 @@ var _host_step: String = ""         # client: what the host said last
 var _skip_held: float = 0.0
 var _beat_seen_open: bool = false
 var _beat_wait: float = 0.0
+var _beat_asked: bool = false      # host: the beat was opened
+var _beat_total: float = 0.0       # `total` when the beat closed
 var _rng := RandomNumberGenerator.new()
 
 
@@ -263,7 +270,10 @@ func _start() -> void:
 	_Sfx.play("eerie", -8.0, 0.55)
 	InputSystem.shake(5.0, 0.3, 14.0)
 	ModLoaderLog.info("Last chain: the cutscene starts (%d camera(s), the dome %s)" % [_cams.size(), "found" if _has_dome else "missing"], _Story.LOG)
-	_go("hold")
+	var boss = load(_Story.MOD_DIR + "boss/boss_director.gd").instance()
+	if boss != null and boss.get("music") != null:
+		boss.music.rise_early()
+	_go("beat")
 
 
 func _dome_geo() -> bool:
@@ -383,6 +393,8 @@ func _go(s: String) -> void:
 	t = 0.0
 	events.append({"what": "step", "step": s, "total": snappedf(total, 0.01)})
 	ModLoaderLog.info("Last chain: %s (%.2f s)" % [s, total], _Story.LOG)
+	if s == "hold":
+		_beat_total = total
 	match s:
 		"pull":
 			if _ship != null:
@@ -413,6 +425,11 @@ func _go(s: String) -> void:
 				_ret_s = maxf(_ret_s, Cut.RETURN_MIN_S * 0.6 + _shot_c.distance_to(_rest_of(c)) / Cut.RETURN_PX_PER_S)
 			_ret_s = minf(_ret_s, Cut.RETURN_MAX_S)
 	step_changed.emit(s)
+
+
+# Seconds of the cutscene since the beat closed (the skip waits on these).
+func t_after_beat() -> float:
+	return total - _beat_total
 
 
 func _tick(delta: float) -> void:
@@ -505,12 +522,15 @@ func _tick(delta: float) -> void:
 			if t >= Cut.RELEASE_S:
 				_land()
 				_go("dock")
-		"dock":
-			if t >= Cut.DOCK_S + Cut.BEAT_DELAY_S:
-				_start_beat()
 		"beat":
 			if Network.is_client():
 				_client_wait_beat(delta)
+			elif not _beat_asked and t >= Cut.BEAT_DELAY_S:
+				_beat_asked = true
+				_open_beat()
+		"dock":
+			if t >= Cut.DOCK_S + Cut.RETURN_DELAY_S:
+				_go("return")
 		"return":
 			if t >= _ret_s:
 				_finish()
@@ -790,17 +810,13 @@ func _free_grip() -> void:
 
 # --- the beat and back ------------------------------------------------------------------
 
-func _start_beat() -> void:
-	_go("beat")
-	if Network.is_client():
-		if _host_step == "return":
-			_go("return")
-		return
+# Host: the beat opens for the team; once it is closed, the cutscene goes on.
+func _open_beat() -> void:
 	var sb = _StoryBeats.instance()
 	if sb == null or _StoryBeats.has_played(Cut.BEAT_ID) or BeatData.by_id(Cut.BEAT_ID).is_empty():
 		events.append({"what": "beat_skipped", "played": _StoryBeats.has_played(Cut.BEAT_ID)})
-		_StoryNet.last_chain_step("return")
-		_go("return")
+		_StoryNet.last_chain_step("hold")
+		_go("hold")
 		return
 	_StoryNet.last_chain_step("beat")
 	events.append({"what": "beat_open"})
@@ -810,16 +826,16 @@ func _start_beat() -> void:
 	# The beat's close unpaused play: frozen again in the same frame.
 	_freeze()
 	events.append({"what": "beat_closed"})
-	_StoryNet.last_chain_step("return")
-	_go("return")
+	_StoryNet.last_chain_step("hold")
+	_go("hold")
 
 
 # A client waits at the beat for the host's word (it opens the beat for the
 # team and says when it closed). If the word is lost, the beat's own key: once
 # it has been open and is clear again, the beat is over.
 func _client_wait_beat(delta: float) -> void:
-	if _host_step == "return":
-		_go("return")
+	if _host_step in ["hold", "skip", "return"]:
+		_go("hold")
 		return
 	var open: bool = str(Data.ofOr(_StoryBeats.OPEN, "")) != ""
 	if open:
@@ -827,7 +843,7 @@ func _client_wait_beat(delta: float) -> void:
 	_beat_wait += delta
 	if (_beat_seen_open and not open and _beat_wait > 1.0) or _beat_wait > 120.0:
 		events.append({"what": "client_beat_fallback", "seen": _beat_seen_open})
-		_go("return")
+		_go("hold")
 
 
 # The host's word (online, StoryNet.last_chain_step).
@@ -839,10 +855,9 @@ func host_step(s: String) -> void:
 	match s:
 		"skip":
 			_skip()
-		"beat":
-			if STEPS.find(step) < STEPS.find("beat"):
-				_jump_landed()
-				_go("beat")
+		"hold":
+			if step == "beat":
+				_go("hold")
 		"return":
 			if STEPS.find(step) < STEPS.find("return"):
 				_jump_landed()
@@ -865,17 +880,17 @@ func _jump_landed() -> void:
 
 
 func _skip() -> void:
-	if STEPS.find(step) >= STEPS.find("beat"):
+	if STEPS.find(step) >= STEPS.find("return"):
 		return
 	skipped = true
 	events.append({"what": "skip", "at": step})
 	ModLoaderLog.info("Last chain: skipped at %s" % step, _Story.LOG)
 	_jump_landed()
-	_start_beat()
+	_go("return")
 
 
 func _tick_skip(delta: float) -> void:
-	var can: bool = (Network.is_offline_mode() or not Network.is_client()) and total >= Cut.SKIP_AFTER_S and STEPS.find(step) < STEPS.find("beat")
+	var can: bool = (Network.is_offline_mode() or not Network.is_client()) and t_after_beat() >= Cut.SKIP_AFTER_S and STEPS.find(step) > STEPS.find("beat") and STEPS.find(step) < STEPS.find("return")
 	var held: bool = can and _input != null and is_instance_valid(_input) and _input.holding
 	_skip_held = clampf(_skip_held + (delta if held else -delta * 2.0), 0.0, Cut.SKIP_HOLD_S)
 	if held and _skip_held >= Cut.SKIP_HOLD_S:
@@ -999,6 +1014,10 @@ func _cameras() -> void:
 		var zs: float = _shot_zoom(cam) if _has_dome else z
 		var shot: Vector2 = shot_of(cam)
 		match step:
+			"beat":
+				# The beat opens where the chain broke: the cameras stay put.
+				at = c["from"]
+				z = float(c["z0"])
 			"hold":
 				# The pan to the far ship (#415), pulling back a little on a long one.
 				var u: float = clampf(t / Cut.PAN_S, 0.0, 1.0)

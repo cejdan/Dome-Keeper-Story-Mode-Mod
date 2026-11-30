@@ -5,7 +5,7 @@ extends Node
 # Doom (Retire Rich bought): the horror thanks the keeper (story beat
 # "doom_thanks", tier 4, three pages), the monsters' last words float over the
 # dome one by one at the current translation stage (all runes with no
-# translators), the planet's end in narration cards, then the end screen
+# translators), then the end screen (the narration cards were cut, #424)
 # "The Planet Is Lost". Still a won run with the $1M.
 #
 # Saved (the horror defeated): narration cards, then the end screen "The Planet
@@ -42,8 +42,9 @@ func play_doom() -> void:
 		for line: String in Endings.DOOM_LAST_WORDS:
 			pd.say("arrive", null, line, 3.6)
 			await get_tree().create_timer(3.4).timeout
-	_step("cards")
-	await _cards(Endings.DOOM_CARDS, "doom")
+	if not Endings.DOOM_CARDS.is_empty():
+		_step("cards")
+		await _cards(Endings.DOOM_CARDS, "doom")
 	_step("end_screen")
 
 

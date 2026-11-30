@@ -29,19 +29,27 @@ Cut in the user's passes (#285), triggers kept in code so a beat can come back: 
 Hello digger
 
 ### biome_b3 (tier 1)
-> You hear a voice again. You're still not sure if the sound is coming from the walls or the deep. You have a passing thought, but try and dismiss it. Maybe the voice is inside your head.
+> You hear a voice again. You're still not sure if the sound is coming from the walls or the deep.
+---
+> You have a passing thought, but try and dismiss it.
+---
+> Maybe the voice is inside your head.
 ---
 I'm so happy you're here.
 
 ### biome_b5 (tier 2)
-> The heat down here is causing sweat to build up on your face. With no way to wipe it away, the moisture fogs the inside of your visor. Through the fog and rock dust, you think you see something moving.
+> The heat down here is causing sweat to build up on your face. With no way to wipe it away, the moisture fogs the inside of your visor.
+---
+> Through the fog and rock dust, you think you see something moving.
 ---
 > No. Not moving.
 ---
 > Something watching.
 
 ### biome_b6 (tier 2)
-> The heat is getting more intense the deeper you drill. You hope it's only from the heat and exhaustion, but you hear the voice again. You really hope it's the heat.
+> The heat is getting more intense the deeper you drill. You hope it's only from the heat and exhaustion, but you hear the voice again.
+---
+> You really hope it's the heat.
 ---
 The monsters will kill you. It's what they did to the others.
 ---
@@ -95,8 +103,6 @@ Simply dive in and break the chains.
 ### gate_broken (tier 2)
 > The metal shards explode in a deafening boom. You wipe the dust from your visor as an eerie silence settles on the cave.
 ---
-> ...
----
 > You hope it's your imagination, but you think you hear the faint voice again from somewhere deep in the gloom.
 ---
 {small} Thank you.
@@ -149,18 +155,14 @@ Simply dive in and break the chains.
 > You're not sure if knowing what they say brings you comfort, or dread.
 
 ### chain_1 (tier 3)
-Yes. Yes!
+Yes...
 ---
-Just a few more and the ship will be yours.
+Just a few more and it will be yours.
 
 ### chain_5 (tier 3)
 So close now....
 
 ### last_chain (tier 3)
-YES!!!!
----
-FINALLY FREE!!
----
 YOU'VE DONE YOUR PART, DIGGER.
 ---
 NOW I WILL DO MINE.
@@ -409,11 +411,6 @@ Oh, look at all the sheep up here... I'm salivating....
 It's time to
 ---
 {huge shake glitch} feast.
-
-### planet_end
-The keeper fled the planet, heavy with minerals.
-Below you, the ground shook and opened like an eye.
-Safe in your ship, you were spared from hearing the screams.
 
 ### monsters_last
 - Why, digger, *why*?

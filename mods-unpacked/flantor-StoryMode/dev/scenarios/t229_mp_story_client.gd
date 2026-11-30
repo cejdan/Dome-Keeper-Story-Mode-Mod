@@ -105,15 +105,17 @@ func run(h) -> void:
 	var said: Array = pd.shown.slice(n0).map(func(e): return e["line"])
 	h.check("the monsters' last words show on the client", words and said == Endings.DOOM_LAST_WORDS, said)
 	await h.shot("client_last_words")
-	var cards: bool = await h.until(func(): return h.get_tree().get_nodes_in_group("story-beat-box").any(func(n): return n.name.begins_with("StoryEndingCards")), 20.0)
-	h.check("the ending's cards show on the client", cards)
-	await h.wait(3.0)
-	var box = null
-	for n in h.get_tree().get_nodes_in_group("story-beat-box"):
-		if n.name.begins_with("StoryEndingCards"):
-			box = n
-	h.check("a doom card is on screen", box != null and box.current_card() in Endings.DOOM_CARDS, box.current_card() if box != null else null)
-	await h.shot("client_cards")
+	# The doom ending has no narration cards since #424 (the user cut them).
+	if not Endings.DOOM_CARDS.is_empty():
+		var cards: bool = await h.until(func(): return h.get_tree().get_nodes_in_group("story-beat-box").any(func(n): return n.name.begins_with("StoryEndingCards")), 20.0)
+		h.check("the ending's cards show on the client", cards)
+		await h.wait(3.0)
+		var box = null
+		for n in h.get_tree().get_nodes_in_group("story-beat-box"):
+			if n.name.begins_with("StoryEndingCards"):
+				box = n
+		h.check("a doom card is on screen", box != null and box.current_card() in Endings.DOOM_CARDS, box.current_card() if box != null else null)
+		await h.shot("client_cards")
 	var panel: bool = await h.until(func(): return Level.stage.endingPanel != null, 120.0)
 	h.check("end screen on the client", panel and GameWorld.won, [GameWorld.won, GameWorld.lost])
 	await h.wait(2.5)
