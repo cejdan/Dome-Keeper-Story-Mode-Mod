@@ -60,7 +60,8 @@ func run(h) -> void:
 					var tip: Vector2 = t["root"] + Vector2.from_angle(float(t["angle"])) * float(t["len"])
 					if tip.y < float(ocean["ceiling"]) + 0.5 or t["root"].y < float(ocean["ceiling"]) + 0.5:
 						bad.append({"size": size, "seed": sd, "above the ceiling": t})
-				row.merge({"route": lay["route_len"], "dead ends": lay["dead_ends"], "try": lay["try"], "tentacles": kinds, "ribs": lay["ribs"].size()})
+				row.merge({"route": lay["route_len"], "dead ends": lay["dead_ends"], "try": lay["try"], "tentacles": kinds, "ribs": lay["ribs"].size(),
+					"drops": lay["drops"], "gaps per rib row": lay["gaps"], "target": lay["target"], "x old": snappedf(float(lay["route_len"]) / (float(lay["target"]) / MazeData.ROUTE_X), 0.01)})
 			else:
 				bad.append(row)
 			row["fails"] = lay.get("fails", {})
@@ -72,7 +73,17 @@ func run(h) -> void:
 	h.check("a maze layout is found on every map (%d maps)" % maps, bad.is_empty(), bad)
 	var routes: Array = stats.filter(func(r): return r["ok"]).map(func(r): return r["route"])
 	h.check("every route is a real climb (over 1.6x the funnel's height of 29 rows)", routes.all(func(n): return n > 46), routes)
-	h.check("every layout has %d+ dead ends" % MazeData.MIN_DEAD_ENDS, stats.filter(func(r): return r["ok"]).all(func(r): return int(r["dead ends"]) >= MazeData.MIN_DEAD_ENDS))
+	var oks: Array = stats.filter(func(r): return r["ok"])
+	h.check("every layout has %d+ dead ends" % MazeData.MIN_DEAD_ENDS, oks.all(func(r): return int(r["dead ends"]) >= MazeData.MIN_DEAD_ENDS), oks.map(func(r): return r["dead ends"]))
+	# #436: a real maze: the way drops back a level, rib rows with more than one gap.
+	h.check("every route drops back a level at least %d time(s)" % MazeData.MIN_DROPS, oks.all(func(r): return int(r["drops"]) >= MazeData.MIN_DROPS), oks.map(func(r): return r["drops"]))
+	h.check("every layout has rib rows with two or more gaps (choices, not one gap a level)", oks.all(func(r): return (r["gaps per rib row"] as Array).any(func(n): return int(n) >= 2)), oks.map(func(r): return r["gaps per rib row"]))
+	var xs: Array = oks.map(func(r): return r["x old"])
+	var mean: float = xs.reduce(func(a, b): return a + float(b), 0.0) / maxf(1.0, float(xs.size()))
+	h.note("route length against the old maze's (fit 1.45 x height + 0.37 x width)", {"mean": snappedf(mean, 0.01), "each": xs})
+	# The route in grid steps runs longer than the time it takes: ~1.8x the
+	# steps came out ~1.4x the bot's climb (t370_climb, #436).
+	h.check("routes average 1.4-2.1x the old maze's length in grid steps (aim %.2fx)" % MazeData.ROUTE_X, mean > 1.4 and mean < 2.1, mean)
 	h.note("the generator's worst time (ms)", worst_ms)
 	# It runs in a background task from the map's start (endgame/maze.gd).
 	h.check("the generator takes under 3 s on any map (a background task in play)", worst_ms < 3000, worst_ms)
@@ -91,6 +102,10 @@ func _picture(h, td, lay: Dictionary, label: String) -> void:
 	var f = _MazeGen.funnel_of(ocean, ch)
 	var tents: Array = lay.get("tentacles", [])
 	var g = _MazeGen.grid_of(f, tents)
+	# A failed layout: the cells the pool reaches (always free) drawn lighter.
+	var reach := PackedInt32Array()
+	if not lay.get("ok", false):
+		reach = _MazeGen.bfs(g, g.cons, f.entries.map(func(e): return Vector2i(e, f.bottom)))
 	var img := Image.create(g.w * S, (g.h + 3) * S, false, Image.FORMAT_RGB8)
 	img.fill(Color(0.08, 0.06, 0.1))
 	for y in range(g.y0, g.y0 + g.h + 3):
@@ -100,6 +115,8 @@ func _picture(h, td, lay: Dictionary, label: String) -> void:
 				var i: int = g.idx(x, y)
 				if g.cons[i] == _MazeGen.FREE:
 					col = Color(0.27, 0.33, 0.5) if y < f.pool_row else Color(0.95, 0.45, 0.1)
+					if not reach.is_empty() and reach[i] >= 0:
+						col = col.lightened(0.35)
 				elif g.cons[i] == _MazeGen.BODY:
 					col = Color(0.14, 0.08, 0.2) if y < f.pool_row else Color(0.45, 0.15, 0.08)
 				if g.line[i] == _MazeGen.BODY:
@@ -111,6 +128,10 @@ func _picture(h, td, lay: Dictionary, label: String) -> void:
 		img.fill_rect(Rect2i((c.x - g.x0) * S + 2, (c.y - g.y0) * S + 2, S - 4, S - 4), Color(0.3, 1.0, 0.5))
 	for e: int in f.entries:
 		img.fill_rect(Rect2i((e - g.x0) * S, (f.floor_top - g.y0) * S, S, S), Color(0.4, 0.8, 1.0))
+	# A failed layout: where its last check failed.
+	if lay.get("at") is Vector2i:
+		var a: Vector2i = lay["at"]
+		img.fill_rect(Rect2i((a.x - g.x0) * S + 1, (a.y - g.y0) * S + 1, S - 2, S - 2), Color(1.0, 0.1, 0.1))
 	var path: String = h.out_dir + "/%03d_layout_%s.png" % [h.shot_index, label]
 	h.shot_index += 1
 	img.save_png(path)
