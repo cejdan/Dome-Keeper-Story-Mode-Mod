@@ -40,10 +40,15 @@ extends Node2D
 #     its body dead, the chase and the final dome battle on ("chase",
 #       "finale"): locked. The tube folds away, the hatch is red, and trying
 #       it buzzes and the keeper says the locked line;
-#     the final dome battle won ("won"): the way home, the saved ending.
+#     the final dome battle won ("won"): the way home, the saved ending. Since
+#       #435 nobody has to board: once the monsters' thanks are over the
+#       hatch opens and every keeper is taken aboard on its own
+#       (Storymode.ship_home, lift_off(ALL_ABOARD)); a keeper who reaches the
+#       hatch first boards the same way, the whole team with it.
 #   Boarding plays a lift-off before the ending: the keeper goes through the
-#   tube, the nose shuts, the engines light and the ship climbs out of sight,
-#   with every nearby camera leaning after it.
+#   tube (all aboard: the keepers in the dome walk to the hatch one after
+#   another, the rest fade where they are), the nose shuts, the engines light
+#   and the ship climbs out of sight, with every nearby camera leaning after it.
 #
 # Online: every peer builds its own from the map facts and the end-game state
 # (Data), so the ship's place and phase agree everywhere. Boarding is the
@@ -111,6 +116,7 @@ const BD = preload("res://mods-unpacked/flantor-StoryMode/data/cave_backdrop.gd"
 const Breach = preload("res://mods-unpacked/flantor-StoryMode/data/surface_breach.gd")
 
 const NAME := "StoryShip"
+const ALL_ABOARD := "*"            # lift_off(pid): every keeper is taken aboard (#435)
 const T := 24.0
 const SHADER := "res://mods-unpacked/flantor-StoryMode/endgame/ship_ocean.gdshader"
 const AWAKE_KEY := "team1.story.awake"   # beats/awakening.gd AWAKE
@@ -203,7 +209,8 @@ var _rise_t: float = -1.0
 var _rise_live: bool = false
 var _lift_t: float = -1.0
 var _boarder: String = ""
-var _boarder_fade: Array = []
+var _boarder_fade: Array = []     # [{"k", "from", "walk", "delay"}]
+var _walk_s: float = ShipData.WALK_S
 var _cams: Dictionary = {}        # playerId -> lean applied
 var _holds: Dictionary = {}       # playerId -> {"p": seconds held, "last": msec}
 var _asked: float = -100.0
@@ -1164,23 +1171,79 @@ func lift_off(pid: String) -> void:
 	tube_ext = 1.0
 	set_visor(1.0)
 	events.append({"what": "lift_off", "player": pid, "t": _t})
-	ModLoaderLog.info("Ship: lift-off (%s aboard)" % pid, _Story.LOG)
-	var k = Keepers.getKeeper(pid) if Keepers.hasKeeper(pid) else null
-	_boarder_fade = [k] if k != null and is_instance_valid(k) else []
+	ModLoaderLog.info("Ship: lift-off (%s aboard)" % ("every keeper" if pid == ALL_ABOARD else pid), _Story.LOG)
+	_boarder_fade = []
+	_walk_s = ShipData.WALK_S
+	if pid == ALL_ABOARD:
+		# #435: the way home on its own takes every keeper. Those in the dome
+		# walk to the hatch along its floor, nearest first; the rest fade
+		# where they are.
+		var ks: Array = Keepers.getAll().filter(func(k): return k != null and is_instance_valid(k))
+		var hatch: Vector2 = to_global(hatch_at)
+		ks.sort_custom(func(a, b): return a.global_position.distance_to(hatch) < b.global_position.distance_to(hatch))
+		for i in ks.size():
+			var k = ks[i]
+			# Out of the dome's weapon first (vanilla's game over does the
+			# same, Prestige.gd): the station's view goes and the keeper shows.
+			if k.get("isInsideStation"):
+				var st = k.get("_station")
+				k.exitStation()
+				if st != null and is_instance_valid(st) and st.has_method("exitStation") and multiplayer.is_server():
+					st.exitStation()
+			_boarder_fade.append({"k": k, "from": k.global_position, "walk": bool(k.get("isInsideDome")), "delay": i * ShipData.ALL_STAGGER_S})
+		# The nose shuts once the last keeper's shadow is up the tube.
+		_walk_s = ShipData.ALL_WALK_S * 0.75 + ShipData.WALK_S + maxf(0, ks.size() - 1) * ShipData.ALL_STAGGER_S
+	else:
+		var k = Keepers.getKeeper(pid) if Keepers.hasKeeper(pid) else null
+		if k != null and is_instance_valid(k):
+			_boarder_fade.append({"k": k, "from": k.global_position, "walk": false, "delay": 0.0})
 	await _lift_done
+
+
+# Where each boarding keeper is, and how much of it shows (#435: every
+# keeper; one who boarded by hand is at the hatch already and only fades).
+func _board_keepers(t: float) -> void:
+	var hatch: Vector2 = to_global(hatch_at)
+	for b: Dictionary in _boarder_fade:
+		var k = b["k"]
+		if not is_instance_valid(k):
+			continue
+		var u: float = t - float(b["delay"])
+		if not b["walk"]:
+			k.modulate.a = 1.0 - clampf(u / (ShipData.WALK_S * 0.6), 0.0, 1.0)
+			continue
+		var from: Vector2 = b["from"]
+		var to := Vector2(hatch.x, lerpf(from.y, hatch.y, 0.5))
+		var d: float = clampf(u / ShipData.ALL_WALK_S, 0.0, 1.0)
+		if d > 0.0:
+			k.global_position = from.lerp(to, smoothstep(0.0, 1.0, d))
+			if "velocity" in k:
+				k.velocity = Vector2.ZERO
+		k.modulate.a = 1.0 - smoothstep(0.55, 1.0, d)
+
+
+# How far up the tube each boarding keeper's shadow is (0..1), for those in it now.
+func tube_shadows() -> Array:
+	var out: Array = []
+	for b: Dictionary in _boarder_fade:
+		var start: float = float(b["delay"]) + (ShipData.ALL_WALK_S * 0.75 if b["walk"] else 0.0)
+		var u: float = (_lift_t - start) / ShipData.WALK_S
+		if u >= 0.0 and u <= 1.0:
+			out.append(u)
+	if _boarder_fade.is_empty() and _lift_t <= ShipData.WALK_S:
+		out.append(clampf(_lift_t / ShipData.WALK_S, 0.0, 1.0))
+	return out
 
 
 func _process_lift(delta: float) -> void:
 	_lift_t += delta
-	var t0: float = ShipData.WALK_S
+	var t0: float = _walk_s
 	var t1: float = t0 + ShipData.SHUT_S
 	var t2: float = t1 + ShipData.SPOOL_S
 	var t3: float = t2 + ShipData.CLIMB_S
 	var t: float = _lift_t
-	# The keeper steps into the hatch and fades.
-	for k in _boarder_fade:
-		if is_instance_valid(k):
-			k.modulate.a = 1.0 - clampf(t / (t0 * 0.6), 0.0, 1.0)
+	# The keepers step into the hatch and fade.
+	_board_keepers(t)
 	# The nose shuts and the tube folds away.
 	if t >= t0 and t - delta < t0:
 		_Sfx.play("ship_door_close", -3.0, 0.9)
@@ -1700,11 +1763,11 @@ class _Fx extends Node2D:
 			var r: float = d[4] * (1.6 - 0.6 * a)
 			draw_circle(d[0].round(), round(r), Color(0.36, 0.30, 0.36, 0.5 * a))
 			draw_circle((d[0] + Vector2(-r * 0.3, -r * 0.3)).round(), round(r * 0.6), Color(0.58, 0.50, 0.56, 0.4 * a))
-		if ship.mode == "lifting" and ship._lift_t < ShipData.WALK_S:
-			var u: float = clampf(ship._lift_t / ShipData.WALK_S, 0.0, 1.0)
+		if ship.mode == "lifting" and ship._lift_t < ship._walk_s:
 			var door: Vector2 = to_local(ship.carrier.to_global(ShipArt.DOOR))
-			var p: Vector2 = ship.hatch_at.lerp(door, u) + Vector2(0, 3)
-			draw_rect(Rect2(p + Vector2(-3, -9), Vector2(6, 12)), Color(0.05, 0.06, 0.09, 0.9))
+			for u: float in ship.tube_shadows():
+				var p: Vector2 = ship.hatch_at.lerp(door, u) + Vector2(0, 3)
+				draw_rect(Rect2(p + Vector2(-3, -9), Vector2(6, 12)), Color(0.05, 0.06, 0.09, 0.9))
 
 
 # The far sea where the far coil pulls the ship under (#415), in this node's
