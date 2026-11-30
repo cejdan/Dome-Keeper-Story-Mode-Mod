@@ -117,12 +117,15 @@ func _ready() -> void:
 
 
 # The skin: a joint at every segment joint, then a few round the tip's dome.
+# The dome is as wide as the body at the tip (#430): it used to swell out to
+# pad_width past a neck, a flared head that read as phallic. The pad's
+# collision keeps pad_width; the end is still pad_height past the last joint.
 func _make_skin() -> void:
 	skin = TentSkin.new()
 	skin.name = "Skin"
 	add_child(skin)
 	move_child(skin, 0)
-	var r: float = pad_width * 0.5
+	var r: float = minf(width1, pad_width) * 0.5
 	var cx: float = maxf(0.0, pad_height - r)
 	var hws := PackedFloat32Array()
 	var ss := PackedFloat32Array()
@@ -145,6 +148,8 @@ func _make_skin() -> void:
 	skin.set_param("seed", phase)
 	skin.set_param("swell_px", clampf(width0 * 0.05, 1.0, 2.5))
 	skin.set_param("swell_len", clampf(seg_len * float(count) * 0.35, 90.0, 260.0))
+	# No swell on the dome or just before it (#430): a bulge there reads as a head.
+	skin.set_param("swell_tip", (pad_height + seg_len) if count > 0 else 0.0)
 	skin.set_param("soak_px", T * 1.5)
 	skin.set_param("lava_y", lava_y if lava_y != INF else 1e9)
 	# Suckers on the underside of a tentacle out of a wall; on a standing one,

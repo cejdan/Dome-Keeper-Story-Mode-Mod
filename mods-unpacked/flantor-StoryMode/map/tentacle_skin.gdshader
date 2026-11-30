@@ -41,6 +41,7 @@ uniform float sucker_side = 1.0;   // +1: suckers on the tube's +y side
 uniform float swell_px = 1.5;
 uniform float swell_len = 150.0;   // px between swells
 uniform float swell_speed = 1.0;
+uniform float swell_tip = 0.0;     // px before the last joint over which the swell dies out (0: off)
 uniform float seed = 0.0;
 uniform float depth = 0.0;         // 0 up close .. 1 far back (hazier, darker)
 uniform vec4 depth_tint : source_color = vec4(0.55, 0.16, 0.10, 1.0);
@@ -123,6 +124,11 @@ void fragment() {
 	// The swell: a bulge that runs from the root to the tip.
 	float ph = s / swell_len * 6.2832 - tt * 1.6 + seed * 3.1;
 	float pulse = pow(max(0.0, sin(ph)), 6.0);
+	// It dies out over the last swell_tip px (#430): a swell on the end reads
+	// as a head. Off (0) for skins whose last joint isn't a tip.
+	if (swell_tip > 0.0) {
+		pulse *= clamp((jw[max(jn - 1, 0)].y - s) / swell_tip, 0.0, 1.0);
+	}
 	float h = hw + min(swell_px * pulse * clamp(hw / 8.0, 0.3, 1.0), grow - 1.5);
 	// Suckers down one side, a row of little bumps on the outline.
 	float sv = y * sucker_side;
