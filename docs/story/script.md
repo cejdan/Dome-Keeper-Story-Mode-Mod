@@ -167,11 +167,11 @@ Just a few more and it will be yours.
 So close now....
 
 ### last_chain (tier 3)
-YOU'VE DONE YOUR PART, DIGGER.
+You've done your part, digger.
 ---
-NOW I WILL DO MINE.
+Now I will do mine.
 ---
-FLEE NOW AND NEVER RETURN.
+Flee now and never return.
 ---
 > The earth around you begins to rumble as the horror's unleashed power causes the caldera to rise.
 ---
