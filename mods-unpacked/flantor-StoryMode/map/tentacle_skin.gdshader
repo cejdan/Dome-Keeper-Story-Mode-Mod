@@ -59,7 +59,6 @@ const vec3 TEN[5] = {vec3(0.106, 0.063, 0.188), vec3(0.184, 0.106, 0.322), vec3(
 const vec3 TEN_EDGE = vec3(0.039, 0.020, 0.078);
 const vec3 SOAK[5] = {vec3(0.063, 0.008, 0.031), vec3(0.110, 0.020, 0.047), vec3(0.200, 0.039, 0.078), vec3(0.290, 0.067, 0.110), vec3(0.545, 0.176, 0.102)};
 const vec3 SOAK_RIM = vec3(1.0, 0.86, 0.45);
-const vec3 COLLAR = vec3(1.0, 0.70, 0.25);
 const vec3 SUCKER = vec3(0.541, 0.310, 0.769);
 const vec3 SUCKER_LIGHT = vec3(0.722, 0.580, 0.910);
 const vec3 SCLERA = vec3(0.914, 0.886, 1.0);
@@ -242,7 +241,8 @@ void fragment() {
 			}
 		}
 	}
-	// Under the lava: scorched maroon, a hot rim, a bright collar at the surface.
+	// Under the lava: scorched maroon with a hot rim (no bright collar at the
+	// surface since #427: it read as a lava bar drawn over the tentacle).
 	if (soak > 0.0) {
 		float lum = dot(col, vec3(0.3, 0.5, 0.2));
 		vec3 sc = SOAK[ramp(lum * 1.9, bayer * 0.5)];
@@ -250,9 +250,6 @@ void fragment() {
 			sc = SOAK_RIM;
 		}
 		col = mix(col, sc, soak);
-	}
-	if (abs(dl) < 1.5) {
-		col = COLLAR;
 	}
 	if (depth > 0.0) {
 		float lum2 = dot(col, vec3(0.3, 0.5, 0.2));

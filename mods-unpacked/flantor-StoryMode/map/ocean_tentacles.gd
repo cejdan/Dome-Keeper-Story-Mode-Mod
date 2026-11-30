@@ -298,8 +298,8 @@ func _net_glide(delta: float) -> void:
 
 # --- the look: where a tentacle leaves the lava ----------------------------------
 
-# A hot collar and ripples where the body breaks the lava's surface, drawn
-# over the segments.
+# Ripples where the body breaks the lava's surface (no collar across the body
+# since #427), and the root's foot, drawn over the segments.
 class _Splash extends Node2D:
 	var _rig
 	var _t: float = 0.0
@@ -345,7 +345,6 @@ class _Splash extends Node2D:
 				var w: float = hw + 6.0 + f * 30.0
 				draw_line(p + Vector2(-w, 0.5), p + Vector2(-w + 8.0, 0.5), c, 2.0)
 				draw_line(p + Vector2(w - 8.0, 0.5), p + Vector2(w, 0.5), c, 2.0)
-			# The collar: bright where the lava clings to it.
-			draw_rect(Rect2(p + Vector2(-hw, -2.0), Vector2(hw * 2.0, 4.0)), Color(1.0, 0.62, 0.18))
-			draw_rect(Rect2(p + Vector2(-hw + 2.0, -1.0), Vector2(hw * 2.0 - 4.0, 2.0)), Color(1.0, 0.92, 0.55))
+			# No collar over the body (#427): the bright bar drawn across it here
+			# read as a flat lava rectangle on the tentacle.
 			return
