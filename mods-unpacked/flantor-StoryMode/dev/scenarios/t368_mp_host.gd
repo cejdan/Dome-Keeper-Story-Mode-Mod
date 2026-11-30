@@ -6,7 +6,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 # hatch in the dome and holds the use key: the host takes its word (once),
 # stops play for everyone and lifts off with the client's keeper aboard, then
 # plays the doom ending; one keeper boarding ends the run for both (the end
-# screen "The Planet Is Lost" on each). Pair: t368_mp_client.
+# screen "You Saved Yourself" on each). Pair: t368_mp_client.
 
 const EndGame = preload("res://mods-unpacked/flantor-StoryMode/endgame/end_game.gd")
 static var _EndGame = EndGame  # calls go through this: lazy_preload makes const-preload calls slow
@@ -68,6 +68,15 @@ func run(h) -> void:
 	h.check("host: play stops for everyone (the host's keeper too, out in the mine)", Level.mode.is_ending(), Level.mode.is_ending())
 	await h.wait(2.5)
 	await h.shot("host_liftoff")
+	# #433: the flee ending's scene plays here too, the host's camera (its keeper
+	# out in the mine) up on the surface.
+	var HorrorRises = load("res://mods-unpacked/flantor-StoryMode/endings/horror_rises.gd")
+	var risen: bool = await h.until(func(): return HorrorRises.events.any(func(e): return e["what"] == "eye_open"), 30.0)
+	await h.wait(1.0)
+	await h.shot("host_horror_risen")
+	var cam = Level.viewports.getPlayerCam(k.playerId)
+	var off: Vector2 = cam.global_position - Level.getDome("team1").global_position if cam != null else Vector2.INF
+	h.check("host: the lava broke through and the horror burst out; the host's camera on the surface", risen and load("res://mods-unpacked/flantor-StoryMode/endgame/surface_breach.gd").phase_now() != "" and absf(off.x) < 200.0 and off.y < 0.0, [risen, off])
 	var panel: bool = await h.until(func(): return Level.stage.endingPanel != null, 90.0)
 	await h.wait(1.0)
 	await h.shot("host_end_screen")

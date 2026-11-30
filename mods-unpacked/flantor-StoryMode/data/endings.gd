@@ -3,9 +3,11 @@ extends RefCounted
 # The endings' text (#96 doom, #97 saved). Lines are the story script
 # (docs/story/script.md, #25).
 
-# Doom ending, after Retire Rich (shown as Fill Quota): the horror's thanks
-# (one page each, tier 4), the planet's end in narration cards, the monsters' last words (key words
-# in *asterisks*, shown at the current translation stage), the end screen.
+# Doom ending, the flee (a keeper boards the ship before the horror's body
+# dies, #368; the ship lifts off, the lava and the horror burst out at the
+# surface, #433): the horror's thanks (one page each, tier 4), the planet's
+# end in narration cards, the monsters' last words (key words in *asterisks*,
+# shown at the current translation stage), the end screen.
 const DOOM_THANKS: Array = [
 	["Oh, sweet, sweet air. I'd forgotten the air."],
 	["Thank you, now we are both free. Fly home little digger and never return."],
@@ -16,8 +18,8 @@ const DOOM_THANKS: Array = [
 # The user cut the narration cards (#424): the thanks, the last words, the end screen.
 const DOOM_CARDS: Array = []
 const DOOM_LAST_WORDS: Array = ["Why, digger, *why*?", "We *tried*. We tried so hard.", "*Sleep* now, little ones. Close your *eyes*."]
-const DOOM_TITLE := "The Planet Is Lost"
-const DOOM_SUBTITLE := "The company gave you a 5% bonus."
+const DOOM_TITLE := "You Saved Yourself"
+const DOOM_SUBTITLE := "You can still hear the screams below."
 
 # Saved ending, after the horror is defeated: narration cards, the end screen.
 # #368: no pickup comes now, the ship by the dome takes the keeper home.

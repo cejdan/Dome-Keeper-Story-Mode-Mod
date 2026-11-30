@@ -405,6 +405,8 @@ I don't really have a choice but to keep going and see what's down there.
 
 ## Doom ending
 
+The flee ending (#368, #433): a keeper boards the ship before the horror's body dies. The ship lifts off, the lava breaks through round the dome, the tentacles and the great eye burst out of the ground, then the horror speaks (horror_thanks, the story beat doom_thanks) and the monsters' last words float over the dome.
+
 ### horror_thanks
 Oh, sweet, sweet air. I'd forgotten the air.
 ---
@@ -466,8 +468,8 @@ The volcano erupted and took the ship and the dome with it.
 
 ## End screen titles
 
-Doom title: The Planet Is Lost
-Doom subtitle: The company gave you a 5% bonus.
+Doom title: You Saved Yourself
+Doom subtitle: You can still hear the screams below.
 
 Saved title: The Planet Is Saved
 Saved subtitle: Saved by the hands that nearly ended it.

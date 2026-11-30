@@ -199,12 +199,16 @@ func _ship_ending(pid: String, kind: String) -> void:
 	if boss != null and boss.has_method("ship_left"):
 		boss.ship_left()
 	await _stop_play()
+	var endings = get_node_or_null("StoryEndings")
+	# The flee ending (#433): every camera goes to the surface and stays, to see
+	# the ship go and the horror burst out after it.
+	if kind == "doom" and endings != null:
+		endings.watch()
 	# The lift-off, on every instance; the ending once it is out of sight.
 	var ship = load(Story.MOD_DIR + "endgame/ship.gd").find()
 	if ship != null:
 		_to_clients(_net_ship_lift.bind(pid))
 		await ship.lift_off(pid)
-	var endings = get_node_or_null("StoryEndings")
 	var Endings = load(Story.MOD_DIR + "data/endings.gd")
 	if kind == "doom":
 		if endings != null:

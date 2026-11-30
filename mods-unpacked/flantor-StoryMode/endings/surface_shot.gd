@@ -1,10 +1,11 @@
 extends Node
 
-# Too late after a suit death (endings/ending_director.gd play_too_late, the
-# user's script pass 3): every local camera eases up to the dome and stays
-# there while the lava breaks through at the surface (endgame/surface_breach.gd,
-# its look only: no beat, no boarding window, the run is already lost), through
-# the horror's last lines and the end screen. Freed with the level.
+# The endings' surface shot (endings/ending_director.gd): every local camera
+# eases up to the dome and stays there, for the flee ending (#433: the ship
+# lifts off, the lava breaks through, the horror rises) and the too-late
+# ending (#424, #434: the lava breaks through and takes the ship, the horror
+# rises), through the horror's last lines and the end screen. `frame()` moves
+# the shot (the pull back as the horror rises). Freed with the level.
 
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
@@ -16,7 +17,11 @@ const SHOT_H := 400.0           # ... and down
 const SHOT_UP := 70.0           # the shot's middle this far above the ground
 
 var _cams: Array = []           # {"cam", "from", "z0"}
+var _dome: Vector2
 var _at: Vector2
+var _w: float = SHOT_W
+var _h: float = SHOT_H
+var _pan_s: float = PAN_S
 var _t: float = 0.0
 
 
@@ -31,7 +36,8 @@ func setup() -> bool:
 	name = NAME
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 100      # after the cameras' own follow
-	_at = dome.global_position + Vector2(0, -SHOT_UP)
+	_dome = dome.global_position
+	_at = _dome + Vector2(0, -SHOT_UP)
 	for k in _Story.local_keepers():
 		if k == null or not is_instance_valid(k):
 			continue
@@ -42,14 +48,34 @@ func setup() -> bool:
 	return not _cams.is_empty()
 
 
+# Eases every camera from where it is now to a shot `dx` right of the dome's
+# middle and `up` over it, at least `w` x `h` world px, over `secs`.
+func frame(dx: float, up: float, w: float, h: float, secs: float) -> void:
+	for c: Dictionary in _cams:
+		var cam = c["cam"]
+		if is_instance_valid(cam):
+			c["from"] = cam.global_position
+			c["z0"] = cam.zoom.x
+	_at = _dome + Vector2(dx, -up)
+	_w = w
+	_h = h
+	_pan_s = maxf(0.05, secs)
+	_t = 0.0
+
+
+# Shows all of the shot; a narrow view (a split one) shows at most a fifth
+# more of it top to bottom and crops the sides instead (the surface's
+# backdrop ends not far over the shot).
 func _zoom(cam) -> float:
 	var vs: Vector2 = cam.get_viewport_rect().size
-	return clampf(minf(vs.x / SHOT_W, vs.y / SHOT_H), 0.5, 4.0)
+	var z: float = minf(vs.x / _w, vs.y / _h)
+	z = maxf(z, vs.y / (_h * 1.2))
+	return clampf(z, 0.5, 4.0)
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	var u: float = clampf(_t / PAN_S, 0.0, 1.0)
+	var u: float = clampf(_t / _pan_s, 0.0, 1.0)
 	var s: float = u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
 	for c: Dictionary in _cams:
 		var cam = c["cam"]
