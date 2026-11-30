@@ -6,8 +6,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t369_rise.gd"
 # rise starts 14 rows down. The warning grows in the dome as it comes up the
 # shaft; it reaches the surface: since #406 the breach and the boarding window
 # (beats muted here: no beat; t406_breach plays it), then the state
-# "surfaced", the moment (the lava takes the ship, #403), the [DRAFT] card,
-# the end screen ("[DRAFT] Too Late"),
+# "surfaced" and the too-late ending's one scene (#434: the lava takes the
+# ship, #403, the horror bursts out, too_late_thanks, the card, "Too Late"),
 # the run lost. `-Extra "--board"` (t369_board): the keeper boards the ship
 # mid-rise instead: the doom ending, a won run, no too-late, and the lava stops
 # where it was once the ending starts.
@@ -51,30 +51,14 @@ func run(h) -> void:
 	if load("res://mods-unpacked/flantor-StoryMode/story.gd").has_user_arg("board"):
 		await _board(h, k, ship)
 		return
+	unmute_too_late_thanks()
 	var got: bool = await h.until(func(): return _RisingLava.state() == "surfaced", 32.0)
 	h.check("it reaches the surface: surfaced", got and surfaced == [true] and is_equal_approx(rise.row, float(Flood.SURFACE_ROW)), [_RisingLava.state(), rise.row])
 	await h.wait(0.3)
 	await h.shot("at_the_surface")
 	h.check("nobody boarded or fighting: too late", Level.mode.is_ending() and Level.mode.too_late_shown == ["surface"], Level.mode.too_late_shown)
-	await h.burst("the_ground_heaves", 8, 20)
-	var ed = Level.mode.get_node_or_null("StoryEndings")
-	await h.until(func(): return ed.playing == "too_late" and ed.last_step == "cards", 15.0)
-	var seen: Array = []
-	var t_end: float = h.now() + 30.0
-	while h.now() < t_end and ed.last_step == "cards":
-		var box = h.beat_box()
-		if box != null and box.get("cards") != null and box.current_card() != "" and not seen.has(box.current_card()):
-			await h.wait(1.2)
-			seen.append(box.current_card())
-			await h.shot("card_%d" % seen.size())
-		await h.wait(0.2)
-	h.check("the surface card shows", seen == Endings.TOO_LATE_SURFACE_CARDS, seen)
-	await h.until(func(): return Level.stage.endingPanel != null, 20.0)
-	await h.wait(3.0)
-	var panel = Level.stage.endingPanel
-	await h.shot("too_late_end_screen")
-	h.check("the end screen reads \"%s\"" % Endings.TOO_LATE_TITLE, panel != null and panel.titleLabel.text == Endings.TOO_LATE_TITLE, panel.titleLabel.text if panel != null else "")
-	h.check("the run is lost, not won; one end screen", GameWorld.lost and not GameWorld.won and Level.mode.end_screens == 1, [GameWorld.lost, GameWorld.won, Level.mode.end_screens])
+	# #434: the one too-late scene, from the breakthrough already there.
+	await too_late_scene(h, k, true)
 
 
 # Boarding mid-rise: the doom ending wins the run; the lava stops with it.

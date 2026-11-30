@@ -12,9 +12,9 @@ extends RefCounted
 # every beat, so the breakthrough holds still behind the box and the reading
 # time is not taken from the player. Once it is closed the boarding window runs
 # for WINDOW_S: boarding the ship at the dome's hatch then gives the escape
-# ending. If nobody boards, the lava takes the ship (WRECK_*) and the run is
-# lost (Storymode.too_late("surface"); the cards come data/rising_lava.gd
-# SURFACE_HOLD_S after it starts).
+# ending. If nobody boards, the run is lost (Storymode.too_late("surface")):
+# the too-late ending's scene (#434, endings/ending_director.gd) has the lava
+# take the ship (WRECK_*), the same as after a suit death.
 const BREAK_S := 1.8
 const BEAT_ID := "surface_breach"
 const WINDOW_S := 8.0

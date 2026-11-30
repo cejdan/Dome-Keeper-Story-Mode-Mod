@@ -176,9 +176,9 @@ func run(h) -> void:
 
 	# The rising lava's loss (#369): drafts until the user writes them.
 	var late_md: Dictionary = s.get("Too late", {})
-	h.check("the too-late death card matches too_late_death", _diff(late_md.get("too_late_death", {}).get("lines", []), Endings.TOO_LATE_DEATH_CARDS).is_empty(), [late_md.get("too_late_death", {}), Endings.TOO_LATE_DEATH_CARDS])
-	h.check("the too-late surface card matches too_late_surface", _diff(late_md.get("too_late_surface", {}).get("lines", []), Endings.TOO_LATE_SURFACE_CARDS).is_empty(), [late_md.get("too_late_surface", {}), Endings.TOO_LATE_SURFACE_CARDS])
-	all_lines.append_array(Endings.TOO_LATE_DEATH_CARDS + Endings.TOO_LATE_SURFACE_CARDS)
+	# One card for both causes since #434.
+	h.check("the too-late card matches too_late (one section, both causes)", _diff(late_md.get("too_late", {}).get("lines", []), Endings.TOO_LATE_CARDS).is_empty() and late_md.size() == 1, [late_md.keys(), late_md.get("too_late", {}), Endings.TOO_LATE_CARDS])
+	all_lines.append_array(Endings.TOO_LATE_CARDS)
 
 	# No placeholder text anywhere in the story data. A line marked "[DRAFT] "
 	# (#368) is a builder's stand-in the user is to replace: listed, not failed;

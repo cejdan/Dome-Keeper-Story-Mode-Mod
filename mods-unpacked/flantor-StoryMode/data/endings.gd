@@ -32,14 +32,15 @@ const SAVED_SUBTITLE := "Saved by the hands that nearly ended it."
 const SHIP_BOARD := "Board the ship"
 const SHIP_LOCKED := "Can't escape with that thing here!"
 
-# Too late (#369, endgame/rising_lava.gd): the run lost to the rising lava.
-# The card when a keeper's suit gives out after the last chain (lava, the heat or gas: no recall to the dome now), the
-# card when the lava reached the surface and nobody boarded in the window
-# after it (the lava took the ship, #403), and the end screen. Between the
-# card and the end screen the horror speaks (story beat too_late_thanks); after
-# a suit death the cameras go up to the surface first, where the lava breaks
-# through (endings/ending_director.gd play_too_late).
-const TOO_LATE_DEATH_CARDS: Array = ["The rising lava overheated your suit. No one saved you this time."]
-const TOO_LATE_SURFACE_CARDS: Array = ["The volcano erupted and took the ship and the dome with it."]
+# Too late (#369, endgame/rising_lava.gd): the run lost to the rising lava,
+# when a keeper's suit gives out after the last chain (lava, the heat or gas:
+# no recall to the dome now) or when the lava reached the surface and nobody
+# boarded in the window after it. One ending for both (#434): the cameras go
+# to the dome, the lava takes the ship (#403), the horror bursts out, it
+# speaks (story beat too_late_thanks), then this card and the end screen
+# (endings/ending_director.gd play_too_late). The suit death's own card ("The
+# rising lava overheated your suit. No one saved you this time.") was retired
+# with it: the scene is the lava taking the ship either way.
+const TOO_LATE_CARDS: Array = ["The volcano erupted and took the ship and the dome with it."]
 const TOO_LATE_TITLE := "Too Late"
 const TOO_LATE_SUBTITLE := "Your ship was right there waiting."

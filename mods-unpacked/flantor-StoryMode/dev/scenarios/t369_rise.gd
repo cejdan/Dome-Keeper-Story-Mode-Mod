@@ -133,6 +133,70 @@ func place(h, k, cell: Vector2i) -> void:
 	await h.wait(0.3)
 
 
+# The harness marks every beat played: the too-late ending's should play.
+func unmute_too_late_thanks() -> void:
+	var SB = load("res://mods-unpacked/flantor-StoryMode/beats/story_beats.gd")
+	var played: Array = Array(str(Data.ofOr(SB.PLAYED, "")).split(",", false))
+	played.erase("too_late_thanks")
+	Data.apply(SB.PLAYED, ",".join(PackedStringArray(played)))
+
+
+# #434: the too-late ending's one scene, whichever way the run was lost; call
+# it as soon as the ending started. `through`: the lava had already broken
+# through at the surface (the window ran out), so no breakthrough step. Shoots
+# each step ("scene_*") and checks: the cameras at the dome, the steps in
+# order (surface, [breach,] wreck, horror, thanks, cards, end_screen), the
+# ship wrecked, the horror risen before the beat, the one card, the end screen.
+func too_late_scene(h, k, through: bool) -> void:
+	var Endings = load("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
+	var HorrorRises = load("res://mods-unpacked/flantor-StoryMode/endings/horror_rises.gd")
+	var Ship = load("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
+	var ed = Level.mode.get_node_or_null("StoryEndings")
+	var steps: Array = []
+	ed.step.connect(func(s): steps.append(s))
+	await h.until(func(): return ed.playing == "too_late" and ed.last_step == "surface", 10.0)
+	await h.wait(1.0)
+	await h.shot("scene_to_the_dome")
+	await h.until(func(): return ed.last_step in ["breach", "wreck"], 5.0)
+	var cam = Level.viewports.getPlayerCam(k.playerId)
+	var off: Vector2 = cam.global_position - Level.getDome("team1").global_position if cam != null else Vector2.INF
+	h.check("the camera is up at the dome", absf(off.x) < 200.0 and off.y < 0.0 and off.y > -200.0, off)
+	if not through:
+		await h.burst("scene_breakthrough", 8, 9)
+	await h.until(func(): return ed.last_step == "wreck", 6.0)
+	await h.burst("scene_wreck", 12, 14)
+	await h.shot("scene_ship_eaten")
+	await h.until(func(): return ed.last_step == "horror", 6.0)
+	await h.burst("scene_horror", 10, 14)
+	var risen: bool = await h.until(func(): return HorrorRises.events.any(func(e): return e["what"] == "eye_open"), 12.0)
+	await h.wait(1.2)
+	await h.shot("scene_horror_risen")
+	var ship = Ship.find()
+	h.check("the lava took the ship (the wreck), then the horror burst out", risen and ship != null and ship.mode == "wrecked", [ship.mode if ship != null else null, HorrorRises.events])
+	var id: String = await h.read_beat("thanks", 15.0)
+	h.check("then the horror's last lines (too_late_thanks), the eye open", id == "too_late_thanks" and HorrorRises.events.any(func(e): return e["what"] == "risen"), id)
+	await h.until(func(): return ed.last_step == "cards", 10.0)
+	var seen: Array = []
+	var t_end: float = h.now() + 30.0
+	while h.now() < t_end and ed.last_step == "cards":
+		var box = h.beat_box()
+		if box != null and box.get("cards") != null and box.current_card() != "" and not seen.has(box.current_card()):
+			await h.wait(1.2)
+			seen.append(box.current_card())
+			await h.shot("scene_card_%d" % seen.size())
+		await h.wait(0.2)
+	h.check("then the one too-late card", seen == Endings.TOO_LATE_CARDS, seen)
+	await h.until(func(): return Level.stage.endingPanel != null, 20.0)
+	await h.wait(3.0)
+	var panel = Level.stage.endingPanel
+	await h.shot("scene_end_screen")
+	var sub = panel.find_child("StorySubtitle", true, false) if panel != null else null
+	h.check("the end screen reads \"%s\" / \"%s\"; the run lost, one end screen" % [Endings.TOO_LATE_TITLE, Endings.TOO_LATE_SUBTITLE], panel != null and panel.titleLabel.text == Endings.TOO_LATE_TITLE and sub != null and sub.text == Endings.TOO_LATE_SUBTITLE and GameWorld.lost and not GameWorld.won and Level.mode.end_screens == 1, [panel.titleLabel.text if panel != null else "", sub.text if sub != null else "", GameWorld.lost, Level.mode.end_screens])
+	var want: Array = ["surface"] + ([] if through else ["breach"]) + ["wreck", "horror", "thanks", "cards", "end_screen"]
+	h.check("the scene's steps in order: %s" % ", ".join(PackedStringArray(want)), steps == want, steps)
+	h.note("scene steps on this instance", ed.scene_steps)
+
+
 # --- the run ----------------------------------------------------------------------
 
 func run(h) -> void:

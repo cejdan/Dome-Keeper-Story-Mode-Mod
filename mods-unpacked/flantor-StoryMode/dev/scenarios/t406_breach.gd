@@ -6,8 +6,10 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t369_surface.gd"
 # shaft C dug from the dome down, the keeper waiting in the dome; the rise
 # starts 6 rows down. Bursts the breakthrough and the wreck; shots in the
 # window (the cracks running toward the ship, the ship shuddering).
-#   default        the keeper waits: the window runs out, the wreck, the
-#                  [DRAFT] surface card, "[DRAFT] Too Late", the run lost
+#   default        the keeper waits: the window runs out, then the too-late
+#                  ending's one scene (#434, as t369_death's): the cameras
+#                  to the dome, the wreck, the horror bursts out,
+#                  too_late_thanks, the card, "Too Late", the run lost
 #   -Extra "--board"  the keeper walks to the hatch in the window and boards
 #                  by real input: the doom ending, a won run, no too-late
 #   -Extra "--save"   saves slot 106 in the window (t406_reload loads it)
@@ -40,6 +42,7 @@ func run(h) -> void:
 	await dig_clean(h, Vector2i(0, 0), Vector2i(1, 40))
 	await go_home(h, k)
 	unmute_breach_beat()
+	unmute_too_late_thanks()
 	var ship = _Ship.find()
 	h.check("the ship stands at the dome (free)", ship != null and _Ship.is_landed() and _Ship.phase() == "escape", [_Ship.phase()])
 	var sig: Array = []
@@ -80,29 +83,12 @@ func run(h) -> void:
 	var lost: bool = await h.until(func(): return _RisingLava.state() == "surfaced", BR.WINDOW_S)
 	var took: float = h.now() - t_open
 	h.check("nobody boarded: the window runs out (about WINDOW_S), too late", lost and absf(took - BR.WINDOW_S) < 1.0 and sig.has(["window_closed", "lost"]), [took, sig])
-	await h.burst("wreck", 20, 16)
-	h.check("the lava takes the ship: the blast breaks it, it sinks", sig.has(["ship_destroyed"]) and ship.mode in ["wreck", "wrecked"] and ship._pieces.size() == 2, [sig, ship.mode, ship._pieces.size()])
-	await h.until(func(): return ship.mode == "wrecked", 4.0)
-	await h.shot("after_the_wreck")
-	h.check("the ship is gone under the lava", ship.mode == "wrecked" and not ship.carrier.visible and sig.has(["ship_gone"]), [ship.mode, sig])
 	h.check("too late (surface), the run ending", Level.mode.is_ending() and Level.mode.too_late_shown == ["surface"], Level.mode.too_late_shown)
-	var ed = Level.mode.get_node_or_null("StoryEndings")
-	await h.until(func(): return ed.playing == "too_late" and ed.last_step == "cards", 15.0)
-	var seen: Array = []
-	var t_end: float = h.now() + 30.0
-	while h.now() < t_end and ed.last_step == "cards":
-		var box = h.beat_box()
-		if box != null and box.get("cards") != null and box.current_card() != "" and not seen.has(box.current_card()):
-			await h.wait(1.2)
-			seen.append(box.current_card())
-			await h.shot("card_%d" % seen.size())
-		await h.wait(0.2)
-	h.check("the surface card shows", seen == Endings.TOO_LATE_SURFACE_CARDS, seen)
-	await h.until(func(): return Level.stage.endingPanel != null, 20.0)
-	await h.wait(3.0)
-	var panel = Level.stage.endingPanel
-	await h.shot("too_late_end_screen")
-	h.check("the end screen reads \"%s\"; the run lost" % Endings.TOO_LATE_TITLE, panel != null and panel.titleLabel.text == Endings.TOO_LATE_TITLE and GameWorld.lost and not GameWorld.won and Level.mode.end_screens == 1, [panel.titleLabel.text if panel != null else "", GameWorld.lost, GameWorld.won])
+	# #434: the one too-late scene (the same as after a suit death, t369_death),
+	# carrying on from the breakthrough already there: no second one.
+	await too_late_scene(h, k, true)
+	h.check("the lava took the ship: the blast broke it, it sank", sig.has(["ship_destroyed"]) and sig.has(["ship_gone"]) and ship.mode == "wrecked" and not ship.carrier.visible, [sig, ship.mode])
+	h.check("the breakthrough played once", SurfaceBreach.events.filter(func(e): return e["what"] == "begin").size() == 1, SurfaceBreach.events)
 	h.note("breach events", {"breach": SurfaceBreach.events, "ship": Ship.events.slice(maxi(0, Ship.events.size() - 6))})
 
 
