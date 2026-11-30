@@ -13,10 +13,13 @@ the game blends by what is happening (boss/boss_music.gd).
           bpm, 32 bars. 1: the break and the reese bass. 2: dark horns, choir
           and bells on the theme. The first, heroic finale (finale_heroic
           below) was "too saccharine".
-  rise    the rising lava (#405), 150 bpm, 16 bars, the bass climbing. 1: the
-          climb. 2: the swell, louder as the lava comes closer. 3: the last
-          seconds (the breach, the boarding window). One-shots for its
-          endings: boss_rise_out.ogg (boarded), boss_rise_lost.ogg (too late).
+  rise    the rising lava (#405; dark since #431, made of the lost stinger's
+          sound), 75 bpm, 16 bars over a D drone. 1: the climb (drone,
+          heartbeat, the motif tolled by low bells). 2: the swell, louder as
+          the lava comes closer (the choir's half step, the horns dragging the
+          motif, braams). 3: the last seconds (the breach, the boarding
+          window). One-shots for its endings: boss_rise_out.ogg (boarded),
+          boss_rise_lost.ogg (too late).
 
 Velle's motif is D-Eb-D-A: a half-step up and back, then down to the dark
 fifth. It is in every cue.
@@ -24,7 +27,8 @@ fifth. It is in every cue.
 Run from the `Dome Keeper` folder (needs numpy, scipy, soundfile):
     python art/music/score.py [cue ...]
 Writes mods-unpacked/flantor-StoryMode/music/boss_<cue>_<layer>.ogg and, with
---preview, a full mix and a spectrogram per cue to art/music/preview/.
+--preview, a full mix and a spectrogram per cue to art/music/preview/; the
+rise's stingers only with --stingers (see RISE_SHOT_GAIN).
 """
 import os
 import sys
@@ -275,96 +279,132 @@ def finale():
 
 # ---- rise -------------------------------------------------------------------
 #
-# The rising lava (#405): from the end of the last-chain cutscene until a keeper
-# enters the lair, boards the ship or the run is lost. The harmony climbs with
-# the lava: the bass goes up D-Eb-F-G-Bb-C a step each two bars, then sits on
-# the dominant (A) for four, which pulls back to the top. The drums are a 3-3-2
-# gallop (the chase runs on every beat, the fight on the pulse), the strings
-# arpeggiate upward in 16ths, a clock ticks in the 8ths.
+# The rising lava (#405): from the last chain's beat until a keeper enters the
+# lair, boards the ship or the run is lost. Since #431 it is made of the lost
+# stinger's sound, the user's pick for this point in the run ("You just freed
+# a horrific monster"): slow, low and heavy, the horror's theme, not a chase.
+# 75 bpm (the lost stinger's tolls, 1.2 s apart, fall on its dotted quarters),
+# 16 bars. A D drone in the low strings and a sub, a heartbeat of low taiko,
+# the motif tolled by low bells, a tam-tam; the choir holds a half step
+# against itself (the lost stinger's D/Eb), the horns drag the motif. The bass
+# barely moves: D for eight bars (Eb major over it for two), Bb minor, G
+# minor, then the dominant as A7b9 for four, which pulls back to the top.
 
-RISE_CHORDS = ["Dm", "Dm", "Eb", "Eb", "F", "F", "Gm", "Gm", "Bb", "Bb", "C", "C", "A", "A", "A", "A"]
-GALLOP = (0, 1.5, 3)   # 3-3-2 in 8ths
+RISE_CHORDS = ["Dm"] * 4 + ["Eb/D"] * 2 + ["Dm"] * 2 + ["Bbm"] * 2 + ["Gm"] * 2 + ["A7b9"] * 4
+# The motif tolled by the bells, as in the lost stinger: (bar, notes), each
+# note 1.5 beats (1.2 s) after the last.
+RISE_TOLLS = [(0, ["D3", "Eb3", "D3", "A2"]), (4, ["D3", "Eb3"]), (8, ["Bb2", "B2", "Bb2", "F2"]), (12, ["A2", "Bb2", "A2", "E2"])]
+# The out and lost stingers are the #405 renders (the lost one is the sound
+# #431 asked the loop for), so `score.py rise` leaves their files alone; with
+# --stingers it renders them again, at the gain they were mastered at (the
+# #405 loop's) and with their own dice: the same music, the dice (a braam's
+# phases, the reverb's noise) a little different.
+RISE_SHOT_GAIN = 0.78
 
 
-def _climb(ch, octave=4):
-    """The chord's tones going up from its root: root, third, fifth, octave, ..."""
-    name, _ = _parts(ch)
-    r = ROOT[CHORDS[name][0]] + 12 * (octave - 2)
-    iv = CHORDS[name][1][:3]
-    return [r + iv[k % 3] + 12 * (k // 3) for k in range(9)]
+def _runs(chords):
+    """(first bar, bars, chord) for each run of the same chord."""
+    out = []
+    for b, ch in enumerate(chords):
+        if out and out[-1][2] == ch:
+            out[-1][1] += 1
+        else:
+            out.append([b, 1, ch])
+    return out
+
+
+def _low(m, lo=43):
+    """m moved by octaves into lo .. lo + 11 (G2 .. F#3 by default)."""
+    while m < lo:
+        m += 12
+    while m >= lo + 12:
+        m -= 12
+    return m
+
+
+def _rub(ch):
+    """The choir's chord: the root, the half step above it rubbing against it,
+    the fifth (the lost stinger's D3 Eb3 A3); the dominant adds its seventh."""
+    r = _low(root(ch, 2))
+    notes = [r, r + 1, r + 7]
+    if ch.startswith("A7"):
+        notes.append(r + 10)
+    return notes
+
+
+def _low_trem(midis, dur, vel=1.0, rate=10.0, bright=1400):
+    """Low string tremolo, dark (the high tremolo's bow strokes, filtered down)."""
+    n = int((dur + 0.3) * S.SR)
+    tt = np.arange(n) / S.SR
+    out = S.strings_long(midis, dur, vel=1.0, bright=bright, attack=0.4, release=0.3)
+    am = 0.5 + 0.5 * np.abs(np.sin(np.pi * rate * tt + S._rng.uniform(0, 3)))
+    return out[:n] * am[:, None] * vel
 
 
 def rise():
     chords = RISE_CHORDS
-    t = S.Track(150, 16, ["1", "2", "3"])
-    # 1: the climb.
+    t = S.Track(75, 16, ["1", "2", "3"])
+    runs = _runs(chords)
+    # 1: the climb. The drone, the heartbeat, the bells.
+    for b, bars, ch in runs:
+        r = root(ch, 2)
+        t.put("1", b * 4, S.strings_long([r, r + 12], bars * 4 * t.beat, 0.6, bright=900, attack=1.0, release=1.5), send=0.45)
     for b, ch in enumerate(chords):
-        second = b % 2 == 1
-        for off in GALLOP:
-            t.put("1", b * 4 + off, S.taiko(1.0 if off == 0 else 0.8, 1.0), send=0.3)
-        for off, p in ((2, -0.3), (3.5, 0.3)):
-            t.put("1", b * 4 + off, S.tom(0.5, 1.15, p), send=0.25)
-        t.put("1", b * 4 + 1, S.snare(0.8), send=0.25)
-        t.put("1", b * 4 + 3, S.snare(0.9), send=0.25)
-        for e in range(8):
-            t.put("1", b * 4 + e * 0.5, S.tick(0.6 if e % 2 == 0 else 0.4, 0.4 if e % 2 else -0.4), send=0.05)
-        # Low string octaves in 8ths, dug in on the gallop: the engine.
-        for e in range(8):
-            accent = e * 0.5 in GALLOP
-            t.put("1", b * 4 + e * 0.5, S.strings_stacc(root(ch, 2), 1.0 if accent else 0.6, length=0.12, bright=1800), send=0.15)
-        # Spiccato 16ths climbing through the chord, higher in its second bar.
-        tones = _climb(ch, 3 if not second else 4)
-        steps = [0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 6]
-        for i, k in enumerate(steps):
-            v = 0.7 * (1.3 if i % 4 == 0 else 1.0) * (0.92 + 0.16 * S._rng.random())
-            t.put("1", b * 4 + i * 0.25, S.strings_stacc(tones[k], v, length=0.09), send=0.18)
-        if b % 2 == 0:
-            t.put("1", b * 4, S.sub(root(ch, 1) + 12, 8 * t.beat * 0.92, 0.85))
+        r = root(ch, 2)
+        for beat in (0, 2):
+            # Lub-dub, a sub under the lub.
+            t.put("1", b * 4 + beat, S.taiko(0.95 if beat == 0 else 0.8, 0.72, size=1.4), send=0.35)
+            t.put("1", b * 4 + beat + 0.4, S.taiko(0.55, 0.66, size=1.0), send=0.35)
+            t.put("1", b * 4 + beat, S.sub(r, 1.3 * t.beat, 0.9))
+        for beat in (1, 3):
+            t.put("1", b * 4 + beat, S.strings_stacc(r, 0.55, length=0.35, bright=700), send=0.3)
+    for bar, notes in RISE_TOLLS:
+        for k, name in enumerate(notes):
+            t.put("1", bar * 4 + 1.5 * k, S.bell(N(name), 0.8 if k == 0 else 0.7, ring=7.0), send=0.55)
     t.put("1", 0, S.boom(0.9), send=0.3)
-    # The dominant: a snare roll and a riser into the loop's top.
-    for k in range(16):
-        t.put("1", 15 * 4 + k * 0.25, S.snare(0.3 + 0.045 * k), send=0.25)
-    t.put("1", 14 * 4, S.riser(8 * t.beat, 0.9), send=0.2)
+    t.put("1", 0, S.gong(0.8, ring=9.0), send=0.5)
+    t.put("1", 8 * 4, S.gong(0.6, ring=8.0), send=0.5)
+    # The dominant's last beats: low drums gathering into the loop's top.
+    for k in range(8):
+        t.put("1", 15 * 4 + 2 + k * 0.25, S.taiko(0.35 + 0.07 * k, 0.8, size=0.7), send=0.3)
 
-    # 2: the swell (louder the closer the lava is).
+    # 2: the swell (louder the closer the lava is). The choir's half step, the
+    # horns dragging the motif, braams, the drums on every beat.
+    for b, bars, ch in runs:
+        dur = bars * 4 * t.beat
+        t.put("2", b * 4, S.choir([n for n in _rub(ch)], dur * 0.97, 0.8, vowel="oh", attack=1.2, release=2.0), send=0.55)
+        r = _low(root(ch, 2))
+        t.put("2", b * 4, _low_trem([r - 12, r - 11], dur, 0.3, rate=9.0), send=0.4)
     for b, ch in enumerate(chords):
-        for off in GALLOP:
-            t.put("2", b * 4 + off, S.brass(voicing(ch, 3, spread=False) + [root(ch, 2)], 0.5 * t.beat, 0.9 if off == 0 else 0.75, attack=0.015, release=0.12), send=0.3)
-        if b % 2 == 1:
-            t.put("2", b * 4 + 2, S.anvil(0.7), send=0.35)
-    for b in (0, 4, 8, 12):
-        t.put("2", b * 4, S.braam(root(chords[b], 2), 1.8, 0.95), send=0.4)
-    for b in (0, 8):
-        t.put("2", b * 4, S.crash(0.8), send=0.3)
-    # Velle's motif on the tonic, then the horns climb with the bass a step at
-    # a time, then the motif again on the dominant (A-Bb-A-E: the b9 bites).
-    melody(t, "2", [("D5", 1), ("Eb5", 1), ("D5", 1), ("A4", 5)], 0, vel=1.0)
-    melody(t, "2", [("F4", 8), ("G4", 8), ("Bb4", 8), ("C5", 8)], 4, vel=0.85, inst="horns")
-    melody(t, "2", [("A4", 1), ("Bb4", 1), ("A4", 1), ("E4", 5)], 12, vel=1.0)
-    # High tremolo over the dominant only, a minor second on top in its last two bars.
-    for b in (12, 13, 14, 15):
-        hi = [N("A5"), N("C#6"), N("E6")] + ([N("Bb6")] if b >= 14 else [])
-        t.put("2", b * 4, S.tremolo(hi, 4 * t.beat, 0.4 + 0.04 * (b - 12), rate=18), send=0.35)
+        for beat in (1, 3):
+            t.put("2", b * 4 + beat, S.taiko(0.75, 0.62, size=1.2), send=0.35)
+    melody(t, "2", [("D3", 4), ("Eb3", 2), ("D3", 2), ("A2", 8)], 0, vel=0.8, inst="horns", send=0.45)
+    melody(t, "2", [("Bb2", 4), ("B2", 2), ("Bb2", 2), ("F2", 8)], 8, vel=0.75, inst="horns", send=0.45)
+    melody(t, "2", [("A2", 4), ("Bb2", 2), ("A2", 2), ("E2", 8)], 12, vel=0.8, inst="horns", send=0.45)
+    for b in (0, 8, 12):
+        t.put("2", b * 4, S.braam(root(chords[b], 2), 2.6, 0.9), send=0.45)
 
-    # 3: the last seconds (the lava at the surface, the boarding window).
+    # 3: the last seconds (the lava at the surface, the boarding window): the
+    # heartbeat races in 8ths, a bell tolls every bar, the half step goes up
+    # an octave into a tremolo and the choir with it, a tam-tam every 4 bars.
     for b, ch in enumerate(chords):
+        r = _low(root(ch, 2))
         for e in range(8):
-            t.put("3", b * 4 + e * 0.5, S.taiko(0.35 if e % 2 else 0.45, 1.25, size=0.6), send=0.25)
-        for e in range(16):
-            t.put("3", b * 4 + e * 0.25, S.tick(0.6 if e % 4 == 0 else 0.4, 0.5 if e % 2 else -0.5), send=0.05)
-        # A bell tolls each bar on the climbing root, like a clock.
-        t.put("3", b * 4, S.bell(root(ch, 4) + 12, 0.5, ring=3.0), send=0.4)
-        hi = [n + 24 for n in voicing(ch, 3, spread=False)] + [root(ch, 4) + 13]
-        t.put("3", b * 4, S.tremolo(hi, 4 * t.beat, 0.3, rate=21), send=0.35)
-        if b % 2 == 0:
-            t.put("3", b * 4, S.choir(voicing(ch, 4, spread=False), 8 * t.beat * 0.96, 0.6, attack=0.2), send=0.45)
+            t.put("3", b * 4 + e * 0.5, S.taiko(0.5 if e % 2 == 0 else 0.38, 0.9, size=0.6), send=0.25)
+        t.put("3", b * 4, S.bell(r, 0.6, ring=4.0), send=0.45)
         if b % 2 == 1:
             for k in range(4):
-                t.put("3", b * 4 + 3 + k * 0.25, S.tom(0.4 + 0.07 * k, 1.3 - 0.1 * k, -0.4 + 0.27 * k), send=0.3)
+                t.put("3", b * 4 + 3 + k * 0.25, S.tom(0.4 + 0.07 * k, 0.75 - 0.04 * k, -0.4 + 0.27 * k), send=0.3)
+    for b, bars, ch in runs:
+        dur = bars * 4 * t.beat
+        r = _low(root(ch, 2))
+        t.put("3", b * 4, _low_trem([r + 12, r + 13], dur, 0.35, rate=14.0, bright=2400), send=0.4)
+        t.put("3", b * 4, S.choir([r + 12, r + 13], dur * 0.97, 0.55, vowel="oh", attack=0.6, release=1.5), send=0.5)
     for b in (0, 4, 8, 12):
-        t.put("3", b * 4, S.crash(0.7), send=0.35)
+        t.put("3", b * 4, S.gong(0.6, ring=6.0), send=0.45)
 
-    # One-shots, played over the loop's fade.
+    # One-shots, played over the loop's fade, with their own dice.
+    S._rng = np.random.default_rng(405)
     # out: someone made it aboard. A hit, then an open fifth on D (no third:
     # neither triumph nor doom) held by the choir and strings, ringing away
     # over the lift-off.
@@ -438,10 +478,11 @@ def main():
                 shots, intro = intro, None
         layers = track.render()
         layers, gain = S.master(layers)
-        for k, shot in shots.items():
-            # One-shots (the rise's endings): the loop's gain, their tails ringing.
+        for k, shot in (shots.items() if "--stingers" in sys.argv else []):
+            # One-shots (the rise's endings), their tails ringing, at the gain
+            # they were mastered at (RISE_SHOT_GAIN), not the loop's.
             ring = variants.once(shot)["s"]
-            ring = np.tanh(S.hp(ring.T, 28).T * gain / 0.93) * 0.93
+            ring = np.tanh(S.hp(ring.T, 28).T * RISE_SHOT_GAIN / 0.93) * 0.93
             # Trim the reverb's silent end.
             loud = np.nonzero(np.abs(ring).max(axis=1) > 1e-4)[0]
             ring = ring[: (loud[-1] + 1 if loud.size else ring.shape[0])]

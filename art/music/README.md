@@ -7,9 +7,9 @@ The boss sequence's music (and the rising lava's, #405) is written in code: `sco
 | fight | 132 bpm, 16 bars | 1 the pulse (phase 1), 2 war drums and brass (phase 2), 3 Velle's theme, choir, crashes (phase 3) |
 | chase | 160 bpm, 16 bars | 1 the run, 2 what is behind you (louder as the tentacles close in) |
 | finale ("Toll") | intro 7 bars once, then 174 bpm, 32 bars | intro: a gong and church bells ring the motif while the ground cracks, a heartbeat of kicks, a snare roll. 1 the break and reese bass, 2 dark horns, choir and bells on the theme |
-| rise (#405) | 150 bpm, 16 bars | 1 the climb (a 3-3-2 taiko gallop, snares, low string 8ths, spiccato arpeggios climbing, a ticking clock), 2 the swell (brass stabs on the gallop, braams, the motif and a rising horn line; louder as the lava comes closer), 3 the last seconds (taiko 8ths, 16th ticks, a bell tolling each bar, shrieking tremolo, choir; the breach and the boarding window). One-shots: `out` (boarded: a hit and an open fifth on D), `lost` (too late: a tam-tam, a braam, the motif tolled low over a D/Eb choir) |
+| rise (#405, #431) | 75 bpm, 16 bars | made of the `lost` stinger's sound since #431: 1 the climb (a D drone in the low strings and a sub, a heartbeat of low taiko, the motif tolled by low bells, a tam-tam), 2 the swell (the choir holding a half step against itself, low string tremolo, the horns dragging the motif, braams, the drums on every beat; louder as the lava comes closer), 3 the last seconds (the heartbeat racing in 8ths, a bell tolling each bar, the half step an octave up in tremolo and choir, a tam-tam every 4 bars; the breach and the boarding window). One-shots: `out` (boarded: a hit and an open fifth on D), `lost` (too late: a tam-tam, a braam, the motif tolled low over a D/Eb choir) |
 
-Everything is in D minor. Velle's motif is D-Eb-D-A, in every cue. The rise's harmony climbs with the lava: the bass goes up D-Eb-F-G-Bb-C a step every two bars, then holds the dominant (A) for four bars into the loop's top; the motif opens it on D and comes back on the dominant as A-Bb-A-E.
+Everything is in D minor. Velle's motif is D-Eb-D-A, in every cue. The rise was a 150 bpm gallop with the harmony climbing (#405); the user asked for it much darker, close to the `lost` stinger's opening ("You just freed a horrific monster", #431). Now the bass barely moves: D for eight bars (Eb major over it for two), Bb minor, G minor, then the dominant as A7b9 for four; the bells toll the motif as the stinger does (1.2 s apart) on D, on Bb (Bb-B-Bb-F) and on A (A-Bb-A-E). Measured against the stinger's first 6.4 s (spectral centroid 181 Hz, 81% of the energy under 250 Hz): the old climb was 794 Hz and 66%, the new 165 Hz and 89%; with every layer up 261 Hz and 64% (old 674 Hz, 47%).
 
 The finale opens with a breath of silence (#196): the intro starts when the keeper takes Battle at the console, or after 4 s walking about (the console's menu and the shop hold it off), and it pauses whenever the game does. The intro (`boss_finale_intro.ogg`) plays once; the loop starts exactly where its 7 bars end, and `boss/finale.gd` cracks the ground on each bell toll by the music's clock, so the tentacles break out on the drop. The beat map the visuals use is in `data/boss.gd` (`FINALE_TOLLS` and friends): change it together with `_toll_intro` in `variants.py`.
 
@@ -21,7 +21,8 @@ Needs Python with `numpy`, `scipy`, `soundfile` (and `matplotlib` for `--preview
 
 ```
 python art/music/score.py                            # all cues into the mod
-python art/music/score.py finale                     # one cue (rise also writes its one-shots)
+python art/music/score.py finale                     # one cue
+python art/music/score.py rise --stingers            # the rise and its one-shots again (normally kept: the committed ones are #405's)
 python art/music/score.py --preview                  # also a two-loop full mix and a spectrogram per cue in art/music/preview/
 python art/music/score.py siege requiem unravel toll # finale candidates, to art/music/preview/ only
 ```
