@@ -6,6 +6,9 @@ extends Node
 # ending (#424, #434: the lava breaks through and takes the ship, the horror
 # rises), through the horror's last lines and the end screen. `frame()` moves
 # the shot (the pull back as the horror rises). Freed with the level.
+# The end screen's Show Mine view moves the camera itself (vanilla's
+# CameraMineViewInputProcessor): from the moment it opens, the shot lets go of
+# the cameras for good (#446: it held them, so the arrow keys did nothing).
 
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
@@ -23,6 +26,7 @@ var _w: float = SHOT_W
 var _h: float = SHOT_H
 var _pan_s: float = PAN_S
 var _t: float = 0.0
+var released: bool = false      # the mine view took the cameras (#446)
 
 
 static func find(parent: Node):
@@ -73,7 +77,22 @@ func _zoom(cam) -> float:
 	return clampf(z, 0.5, 4.0)
 
 
+# The end screen is up but hidden: vanilla's mine view is open.
+static func mine_view_open() -> bool:
+	var stage = Level.stage
+	if stage == null or not is_instance_valid(stage) or not ("endingPanel" in stage):
+		return false
+	var panel = stage.endingPanel
+	return panel != null and is_instance_valid(panel) and not panel.visible
+
+
 func _process(delta: float) -> void:
+	if released:
+		return
+	if mine_view_open():
+		released = true
+		ModLoaderLog.info("Surface shot: the mine view has the cameras", Story.LOG)
+		return
 	_t += delta
 	var u: float = clampf(_t / _pan_s, 0.0, 1.0)
 	var s: float = u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
