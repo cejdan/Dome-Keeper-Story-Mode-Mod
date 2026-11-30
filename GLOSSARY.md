@@ -103,7 +103,7 @@ The heat that builds in deep biomes. It starts in B4 and each Heat Shielding lev
 _Avoid_: Passive heat (code only), ambient heat
 
 **Heat Shielding**:
-A suit upgrade in four levels, bought per keeper, that slows lava heat and moves depth heat deeper.
+A suit upgrade in four levels, bought per keeper, that slows lava heat and moves depth heat deeper. It sits behind that keeper's Suit Blaster in the shop; levels III and IV are the same shop node bought twice.
 _Avoid_: Heat resistance, cooling
 
 **Overheat recall**:

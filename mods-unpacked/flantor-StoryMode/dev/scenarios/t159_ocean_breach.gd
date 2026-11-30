@@ -36,8 +36,7 @@ func run(h) -> void:
 	var field = map.get_node("StoryLavaField")
 	field.magma.clear()
 	h.set_inv("money", 100000)
-	for i in range(1, 5):
-		await h.buy("storyheatshield%d" % i)
+	await h.buy_heat_shield(4)
 	Data.apply("player1.keeper1.drillStrength", 100000)
 	var x: int = 5
 	await h.dig_room(Vector2i(x, ceiling - 4), Vector2i(x, ceiling - 1))

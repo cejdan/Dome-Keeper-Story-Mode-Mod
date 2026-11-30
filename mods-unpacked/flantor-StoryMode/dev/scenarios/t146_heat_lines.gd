@@ -109,8 +109,8 @@ func run(h) -> void:
 	h.check("with Heat Shielding I, B5: \"so hot\"", b5_one == ["so hot"], b5_one)
 	await _go(h, b3, 4.0, "b3_cool_shield1")
 	# Heat Shielding IV: no passive heat, no hot lines.
-	for i in range(2, 5):
-		await h.buy("storyheatshield%d" % i)
+	for n in [2, 3, 3]:   # III twice for IV (#379)
+		await h.buy("storyheatshield%d" % n)
 	await h.wait(3.0)
 	var shielded: Array = await _go(h, b5, 4.0, "b5_shielded")
 	h.check("with Heat Shielding IV, B5 says nothing", shielded.is_empty(), shielded)

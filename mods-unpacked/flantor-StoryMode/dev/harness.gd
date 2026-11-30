@@ -648,6 +648,13 @@ func buy(upgrade_id: String, k = null) -> bool:
 	return ok
 
 
+# Buys Heat Shielding up to `tier` as keeper `k` (#379: nodes I, II, III, and
+# III again for IV). Like buy(), it doesn't need the Suit Blaster entry first.
+func buy_heat_shield(tier: int, k = null) -> void:
+	for n in [1, 2, 3, 3].slice(0, clampi(tier, 0, 4)):
+		await buy("storyheatshield%d" % n, k)
+
+
 # ---------------------------------------------------------------- story beats
 
 # The open beat's box (not one still fading out), or null.

@@ -3,7 +3,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 # #265: Heat Shielding is per keeper, in splitscreen. Each keeper has its own
 # entries in its own keeper track (vanilla's keeper tree: player2.drill1, so
 # player2.storyheatshield1). Keeper 2 (the gamepad) opens its shop and buys
-# tiers I and II with its own buttons; keeper 1 stays at 0, and keeper 1's
+# its Suit Blaster, then tiers I and II (behind it since #379) with its own buttons; keeper 1 stays at 0, and keeper 1's
 # shop shows its own tier I still to buy. Then both stand in lava, each heating
 # at its own rate, and both go where the depth heat starts (B4): keeper 1
 # heats there (and says so), keeper 2's suit keeps it cool.
@@ -79,7 +79,7 @@ func run(h) -> void:
 			"entries": range(1, 5).map(func(n): return gw.upgrades.has("%s.storyheatshield%d" % [pid, n])), "blaster": gw.upgrades.has(pid + ".storysuitblaster"),
 			"drill1": gw.upgrades.has(pid + ".drill1")}
 	h.note("per player", own)
-	h.check("each player has its own Heat Shielding I-IV and Suit Blaster entries", own.values().all(func(o): return o["limit"] and o["entries"] == [true, true, true, true] and o["blaster"]), own)
+	h.check("each player has its own Heat Shielding nodes (I, II, III-IV; #379) and Suit Blaster entry", own.values().all(func(o): return o["limit"] and o["entries"] == [true, true, true, false] and o["blaster"]), own)
 	h.check("the team has none", not gw.upgrades.has("team1.storyheatshield1") and not gw.upgrades.has("team1.storysuitblaster"))
 	h.check("both start at tier 0", _LavaData.shield_tier(k1) == 0 and _LavaData.shield_tier(k2) == 0, [_LavaData.shield_tier(k1), _LavaData.shield_tier(k2)])
 
@@ -94,14 +94,14 @@ func run(h) -> void:
 	h.note("keeper 2's shop", {"panels": ids2.size(), "player1 entries": ids2.filter(func(i): return i.begins_with("player1.")), "heat": ids2.filter(func(i): return "storyheat" in i)})
 	h.check("keeper 2's shop shows its own Heat Shielding, none of keeper 1's", hs1 != null and not ids2.any(func(i): return i.begins_with("player1.")), ids2.filter(func(i): return i.begins_with("player")))
 	h.check("Heat Shielding sits in keeper 2's keeper track", hs1 != null and hs1.track.rootTechId == "player2." + k2.techId, hs1.track.rootTechId if hs1 else null)
-	for n in [1, 2]:
-		var p = _panel(shop2, "player2.storyheatshield%d" % n)
+	for id: String in ["player2.storysuitblaster", "player2.storyheatshield1", "player2.storyheatshield2"]:
+		var p = _panel(shop2, id)
 		if p == null:
-			h.check("tier %d panel in keeper 2's shop" % n, false)
+			h.check("%s panel in keeper 2's shop" % id, false)
 			break
 		InputSystem.grabFocus(p)
 		await h.wait(0.6)
-		if n == 1:
+		if id.ends_with("1"):
 			await h.shot("k2_shop_heat_I")
 		await h.pad_press(1, "ui_select")
 		await h.wait(1.0)
@@ -110,7 +110,7 @@ func run(h) -> void:
 	for pid in ["player1", "player2"]:
 		bought[pid] = range(1, 5).filter(func(n): return gw.boughtUpgrades.has("%s.storyheatshield%d" % [pid, n]))
 	h.note("bought", {"tiers": bought, "money": h.inv("money"), "data": [Data.ofOr("player1.suit.heatshield", null), Data.ofOr("player2.suit.heatshield", null), Data.ofOr("team1.suit.heatshield", null)]})
-	h.check("keeper 2 bought I and II in its shop ($1,200)", bought["player2"] == [1, 2] and int(h.inv("money")) == 5000 - 1200, [bought["player2"], h.inv("money")])
+	h.check("keeper 2 bought the Blaster, I and II in its shop ($1,400)", bought["player2"] == [1, 2] and gw.boughtUpgrades.has("player2.storysuitblaster") and int(h.inv("money")) == 5000 - 1400, [bought["player2"], h.inv("money")])
 	h.check("keeper 2's suit is at tier II, keeper 1's at 0", _LavaData.shield_tier(k2) == 2 and _LavaData.shield_tier(k1) == 0 and bought["player1"].is_empty(), [_LavaData.shield_tier(k1), _LavaData.shield_tier(k2)])
 	var hs3 = _panel(shop2, "player2.storyheatshield3")
 	h.check("keeper 2's shop offers tier III next", hs3 != null and gw.isUpgradeAddable("player2.storyheatshield3"))
@@ -125,7 +125,7 @@ func run(h) -> void:
 		InputSystem.grabFocus(p1)
 		await h.wait(0.6)
 	await h.shot("k1_shop_tier_0")
-	h.check("keeper 1's shop shows its own tier I, unbought and buyable", p1 != null and not gw.boughtUpgrades.has("player1.storyheatshield1") and gw.isUpgradeAddable("player1.storyheatshield1"))
+	h.check("keeper 1's shop shows its own tier I, unbought, behind its own Blaster (#379)", p1 != null and not gw.boughtUpgrades.has("player1.storyheatshield1") and not gw.isUpgradeAddable("player1.storyheatshield1"))
 	h.check("keeper 1's shop shows none of keeper 2's", not ids1.any(func(i): return i.begins_with("player2.")), ids1.filter(func(i): return i.begins_with("player")))
 	await h.press("ui_cancel")
 	await h.wait(1.0)

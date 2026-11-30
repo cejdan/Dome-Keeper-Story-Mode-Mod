@@ -119,6 +119,8 @@ const EVACUATE_ENTRY := "storyevacuate"
 # per keeper, player2.storysuitblaster -> player2.suitblaster), as vanilla
 # gives a keepersuit gadget to the keeper who picked it.
 func _on_upgrade_added(id: String, teamId: String) -> void:
+	# Every peer: Heat Shielding's last node shows as IV once bought (#379).
+	KeeperUpgrades.on_upgrade_added(id)
 	if not multiplayer.is_server():
 		return
 	if id == teamId + "." + RETIRE_ENTRY:
