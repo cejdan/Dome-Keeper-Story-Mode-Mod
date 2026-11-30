@@ -79,6 +79,29 @@ const SHAKE_CRACK := 12.0
 const SHAKE_BURST := 22.0
 const SHAKE_SET := 10.0
 
+# --- the seal: the way down (#432) ---------------------------------------------------------
+# After the tube is out every camera pans down to the lair seal (open now,
+# purple) and holds there before it goes back to its keeper: SEAL_*_S by the
+# way down (SEAL_PX_PER_S, within SEAL_MIN_S..SEAL_MAX_S), pulling back by
+# SEAL_DIP of the zoom halfway. The shot: SEAL_SHOT_W x SEAL_SHOT_H round the
+# seal's middle (the chamber's roof, both entries; a narrow view crops the
+# sides, down to SEAL_MIN_W), its middle SEAL_SHOT_DROP px under the roof. If
+# the seal's opening (#366) is still waiting for a view (play was frozen from
+# the last chain on), it plays in the shot, the blue breaking
+# SEAL_BREAK_LEAD_S before the cameras arrive; then SEAL_HOLD_S on the purple
+# seal, and the cameras go back.
+const SEAL_MIN_S := 1.8
+const SEAL_MAX_S := 3.2
+const SEAL_PX_PER_S := 1800.0
+const SEAL_DIP := 0.25
+const SEAL_SHOT_W := 520.0
+const SEAL_SHOT_H := 300.0
+const SEAL_MIN_W := 380.0
+const SEAL_SHOT_DROP := 30.0
+const SEAL_MAX_ZOOM := 4.0
+const SEAL_BREAK_LEAD_S := 0.4
+const SEAL_HOLD_S := 2.0
+
 # --- the beat (first) and back ---------------------------------------------------------------
 const BEAT_ID := "last_chain"     # data/beats.gd
 const BEAT_DELAY_S := 0.5         # after the chain breaks (the beat opens first, #424)

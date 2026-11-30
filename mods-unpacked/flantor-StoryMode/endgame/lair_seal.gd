@@ -19,6 +19,10 @@ extends Node2D
 #   the chamber); keepers drill the crust and pass. The change plays live
 #   when the last chain breaks and the seal is on a view (else the first time
 #   it comes on one); a load or a late join just shows purple.
+#   The last-chain cutscene (#367) shows it last (#432): the cameras pan down
+#   to it and hold (cutscene_show()); while it holds it, the seal is drawn
+#   (seen or not) and its opening, still waiting for a view, plays in the
+#   frozen play, timed so the blue breaks as the cameras arrive.
 #   Entering the lair: a keeper of this instance in the chamber with the seal
 #   open is reported to the host (StoryNet.lair_entered on a client), which
 #   records it (EndGame.record_lair_entered): that wakes the horror
@@ -80,6 +84,7 @@ var passes: int = 0              # local keepers through the open membrane (play
 var remote_touches: int = 0      # other peers' keepers' touches played here (playtests)
 var process_us: int = 0          # this node's own work, all frames (playtests)
 var process_frames: int = 0
+var cut_hold: bool = false       # the last-chain cutscene shows it (#432): it runs in the frozen play
 
 var _map = null
 var _fx: Node2D
@@ -431,7 +436,7 @@ func _physics_process(delta: float) -> void:
 			if seen and not GameWorld.paused and _seal_on_view(80.0):
 				mode = "opening"
 		"opening":
-			if not GameWorld.paused:
+			if not GameWorld.paused or cut_hold:
 				_opening_step(delta)
 	if not GameWorld.paused:
 		_keepers(delta, open_now)
@@ -443,7 +448,7 @@ func _process(delta: float) -> void:
 		return
 	var us0: int = Time.get_ticks_usec()
 	process_frames += 1
-	if not GameWorld.paused:
+	if not GameWorld.paused or cut_hold:
 		_time += delta
 		_step_fx(delta)
 	_on_view = _seal_on_view(160.0)
@@ -497,6 +502,41 @@ func _check_seen() -> void:
 
 func _centre_global() -> Vector2:
 	return to_global(Vector2(chamber.size.x * TILE * 0.5, -TILE * 0.5))
+
+
+# --- the last-chain cutscene's shot (#432) ----------------------------------------------
+
+# The middle of the seal (between its two entries, on the roof), global.
+func shot_point() -> Vector2:
+	return _centre_global()
+
+
+# The cutscene's cameras are on their way here, arriving in `arrive_s`: show
+# the seal and, if its live opening is still waiting for a view, play it so the
+# blue breaks as they arrive. Returns the seconds from now until it shows
+# purple (0 if it already does).
+func cutscene_show(arrive_s: float) -> float:
+	cut_hold = true
+	seen = true
+	visible = true
+	if mode == "open":
+		return 0.0
+	if mode == "sealed" or mode == "pending":
+		if not is_open():
+			return 0.0
+		_set_blocking(false)
+		mode = "opening"
+		t_open = SealData.STRAIN_S - arrive_s
+		if t_open >= 0.0:
+			_start_opening()
+	events.append({"what": "cutscene_show", "t_open": t_open})
+	# The colour has gone over to violet three quarters into the collapse.
+	return maxf(0.0, SealData.STRAIN_S + 0.75 * (SealData.COLLAPSE_END_S - SealData.STRAIN_S) - t_open)
+
+
+# The cutscene is over: the seal goes back to play's clock.
+func cutscene_release() -> void:
+	cut_hold = false
 
 
 func _seal_on_view(grow: float) -> bool:
@@ -762,6 +802,9 @@ func _fx_empty() -> bool:
 
 # Plays `name` if a keeper of ours is within earshot of `at` (global).
 func _sound_at(sname: String, at: Vector2, db: float, pitch: float) -> void:
+	if cut_hold:
+		_Sfx.play(sname, db, pitch)   # the cutscene's cameras are on it
+		return
 	var best: float = INF
 	for k in _Story.local_keepers():
 		if is_instance_valid(k):

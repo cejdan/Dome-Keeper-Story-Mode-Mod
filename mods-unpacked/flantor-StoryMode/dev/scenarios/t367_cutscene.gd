@@ -12,10 +12,12 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t368_land.gd"
 #   is set down and the coil goes back in; the ship stands at the dome, clean
 #   and lit (the beat "last_chain" opens first, before the pan, with the
 #   rise's music, #424); the
-#   camera comes back to the keeper; play resumes with a fresh suit (heat and
+#   camera pans down to the lair seal (#432): its opening, which waited
+#   through the frozen play, plays in the shot (the blue breaks as the camera
+#   arrives) and the camera holds on the purple seal (timed shots); then it
+#   comes back to the keeper; play resumes with a fresh suit (heat and
 #   gas toxin at zero, #416; they were high at the break); done once, live (signal,
-#   waiter, Data); the seal's opening waited for the end and then plays as
-#   the seal is seen. Saves slot 67 after it (t367_reload).
+#   waiter, Data); the seal stays open in play. Saves slot 67 after it (t367_reload).
 # `-Extra "--midsave"`: saves slot 70 in the middle of the carry instead and
 # stops there (t367_reload_mid loads it).
 
@@ -40,6 +42,7 @@ var steps_seen: Array = []
 var finished: Array = []
 var waited: Array = []
 var cave := {"fg": 0, "frames": 0, "far_moved": false}
+var seal_watch := {"purple_at": -1.0, "return_at": -1.0, "on_view": 0, "frames": 0}
 
 
 # A shot every `every` s (frozen seconds pass as real ones), labelled with
@@ -60,6 +63,22 @@ func _watch_cave() -> void:
 		cave["fg"] += 1
 	if ship.ocean.z_as_relative or ship.ocean.z_index != BD.Z_SHIP or not is_equal_approx(ship._k, ShipD.FAR_SCALE):
 		cave["far_moved"] = true
+
+
+# Every frame of the seal shot (#432): when the seal shows purple, and that
+# it is on the view once the camera has arrived.
+func _watch_seal(seal) -> void:
+	if cut == null or seal == null:
+		return
+	if cut.step == "seal":
+		if seal_watch["purple_at"] < 0.0 and float(seal._vis["tint"]) >= 0.99:
+			seal_watch["purple_at"] = cut.total
+		if cut.t >= cut._seal_pan_s:
+			seal_watch["frames"] += 1
+			if seal._on_view:
+				seal_watch["on_view"] += 1
+	elif cut.step == "return" and seal_watch["return_at"] < 0.0:
+		seal_watch["return_at"] = cut.total
 
 
 func boot() -> Dictionary:
@@ -181,7 +200,23 @@ func run(h) -> void:
 	h.check("the wave clock stopped", Data.ofOr("monsters.wavecooldown", null) == wave0, [wave0, Data.ofOr("monsters.wavecooldown", null)])
 	h.check("the seal's opening waits (play is frozen)", seal == null or seal.mode in ["pending", "sealed"], seal.mode if seal != null else null)
 	h.up("ui_left")
+	# The seal shot (#432): down to the lair seal, its opening, the hold.
+	h.get_tree().process_frame.connect(_watch_seal.bind(seal))
+	var to_seal: bool = await h.until(func(): return cut.step == "seal", 4.0)
+	h.check("after the dock the cameras go down to the seal", to_seal and seal != null and seal.cut_hold, [cut.step, seal.cut_hold if seal != null else null])
+	await timed_shots(h, "seal", int(ceil(cut._seal_s / 0.4)) + 1, 0.4)
 	await h.until(func(): return cut.step == "return", 4.0)
+	var cam_s = Level.viewports.getPlayerCam(k.playerId)
+	var shot_seal: Dictionary = {}
+	for e in _LastChain.events:
+		if e["what"] == "seal_shot":
+			shot_seal = e
+	var seal_whats: Array = _LairSeal.events.map(func(e): return e["what"])
+	h.check("the seal's opening played in the shot, live, once: blue to purple", seal.mode in ["opening", "open"] and seal_whats.count("opening") == 1 and seal_whats.has("break") and seal_whats.has("cutscene_show"), _LairSeal.events)
+	var held: float = float(seal_watch["return_at"]) - float(seal_watch["purple_at"])
+	h.check("the camera held on the purple seal about %.1f s, the seal on the view all through the hold" % Cut.SEAL_HOLD_S, seal_watch["purple_at"] > 0.0 and held >= Cut.SEAL_HOLD_S - 0.15 and held <= Cut.SEAL_HOLD_S + 0.6
+		and seal_watch["frames"] > 20 and seal_watch["on_view"] == seal_watch["frames"], {"held": held, "watch": seal_watch, "shot": shot_seal})
+	h.note("seal shot", {"shot": shot_seal, "held": held, "seal_c": cut._seal_c, "cam_at_return": cam_s.global_position})
 	await h.wait(cut._ret_s * 0.8)
 	await h.shot("return")
 	var done: bool = await h.until(func(): return cut.step == "done", 8.0)
@@ -196,7 +231,7 @@ func run(h) -> void:
 		[done, GameWorld.paused, cam.global_position - k.global_position, cam.zoom, cam.zoomStagePx])
 	h.check("the rise's music plays on into the rise", music.mode == "rise" and music.rise_phase == "on", [music.mode, music.rise_phase])
 	var order: Array = steps_seen.map(func(s): return s[0])
-	h.check("every step, in order", order == ["beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "return", "done"], steps_seen)
+	h.check("every step, in order", order == ["beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "seal", "return", "done"], steps_seen)
 	h.check("done once, live: the signal, a waiter from before, the Data", finished == [true] and waited == [true] and float(Data.ofOr(_LastChain.DONE_KEY, -1.0)) > 0.0 and _LastChain.is_done(), [finished, waited, Data.ofOr(_LastChain.DONE_KEY, null)])
 	var late: Array = []
 	_LastChain.when_done(func(l): late.append(l))
@@ -207,14 +242,15 @@ func run(h) -> void:
 	await h.hold("ui_up", 1.0)
 	await h.shot("play_resumed")
 	h.check("the keeper moves again by real input", k.global_position.distance_to(k_at) > 2.0, k.global_position - k_at)
-	# The seal opens when it is first seen now.
+	# The seal, opened in the cutscene (#432), stays open in play.
 	if seal != null:
 		var ch: Rect2i = Level.map.tileData.get_meta("story_boss_chamber")
 		await h.teleport_tile(Vector2i(ch.position.x + ch.size.x / 2, ch.position.y - 3))
 		var opened: bool = await h.until(func():
 			cool(h)
 			return seal.mode == "open", 12.0)
-		h.check("the seal's opening plays once it is seen after the cutscene", opened and _LairSeal.events.any(func(e): return e["what"] == "opening"), _LairSeal.events)
+		h.check("the seal is open in play, its opening played once (in the cutscene), live", opened and not seal.cut_hold and _LairSeal.events.filter(func(e): return e["what"] == "opening").size() == 1
+			and _LairSeal.events.any(func(e): return e["what"] == "open" and e["live"]), _LairSeal.events)
 		await h.shot("seal_opened_after")
 	_check_at_dome(h, k)
 	SaveGame.saveGame("singleplayer", AFTER_SLOT, true)
