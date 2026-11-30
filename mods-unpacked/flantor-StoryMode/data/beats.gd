@@ -39,7 +39,7 @@ extends RefCounted
 #   lines    1 to 3 short lines, shown together; longer beats page every 3
 #            lines, and a "---" line forces a page break. A line starting
 #            with "> " is the narrator (#137), not the horror: plain, muted
-#            and upright, in a clean sans, in any tier. A horror line may start with a cue in
+#            and upright, in a clean sans, at one size (BeatBox NARRATOR_PX, #429), in any tier. A horror line may start with a cue in
 #            braces that sizes or shakes just that line (BeatBox.gd, #285):
 #            {small}, {smaller}, {big}, {huge}, and "shake" alone or after a
 #            size, e.g. "{smaller shake} Only one more seal to break."

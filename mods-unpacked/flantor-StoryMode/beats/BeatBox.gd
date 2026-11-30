@@ -14,8 +14,11 @@ extends Control
 # cue (cue() below, #285), and stay violet.
 #
 # The narrator (#137): a line starting with "> " describes what the keeper
-# hears or thinks, in a plain, muted voice at three quarters size, the same in
-# every tier, so the horror's own words stand out against it. Since #285 it is
+# hears or thinks, in a plain, muted voice, the same in every tier, so the
+# horror's own words stand out against it. Since #429 it is one fixed size
+# (NARRATOR_PX) in every beat and tier, and a narration-only page keeps the
+# calm tier's layout (width, line spacing, hint), so only the horror's text
+# grows: before, it was three quarters of the tier's size and grew with it. Since #285 it is
 # set in a clean upright sans (the game's Noto Sans) with no glow outline,
 # left-aligned, and a narration-only page wears the calm vanilla panel: the
 # user found the slanted, glowing display font hard to read, and violet is
@@ -40,7 +43,8 @@ const NIGHT := Color("0b0620")
 
 const NARRATION := "> "
 const NARRATOR_COLOR := Color("c7bfb4")
-const NARRATOR_SCALE := 0.75
+# The narrator's one size (#429): what it had in the calm tier (36 x 0.75).
+const NARRATOR_PX := 27
 const NARRATOR_FONT := "res://gui/fonts/NotoSans-Regular.ttf"
 # A thin dark edge keeps it readable over the world where there is no panel.
 const NARRATOR_OUTLINE := 3
@@ -81,6 +85,7 @@ var tier: int = 1
 var volume: float = 1.0
 var _style: Dictionary
 var _text: RichTextLabel
+var _col: VBoxContainer
 var _hint: Label
 var _frame: Control
 var _panel_box: StyleBoxFlat
@@ -156,6 +161,7 @@ func _ready() -> void:
 	_text.custom_minimum_size = Vector2(_style["width"], 0)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_text.install_effect(_Glitch.new())
+	_col = col
 	var font: Font = load("res://gui/fonts/FontVeryLarge.tres" if tier >= 3 else "res://gui/fonts/FontLarge.tres")
 	_text.add_theme_font_override("normal_font", font)
 	# The narrator's lines ride the [i] tag, drawn in their own font.
@@ -167,7 +173,6 @@ func _ready() -> void:
 	else:
 		_text.add_theme_constant_override("outline_size", 6)
 		_text.add_theme_color_override("font_outline_color", Color("221f1f"))
-	_text.add_theme_constant_override("line_separation", 10 if tier < 4 else 22)
 	col.add_child(_text)
 	# Pages: a "---" line breaks the page; so does a change of speaker, since
 	# the narrator and the horror never share a page (each has its own panel,
@@ -215,14 +220,15 @@ func _set_page(i: int) -> void:
 	while size > 28:
 		var rows: int = 0
 		for l: String in page.split("\n"):
-			var s: float = size * (NARRATOR_SCALE if is_narration(l) else cue(l)["scale"])
-			var per_row: float = maxf(1.0, _style["width"] / (s * 0.5))
+			var narr: bool = is_narration(l)
+			var s: float = NARRATOR_PX if narr else size * cue(l)["scale"]
+			var per_row: float = maxf(1.0, (STYLES[1]["width"] if narr else _style["width"]) / (s * 0.5))
 			rows += maxi(1, ceili(cue(l)["text"].length() / per_row))
 		if rows <= MAX_ROWS[tier]:
 			break
 		size -= 4
 	_text.add_theme_font_size_override("normal_font_size", size)
-	_text.add_theme_font_size_override("italics_font_size", int(size * NARRATOR_SCALE))
+	_text.add_theme_font_size_override("italics_font_size", NARRATOR_PX)
 	var tags: Array = _voice_tags(size)
 	# The horror's size at this volume, which its line cues scale.
 	var voice_px: int = size if volume >= 1.0 else int(round(lerpf(WHISPER_SIZE, size, volume)))
@@ -247,11 +253,20 @@ func _set_page(i: int) -> void:
 
 
 # Narration-only pages wear the calm vanilla panel with the world undimmed;
-# a page where the horror speaks wears its tier's violet (#285).
+# a page where the horror speaks wears its tier's violet (#285). Since #429 a
+# narration-only page also takes the calm tier's layout in any tier, so the
+# narrator looks the same everywhere.
 func _look(calm: bool, fade: bool) -> void:
 	_calm = calm
 	if _frame == null:
 		return
+	var lay: int = 1 if calm else tier
+	_text.custom_minimum_size = Vector2(STYLES[lay]["width"], 0)
+	_text.add_theme_constant_override("line_separation", 10 if lay < 4 else 22)
+	if _col != null:
+		_col.add_theme_constant_override("separation", 24 if lay < 4 else 48)
+	if _hint != null:
+		_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if lay < 4 else HORIZONTAL_ALIGNMENT_CENTER
 	if calm:
 		if _calm_box == null:
 			_calm_box = load("res://gui/panels/panel_outside.tres").duplicate()
