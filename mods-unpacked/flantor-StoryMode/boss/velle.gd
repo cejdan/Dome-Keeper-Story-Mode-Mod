@@ -25,7 +25,8 @@ extends Node2D
 # Old mining charges fall from the roof all through the fight: on a timer,
 # whenever a stalk pops, and a couple at once when the eye opens. A charge
 # that falls out through a hole in the floor comes straight back down from
-# the roof. Each new phase also shakes a heart loose.
+# the roof. Each new phase also shakes hearts loose, and so does the eye
+# opening on every difficulty below You Asked For It (#460).
 #
 # The boss director owns this node, feeds it explosions (`explosion()`), and
 # listens for `defeated`.
@@ -443,6 +444,8 @@ func _open_eye() -> void:
 			var side: float = -1.0 if i % 2 == 0 else 1.0
 			spawn_bomb(Vector2(base.x + side * _rng.randf_range(96.0, 150.0), arena.position.y + 16.0))
 	_bomb_t = Boss.BOMB_EVERY_OPEN
+	# Hearts by difficulty as it opens (#460).
+	_drop_heart(_Boss.hearts_on_open())
 	eye_opened.emit()
 
 
@@ -879,12 +882,16 @@ func _damage_core(amount: float) -> void:
 
 # ---------------------------------------------------------------- hearts
 
-# A heart torn out of the wounded eye; it drifts up and waits to be taken.
-func _drop_heart() -> void:
-	if not Boss.HEART_ON_PHASE:
+# Hearts torn out of the eye (`n`, default the phase change's); they drift up
+# and wait to be taken.
+func _drop_heart(n: int = -1) -> void:
+	if n < 0:
+		if not Boss.HEART_ON_PHASE:
+			return
+		n = Boss.HEARTS_PER_PHASE
+	if n <= 0:
 		return
 	var side: float = -1.0 if _kp().x < base.x else 1.0
-	var n: int = Boss.HEARTS_PER_PHASE
 	for k in n:
 		# Fanned out toward the keeper's side, so they don't overlap.
 		var spread: float = (float(k) - (n - 1) * 0.5) * 70.0
