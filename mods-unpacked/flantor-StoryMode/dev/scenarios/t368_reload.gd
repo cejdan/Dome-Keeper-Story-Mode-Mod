@@ -33,7 +33,7 @@ func run(h) -> void:
 	h.check("the end-game state came back: free, nobody in the lair", _EndGame.is_free() and not _EndGame.is_lair_entered(), _EndGame.state())
 	h.check("and the ocean's coil is gone", not ship.ocean.visible and ship._pull_t < 0.0, ship.ocean.visible)
 	var entry: Dictionary = GameWorld.upgrades.get("team1.storyretirerich", {})
-	h.check("Fill Quota is still in the shop, at $25,000,000", int(entry.get("cost", {}).get("money", 0)) == 25000000, entry.get("cost", {}))
+	h.check("Fill Quota is still in the shop, at $250,000", int(entry.get("cost", {}).get("money", 0)) == 250000, entry.get("cost", {}))
 	# The save was made with beats muted (t368_land): the doom ending's own
 	# beat is unplayed in a real run.
 	var played: Array = Array(str(Data.ofOr("team1.story.beatsplayed", "")).split(",", false))

@@ -104,7 +104,7 @@ func _welcome() -> void:
 
 
 # Retire Rich (#31, #54), shown as Fill Quota. Since #368 the quota is more
-# than the whole map is worth: it stays in the shop as the company's rude,
+# than the whole map is worth (#451: just barely, $250,000): it stays in the shop as the company's rude,
 # impossible option and wins nothing. The doom ending is the ship's escape
 # (board_ship).
 const RETIRE_ENTRY := "storyretirerich"

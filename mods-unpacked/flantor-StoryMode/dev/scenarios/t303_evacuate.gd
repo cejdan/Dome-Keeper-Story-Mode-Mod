@@ -3,7 +3,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 # Ticket 303: the shop's top section, "Leave the Planet", offers Call for
 # Evacuation for free beside Fill Quota. Buying it opens Halcyon's refusal in
 # the log box with the company header, once; the run goes on, no money moves,
-# the entry shows as bought, and Fill Quota is still on offer at $1M.
+# the entry shows as bought, and Fill Quota is still on offer at $250,000 (#451).
 
 const StoryBeats = preload("res://mods-unpacked/flantor-StoryMode/beats/story_beats.gd")
 static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes const-preload calls slow
@@ -55,7 +55,7 @@ func run(h) -> void:
 	h.check("the entry shows as bought", GameWorld.boughtUpgrades.has(EVAC), EVAC)
 	h.check("no money moved", int(Data.ofOr("team1.inventory.money", 0)) == money0, [money0, Data.ofOr("team1.inventory.money", 0)])
 	h.check("the run goes on", not GameWorld.won and not GameWorld.lost and str(Data.ofOr("game.over", "")) == "", Data.ofOr("game.over", ""))
-	h.check("Fill Quota is still on offer at $1M", GameWorld.upgrades.has(QUOTA) and not GameWorld.boughtUpgrades.has(QUOTA) and int(GameWorld.upgrades[QUOTA].get("cost", {}).get("money", 0)) == 1000000, GameWorld.upgrades.get(QUOTA, {}).get("cost", {}))
+	h.check("Fill Quota is still on offer at $250,000", GameWorld.upgrades.has(QUOTA) and not GameWorld.boughtUpgrades.has(QUOTA) and int(GameWorld.upgrades[QUOTA].get("cost", {}).get("money", 0)) == 250000, GameWorld.upgrades.get(QUOTA, {}).get("cost", {}))
 	h.check("the refusal plays once", not _StoryBeats.fire(LogData.EVACUATION))
 	await h.wait(2.0)
 	h.check("nothing else opened", opened == [LogData.EVACUATION], opened)
