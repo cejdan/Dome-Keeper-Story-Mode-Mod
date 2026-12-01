@@ -1073,6 +1073,12 @@ static func _nearest_plain(map_data, from: Vector2i, deep: Dictionary, gate: Dic
 const TRANSLATOR_BIOMES: Array = [1, 3, 5]
 
 
+# Story items (bones, translators) near the mine's midline (#465): the margin
+# each side that leaves MapConfig.STORY_ITEM_MID_SHARE of the map's width.
+static func _mid_margin(span: int) -> int:
+	return int(span * (1.0 - MapConfig.STORY_ITEM_MID_SHARE) / 2.0)
+
+
 static func place_translators(map_data, rand: RandomNumberGenerator) -> Array:
 	var ore: Dictionary = {Data.TILE_DIRT_START: true, Data.TILE_IRON: true}
 	for m: String in Minerals.TABLE:
@@ -1097,10 +1103,14 @@ static func place_translators(map_data, rand: RandomNumberGenerator) -> Array:
 		var top: int = ys[b][0] + (ys[b][1] - ys[b][0]) / 4
 		var bottom: int = ys[b][1] - (ys[b][1] - ys[b][0]) / 4
 		var cands: Array = []
-		for y in range(top, bottom):
-			for x in range(x0 + span / 5, x1 - span / 5):
-				if _translator_fits(map_data, Vector2i(x, y), b, ore, pools):
-					cands.append(Vector2i(x, y))
+		# Near the midline first (#465), else the old middle 60%.
+		for margin: int in [_mid_margin(span), span / 5]:
+			for y in range(top, bottom):
+				for x in range(x0 + margin, x1 - margin):
+					if _translator_fits(map_data, Vector2i(x, y), b, ore, pools):
+						cands.append(Vector2i(x, y))
+			if not cands.is_empty():
+				break
 		if cands.is_empty():
 			continue
 		var at: Vector2i = cands[rand.randi_range(0, cands.size() - 1)]
@@ -1205,17 +1215,21 @@ static func place_bones(map_data, rand: RandomNumberGenerator) -> Array:
 		var top: int = ys[b][0] + (ys[b][1] - ys[b][0]) / 4
 		var bottom: int = ys[b][1] - (ys[b][1] - ys[b][0]) / 4
 		var cands: Array = []
-		for y in range(top, bottom + 1):
-			for x in range(x0 + span * 3 / 20, x1 - span * 3 / 20):
-				var c: Vector2i = Vector2i(x, y)
-				if map_data.get_biomev(c) != b or map_data.get_resourcev(c) != Data.TILE_DIRT_START:
-					continue
-				var ok: bool = not _near_pool(pools, c, LavaData.POOL_GAP)
-				for d: Vector2i in DIRS8:
-					if not ore.has(map_data.get_resourcev(c + d)) or map_data.get_biomev(c + d) != b:
-						ok = false
-				if ok and not _near_special(map_data, c):
-					cands.append(c)
+		# Near the midline first (#465), else the old middle 70%.
+		for margin: int in [_mid_margin(span), span * 3 / 20]:
+			for y in range(top, bottom + 1):
+				for x in range(x0 + margin, x1 - margin):
+					var c: Vector2i = Vector2i(x, y)
+					if map_data.get_biomev(c) != b or map_data.get_resourcev(c) != Data.TILE_DIRT_START:
+						continue
+					var ok: bool = not _near_pool(pools, c, LavaData.POOL_GAP)
+					for d: Vector2i in DIRS8:
+						if not ore.has(map_data.get_resourcev(c + d)) or map_data.get_biomev(c + d) != b:
+							ok = false
+					if ok and not _near_special(map_data, c):
+						cands.append(c)
+			if not cands.is_empty():
+				break
 		if cands.is_empty():
 			continue
 		var at: Vector2i = cands[rand.randi_range(0, cands.size() - 1)]
