@@ -1,7 +1,7 @@
 extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 459: the Infiltrator's kunai hurt Velle. A kunai thrown at an eye
-# stalk explodes on it (two pop one), one at the shut great eye clangs off the
+# stalk explodes on it (three pop one), one at the shut great eye clangs off the
 # lid, and once the eye is open each kunai costs Velle 1 and a shuriken 4.
 
 const Director = preload("res://mods-unpacked/flantor-StoryMode/boss/boss_director.gd")
@@ -71,7 +71,9 @@ func run(h) -> void:
 	await _throw(h, k, velle.to_global(s["pos"]), false, "kunai_stalk")
 	h.check("a kunai hurts a stalk", s["alive"] and s["hp"] < Boss.STALK_HP, s["hp"])
 	await _throw(h, k, velle.to_global(s["pos"]), false)
-	h.check("a second kunai pops it", not s["alive"] and velle.stats["stalks_popped"] == popped0 + 1, s["hp"])
+	h.check("a second kunai doesn't pop it", s["alive"], s["hp"])
+	await _throw(h, k, velle.to_global(s["pos"]), false)
+	h.check("a third kunai pops it", not s["alive"] and velle.stats["stalks_popped"] == popped0 + 1, s["hp"])
 
 	# 2. The shut eye: the lid clangs, no damage.
 	var blocked0: int = velle.stats["blocked"]

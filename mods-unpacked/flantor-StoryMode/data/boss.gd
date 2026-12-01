@@ -34,8 +34,9 @@ const DAMAGE := {
 	"mine": {"stalk": 3.0, "core": 5.0, "radius": 56.0},
 	"blast": {"stalk": 2.0, "core": 3.0, "radius": 0.0},   # radius from the suit's own
 	# The Infiltrator's kunai (#459): each one explodes where it meets a stalk
-	# or the great eye. The charged shuriken's radius comes from its upgrade.
-	"kunai": {"stalk": 1.0, "core": 1.0, "radius": 6.0},
+	# or the great eye. Three kunai pop a stalk (STALK_HP 2; the user's call).
+	# The charged shuriken's radius comes from its upgrade.
+	"kunai": {"stalk": 0.7, "core": 1.0, "radius": 6.0},
 	"shuriken": {"stalk": 3.0, "core": 4.0, "radius": 0.0},
 }
 # How close a kunai in flight must pass to a stalk's eye or the great eye to
