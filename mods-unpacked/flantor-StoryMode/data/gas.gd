@@ -108,8 +108,15 @@ const FIRE_HEAT_PER_SECOND := 110.0    # suit heat a second in a burning cell, b
 # the money, the horror's line) without the trip home. Under DOME_TRACE_POCKETS
 # the dome's air clears the bar at once, as before #213. The haze is fully
 # thick at DOME_THICK_POCKETS.
+# #456: little of the mine's gas ever reaches the dome. In t456_dome_gas
+# (a small map, the main shaft dug to the ocean) deep gas burns in the lava or
+# settles long before it climbs that far: 0 to 1 pocket over four seeds, from
+# a shallow B2 pocket. So a pocket's worth went from 10 of the field's units
+# to 7 (the map's gas is unchanged): one shallow pocket that gets up now
+# (about 10 units) counts about 1.45 (5.5 min -> about 3 min to a full
+# bar), two about 2.9 (2 min -> about 70 s).
 const DOME_HALF_WIDTH := 80.0
-const DOME_POCKET_MASS := 10.0
+const DOME_POCKET_MASS := 7.0
 const DOME_TOXIN_PER_SECOND := 0.3
 const DOME_TOXIN_POWER := 1.5
 const DOME_TRACE_POCKETS := 0.05
