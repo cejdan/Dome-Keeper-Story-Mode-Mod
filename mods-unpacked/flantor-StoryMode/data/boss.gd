@@ -33,7 +33,15 @@ const DAMAGE := {
 	"bomb": {"stalk": 3.0, "core": 5.0, "radius": 56.0},
 	"mine": {"stalk": 3.0, "core": 5.0, "radius": 56.0},
 	"blast": {"stalk": 2.0, "core": 3.0, "radius": 0.0},   # radius from the suit's own
+	# The Infiltrator's kunai (#459): each one explodes where it meets a stalk
+	# or the great eye. The charged shuriken's radius comes from its upgrade.
+	"kunai": {"stalk": 1.0, "core": 1.0, "radius": 6.0},
+	"shuriken": {"stalk": 3.0, "core": 4.0, "radius": 0.0},
 }
+# How close a kunai in flight must pass to a stalk's eye or the great eye to
+# strike it (#459). The great eye counts shut or open: a shut lid clangs.
+const KUNAI_STALK_PX := 8.0
+const KUNAI_EYE_PX := 18.0
 # Old mining charges shake loose from the roof: one every few seconds (faster
 # while the eye is open), up to a cap; one more for every stalk popped, and
 # BOMBS_ON_OPEN at once when the eye opens.

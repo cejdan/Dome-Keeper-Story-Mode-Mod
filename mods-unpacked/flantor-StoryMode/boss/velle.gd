@@ -774,6 +774,35 @@ func _update_attacks(delta: float, kp: Vector2) -> void:
 
 # ---------------------------------------------------------------- damage
 
+# Where a kunai flying from `a` to `b` (this node's space) first meets an eye
+# stalk or the great eye, or Vector2.INF (#459). Velle is drawn, not a body,
+# so a kunai would fly straight through; the kunai asks this every frame and
+# explodes at the point it gets back.
+func kunai_meets(a: Vector2, b: Vector2) -> Vector2:
+	if state != "fight" and state != "open":
+		return Vector2.INF
+	var best: float = INF
+	for s: Dictionary in stalks:
+		if s["alive"] and s["grow"] >= 0.6:
+			best = minf(best, _meet_u(a, b, s["pos"], Boss.KUNAI_STALK_PX))
+	best = minf(best, _meet_u(a, b, eye_pos(), Boss.KUNAI_EYE_PX))
+	return Vector2.INF if best == INF else a.lerp(b, best)
+
+
+# How far along a..b (0..1) it first comes within r of c, or INF.
+static func _meet_u(a: Vector2, b: Vector2, c: Vector2, r: float) -> float:
+	var ab: Vector2 = b - a
+	var l2: float = ab.length_squared()
+	if l2 < 0.001:
+		return 0.0 if a.distance_to(c) <= r else INF
+	var u: float = clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+	var d: float = c.distance_to(a + ab * u)
+	if d > r:
+		return INF
+	# Back off from the closest point to where the segment enters the circle.
+	return maxf(0.0, u - sqrt(r * r - d * d) / sqrt(l2))
+
+
 # An explosion at `pos` (this node's space). kind: bomb, mine, blast.
 # `radius` overrides the kind's own (the Suit Blaster's comes from its upgrade).
 func explosion(pos: Vector2, kind: String, radius: float = 0.0) -> void:
@@ -805,11 +834,17 @@ func _damage_core(amount: float) -> void:
 	hp = maxf(0.0, hp - amount)
 	_hit_flash = 0.35
 	stats["core_hits"] += 1
-	_burst(eye_pos(), 24, Pix.IRIS, 130.0)
-	_burst(eye_pos(), 12, Pix.SCLERA, 180.0)
-	_shake(22.0, 0.45, 22.0)
-	_sfx("hurt", -2.0, _rng.randf_range(0.8, 1.0))
-	_Sfx.hitstop(0.05, 0.07)
+	if amount >= 2.0:
+		_burst(eye_pos(), 24, Pix.IRIS, 130.0)
+		_burst(eye_pos(), 12, Pix.SCLERA, 180.0)
+		_shake(22.0, 0.45, 22.0)
+		_sfx("hurt", -2.0, _rng.randf_range(0.8, 1.0))
+		_Sfx.hitstop(0.05, 0.07)
+	else:
+		# A kunai's sting (#459): many small hits, so no hitstop and a light shake.
+		_burst(eye_pos(), 10, Pix.IRIS, 110.0)
+		_shake(7.0, 0.2, 24.0)
+		_sfx("hurt", -9.0, _rng.randf_range(1.05, 1.25))
 	ModLoaderLog.info("Velle hit for %.0f: %.0f / %.0f" % [amount, hp, Boss.CORE_HP], "flantor-StoryMode")
 	if hp <= 0.0:
 		attacks.clear()

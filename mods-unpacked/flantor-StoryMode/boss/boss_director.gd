@@ -41,7 +41,8 @@ extends Node
 #
 # Other code reaches it through the static helpers, which do nothing outside
 # the boss sequence:
-#   Director.explosion_at(global_pos, kind, radius_px)   kind: bomb, mine, blast
+#   Director.explosion_at(global_pos, kind, radius_px)   kind: bomb, mine, blast, kunai, shuriken
+#   Director.kunai_meets(from_global, to_global)         where a kunai in flight strikes Velle
 #   Director.jams_recall()                               lava_field asks before a recall
 #   Director.overheated()
 
@@ -125,6 +126,17 @@ static func explosion_at(global_pos: Vector2, kind: String, radius_px: float = 0
 	var n = instance()
 	if n != null:
 		n._explosion(global_pos, kind, radius_px)
+
+
+# Where a kunai flying from `a` to `b` (global) first meets Velle's stalks or
+# great eye during the fight, or Vector2.INF (#459).
+static func kunai_meets(a: Vector2, b: Vector2) -> Vector2:
+	var n = instance()
+	if n == null or n.velle == null or not is_instance_valid(n.velle) or current() != "fight":
+		return Vector2.INF
+	var v: Node2D = n.velle
+	var p: Vector2 = v.kunai_meets(v.to_local(a), v.to_local(b))
+	return Vector2.INF if p == Vector2.INF else v.to_global(p)
 
 
 func _ready() -> void:
