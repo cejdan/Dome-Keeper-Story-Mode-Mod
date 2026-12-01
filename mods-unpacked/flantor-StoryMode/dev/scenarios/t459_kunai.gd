@@ -1,8 +1,8 @@
 extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 459: the Infiltrator's kunai hurt Velle. A kunai thrown at an eye
-# stalk explodes on it (three pop one), one at the shut great eye clangs off the
-# lid, and once the eye is open each kunai costs Velle 1 and a shuriken 4.
+# stalk explodes on it (four pop one), one at the shut great eye clangs off the
+# lid, and once the eye is open each kunai costs Velle 0.5 and a shuriken 4.
 
 const Director = preload("res://mods-unpacked/flantor-StoryMode/boss/boss_director.gd")
 static var _Director = Director  # calls go through this: lazy_preload makes const-preload calls slow
@@ -73,7 +73,9 @@ func run(h) -> void:
 	await _throw(h, k, velle.to_global(s["pos"]), false)
 	h.check("a second kunai doesn't pop it", s["alive"], s["hp"])
 	await _throw(h, k, velle.to_global(s["pos"]), false)
-	h.check("a third kunai pops it", not s["alive"] and velle.stats["stalks_popped"] == popped0 + 1, s["hp"])
+	h.check("a third kunai doesn't pop it", s["alive"], s["hp"])
+	await _throw(h, k, velle.to_global(s["pos"]), false)
+	h.check("a fourth kunai pops it", not s["alive"] and velle.stats["stalks_popped"] == popped0 + 1, s["hp"])
 
 	# 2. The shut eye: the lid clangs, no damage.
 	var blocked0: int = velle.stats["blocked"]
@@ -91,7 +93,7 @@ func run(h) -> void:
 	await h.wait(0.4)
 	hp0 = velle.hp
 	await _throw(h, k, velle.to_global(velle.eye_pos()), false, "kunai_eye", above)
-	h.check("a kunai costs the open eye 1", is_equal_approx(velle.hp, hp0 - 1.0), {"before": hp0, "after": velle.hp})
+	h.check("a kunai costs the open eye 0.5", is_equal_approx(velle.hp, hp0 - 0.5), {"before": hp0, "after": velle.hp})
 	hp0 = velle.hp
 	await _throw(h, k, velle.to_global(velle.eye_pos()), true, "shuriken_eye", above)
 	h.check("a shuriken costs the open eye 4", is_equal_approx(velle.hp, hp0 - 4.0), {"before": hp0, "after": velle.hp})
