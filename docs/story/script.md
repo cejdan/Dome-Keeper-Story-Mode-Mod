@@ -4,7 +4,7 @@ Notes for implementers:
 - Company name: Halcyon Minerals Inc. (Halcyon Minerals in running text). Only the data logs mention it.
 - The horror's name for the keeper: 'you' through the descent, 'digger' at b2 and the last chain, 'little digger' in the boss chamber and the doom thanks.
 - The logs come from other keepers before you (Dale Okafor, Ines Varga, Jay Nguyen, Uki Akamora, Daemin Barnet, Sol Haddad, Pavi Khan), by dig day, plus the company's memos (keeper_welcome, log_b2).
-- Narration: a line starting with '> ' is the narrator, not the horror (#137). The user rewrote the beats, logs, endings and boss text by hand (2026-11-13 to 2026-11-19, #285; the End game 2.0 lines on 2026-11-29); the pleas are still the first draft.
+- Narration: a line starting with '> ' is the narrator, not the horror (#137). The user rewrote the beats, logs, endings and boss text by hand (2026-11-13 to 2026-11-19, #285; the End game 2.0 lines on 2026-11-29; the welcome memo and logs B2 and B6 on 2026-11-30, #453); the pleas are still the first draft.
 - Line cues: a horror line may open with {small}, {smaller}, {big} or {huge}, and/or shake and glitch ({smaller shake}, {huge shake glitch}), to size, shake or glitch just that line (beats/BeatBox.gd).
 - Data logs: one paragraph per line; the log box puts a blank line between paragraphs and pages long logs.
 
@@ -338,7 +338,6 @@ Title: MEMO: Keeper Onboarding and Welcome
 Congratulations on your new assignment and safe landing, Keeper!
 From everyone here at Halcyon Minerals, thank you! You are the CORE of what we do!
 Be aware that local fauna are agitated by mining operations. They can be easily managed with your company-issued Dome Defense™ equipment.
-Please also be aware that all mined Minerals are company property. Do not attempt to modify the stock Dome Defense™ with mined Minerals, as this will be docked from your pay and could result in penalties up to and including termination.
 We are looking forward to a long and productive dig.
 — Halcyon Minerals Inc.
 
@@ -358,7 +357,10 @@ I'm worried if more bugs come, I'll need to use some minerals to upgrade the las
 Title: Halcyon Minerals Inc // Keeper Memo // Alien Artifact Policy
 MEMO - ALL KEEPERS: We have received reports of unknown alien artifacts discovered during some Keeper digs. These artifacts may be dangerous, do not extract or investigate.
 For your own safety, under no circumstances should you bring them into the dome.
-As a reminder, bonuses will continue to be awarded for minerals extracted from Layer 4 and beyond.
+Your safety is our number one priority!
+We have also received reports of some Keepers using company minerals to modify their Dome Defense™ equipment. As a reminder, mined minerals are company property and any unauthorized usage will be docked from your pay.
+Safe mining Keepers!
+— Halcyon Minerals Inc.
 
 ### log_b3
 Title: Personal Keeper Log // Ines Varga // Dig Day 7
@@ -382,9 +384,9 @@ Between the monster attacks, the intense heat, and this... voice. The pay just d
 
 ### log_b6
 Title: Personal Keeper Log // Daemin Barnet // Dig Day 16
-Ok that's it, I'm calling for the evacuation. Today's my last day digging. Don't care if they dock my pay or fire me.
-I heard that voice again. It was clear this time, not whispers like before. It said the monsters will rip me apart.
-There's monsters above me. And there's something down here with me. Get me out of here!
+Ok that's it, I'm calling for the evacuation. Today's my last day digging. Don't care if they dock my pay or fire me. I scanned the mine and counted the minerals here. The quota is actually impossible. This dig is a fool's errand.
+Plus I heard that voice again. It was clear this time, not whispers like before. It said the monsters will rip me apart.
+This job's impossible. There are monsters above me. And there is something down here with me. I'm out of here!
 
 ### log_b7
 Title: Personal Keeper Log // Sol Haddad // Dig Day 18
