@@ -172,6 +172,12 @@ func to_the_maze(h, live: bool) -> void:
 		await h.wait(0.05)
 		cool(h)
 	h.up("ui_down")
+	if not _EndGame.is_lair_entered() and _Story.has_user_arg("lairhop"):
+		# The Infiltrator doesn't drop through the seal on a held down key; the
+		# chase pace check (#463) only needs it inside.
+		h.note("lairhop: put inside the chamber")
+		await h.teleport_tile(c0 + Vector2i(0, 3), k)
+		await h.until(func(): return _EndGame.is_lair_entered(), 6.0)
 	h.check("into the lair by real input; the rise stopped up shaft A", _EndGame.is_lair_entered() and _RisingLava.state() == "stopped" and lava.flood_active(), [_RisingLava.state(), lava.flood_stats()])
 	var held_row: float = rise.row
 	var fight: bool = await h.until(func(): return _Director.current() == "fight", 15.0)
@@ -340,8 +346,17 @@ func climb(h, detour: bool = true) -> void:
 	var hits0: int = boss.chase.hits
 	var t0: float = h.now()
 	var shots: Dictionary = {}
+	# Once a second (#463): the keeper's real speed, the chase's reference for
+	# it, the lead tip's speed and the gap.
+	var pace: Array = []
+	var pace_at: Array = [h.now(), k.global_position]
 	var res: Dictionary = await bot.run_route(func(stage: String, frac: float):
 		cool(h)
+		if h.now() - float(pace_at[0]) >= 1.0:
+			var dt: float = h.now() - float(pace_at[0])
+			pace.append([snappedf(k.global_position.distance_to(pace_at[1]) / dt, 1.0), snappedf(boss.chase.keeper_speed, 1.0), snappedf(boss.chase.speed, 1.0), snappedf(boss.chase.gap, 1.0)])
+			pace_at[0] = h.now()
+			pace_at[1] = k.global_position
 		if boss.health.hearts() <= 2:
 			boss.health.refill()
 		if not shots.has(stage) and stage in ["pool", "mid", "top", "detour"]:
@@ -359,6 +374,13 @@ func climb(h, detour: bool = true) -> void:
 			SaveGame.saveGame("singleplayer", 70, true)
 		, 150.0)
 	h.note("climb", res)
+	h.note("pace [keeper px/s, reference, tip px/s, gap]", pace)
+	if not pace.is_empty():
+		var sums: Array = [0.0, 0.0, 0.0]
+		for p: Array in pace:
+			for i in 3:
+				sums[i] += float(p[i])
+		h.note("pace mean", {"keeper": snappedf(sums[0] / pace.size(), 1.0), "reference": snappedf(sums[1] / pace.size(), 1.0), "tip": snappedf(sums[2] / pace.size(), 1.0), "hits": boss.chase.hits - hits0})
 	h.check("%s climbs out of the lair and up through the maze by real input" % k.techId, res["reached"], res)
 	h.check("the chase hunts it through the maze (the tips set off and follow)", float(boss.chase.heads[0]) > 200.0, [boss.chase.heads, boss.chase.gap])
 	h.note("chase on the climb", {"hits": boss.chase.hits - hits0, "detours cut": boss.chase.cuts, "seconds": snappedf(h.now() - t0, 0.1), "detour": bot.detoured})
