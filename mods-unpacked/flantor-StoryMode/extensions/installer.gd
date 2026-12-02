@@ -132,6 +132,7 @@ const NAMED_BY: Array[String] = [
 	"res://mods-unpacked/flantor-StoryMode/boss/boss_director.gd",
 	"res://mods-unpacked/flantor-StoryMode/dev/harness.gd",
 	"res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd",
+	"res://mods-unpacked/flantor-StoryMode/gamemode/keeper_upgrades.gd",
 	"res://mods-unpacked/flantor-StoryMode/gas/gas_director.gd",
 	"res://mods-unpacked/flantor-StoryMode/lava/lava_director.gd",
 	"res://mods-unpacked/flantor-StoryMode/lava/lava_field.gd",
