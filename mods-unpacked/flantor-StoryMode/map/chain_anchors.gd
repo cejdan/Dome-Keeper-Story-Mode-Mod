@@ -512,7 +512,13 @@ func _update_line(a: Dictionary, b: Vector2) -> void:
 		var free_end: Vector2 = e.lerp(hang, k) + (e - b).normalized().orthogonal() * sin(PI * u) * 28.0 * signf(a["side"])
 		line.points = _chain_points(b, free_end, b.distance_to(free_end) * (1.0 + 0.3 * (1.0 - u)), a, 0.0)
 		return
-	# Broken: a stub of links hanging off the tentacle's side, swaying.
+	# Broken: a stub of links hanging off the tentacle's side, swaying. On a
+	# part of the tentacle slumped back into the floor (#370), none.
+	var r = _tents.rigs[a["tentacle"]]
+	var body = r.pad if a["seg"] >= r.count else r.segments[a["seg"] - 1]
+	line.visible = body.visible
+	if not body.visible:
+		return
 	var sway: float = sin(_t * 1.7 + a["phase"]) * 0.25
 	var d: Vector2 = _hang_dir(a, b)
 	var mid: Vector2 = b + d.rotated(sway * 0.5) * _stub_len() * 0.5

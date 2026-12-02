@@ -47,6 +47,18 @@ var level_up := Vector2.UP   # "level" for the pad: its top faces this way
 var ease_share: float = 0.12
 var ease_speed: float = 0.5
 var lava_y: float = INF      # global y of the lava's surface: segments below look soaked
+# How far the tentacle is out of its root (#370): 1 all of it; less pushes the
+# whole chain back along the root's direction into the wall or floor it grows
+# from, and hides (and stops colliding) every segment still inside. The maze
+# bursts out with it; the ocean's two great tentacles slump with it.
+var extend: float = 1.0
+var _hidden: int = 0         # segments hidden (pad last), as last posed
+# Collision only where it is needed (#370, the maze's long tentacles): with
+# `collide_rects` set (global Rect2s round the keepers this instance moves),
+# a body outside all of them still moves and draws but its shapes are off,
+# which keeps it out of the physics broadphase. Empty: every body collides.
+var collide_rects: Array = []
+var collide_filter: bool = false
 
 var share: float = 0.0       # swing now, 0..1 of `sweep`
 var speed: float = 1.0       # wave speed now (clock units a second, before tempo)
@@ -112,8 +124,10 @@ func pose() -> void:
 	var us0: int = Time.get_ticks_usec()
 	poses += 1
 	angles(n, t, phase, amp * share, wave_k, _ang)
-	var pos: Vector2 = base
+	var back: float = (1.0 - clampf(extend, 0.0, 1.0)) * (seg_len * float(n) + pad_height)
+	var pos: Vector2 = base - Vector2.from_angle(base_angle) * back
 	var a: float = base_angle
+	var hidden: int = 0
 	for i in n:
 		a = base_angle + _ang[i]
 		var dir := Vector2.from_angle(a)
@@ -121,12 +135,39 @@ func pose() -> void:
 		s.global_transform = Transform2D(a, pos + dir * seg_len * 0.5)
 		s.set_soak(lava_y)
 		pos += dir * seg_len
+		if back > 0.0 and float(i + 1) * seg_len < back + 4.0:
+			hidden = i + 1
 	# The pad: on the tip joint, turned back toward level by tip_level.
 	var up_a: float = level_up.angle()
 	var pa: float = lerp_angle(a, up_a, tip_level)
 	pad.global_transform = Transform2D(pa, pos)
 	pad.set_soak(lava_y)
+	if back > 0.0 and float(n) * seg_len + pad_height < back + 4.0:
+		hidden = n + 1
+	if hidden != _hidden:
+		_hidden = hidden
+		for i in n + 1:
+			var b = segments[i] if i < n else pad
+			var show: bool = i >= hidden
+			b.visible = show
+			b.collision_layer = 1 if show else 0
+	if collide_filter:
+		for i in n + 1:
+			var b = segments[i] if i < n else pad
+			var want: bool = false
+			for r: Rect2 in collide_rects:
+				if r.has_point(b.global_position):
+					want = true
+					break
+			b.set_colliding(want)
 	pose_us += Time.get_ticks_usec() - us0
+
+
+# Every body collides again (the filter off).
+func collide_all() -> void:
+	collide_filter = false
+	for b in bodies():
+		b.set_colliding(true)
 
 
 # Where every body (segments, then the pad) would be for clock `tt` and swing
@@ -139,7 +180,8 @@ func transforms_at(tt: float, sh: float) -> Array:
 	ang.resize(n)
 	angles(n, tt, phase, amp * sh, wave_k, ang)
 	var out: Array = []
-	var pos: Vector2 = base
+	var back: float = (1.0 - clampf(extend, 0.0, 1.0)) * (seg_len * float(n) + pad_height)
+	var pos: Vector2 = base - Vector2.from_angle(base_angle) * back
 	var a: float = base_angle
 	for i in n:
 		a = base_angle + ang[i]
@@ -260,6 +302,18 @@ const COL_SOAK_RIM := Color(1.0, 0.86, 0.45)
 # lava's surface (a body redraws only when its step changes).
 class _Body extends AnimatableBody2D:
 	var soak: int = -1
+	var colliding: bool = true
+
+	func set_colliding(on: bool) -> void:
+		if on == colliding:
+			return
+		colliding = on
+		# Off: no shapes in the broadphase; it still moves and draws. (Taking
+		# the body out of the space, or off sync_to_physics, makes it snap to a
+		# stale physics transform, the world's origin, when it comes back.)
+		for c in get_children():
+			if c is CollisionShape2D:
+				c.set_deferred("disabled", not on)
 
 	func set_soak(lava_y: float) -> void:
 		var s: int = 0

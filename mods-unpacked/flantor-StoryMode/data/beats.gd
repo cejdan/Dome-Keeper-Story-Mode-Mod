@@ -16,7 +16,9 @@ extends RefCounted
 #              #365; they replaced unobtainium:<n> when Unobtainium went),
 #              ending:doom,
 #              last_chain (#367: the last-chain cutscene plays its beat
-#              itself, endgame/last_chain.gd, once the ship is set down)
+#              itself, endgame/last_chain.gd, once the ship is set down),
+#              velle_dead (#370: Velle's body is dead; endgame/maze.gd plays
+#              it before the tentacle maze rises)
 #            The user cut the biome:B4, first_gem and unobtainium beats in
 #            their script pass (#285), and lava_death:2 .. :5 in the second. The code still fires those triggers (chain:<n> for the old unobtainium ones);
 #            with no beat on them nothing plays, so a beat added back here
@@ -53,6 +55,7 @@ const BEATS: Array = [
 	{"id": "translator_3", "trigger": "translator:3", "tier": 3, "lines": ["> You find a third translator, this one seems to be in better condition than the first two. The sounds are clearer and more responsive.", "---", "> With this one working so well, you are able to replay the dome's recorded sound from the daily attacks, and start to piece together every word they are saying during the attacks.", "---", "> You're not sure if knowing what they say brings you comfort, or dread."]},
 	{"id": "last_chain", "trigger": "last_chain", "tier": 3, "lines": ["[DRAFT] The horror speaks as it sets the ship down by the dome."]},
 	{"id": "boss_chamber", "trigger": "boss_chamber", "tier": 4, "lines": ["Why did you come here, little digger? We are both free now. You could have flown home.", "---", "But, now that you are here. I am so very...", "---", "{big shake} hungry."]},
+	{"id": "velle_dead", "trigger": "velle_dead", "tier": 4, "lines": ["[DRAFT] The horror speaks as its body dies, and its arms rise to block the way out."]},
 ]
 
 

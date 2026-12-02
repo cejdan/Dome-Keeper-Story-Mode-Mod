@@ -12,7 +12,8 @@ const TIMEOUT := 300
 
 func boot() -> Dictionary:
 	# The last chain already broken (#366): the lair seal lets the keeper in.
-	return {"seed": 12345, "free": true}
+	# The straight chase of #161: no tentacle maze (#370, t370_* test it).
+	return {"seed": 12345, "free": true, "maze": false}
 
 
 func _files(m) -> Array:

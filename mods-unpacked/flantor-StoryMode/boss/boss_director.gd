@@ -9,7 +9,9 @@ extends Node
 #            has been read, and a keeper is in the chamber.
 #   fight    Velle in the chamber (boss/velle.gd). The chamber is sealed.
 #   chase    Velle's body is dead; its tentacles hunt the keeper back to the
-#            dome (boss/chase.gd).
+#            dome (boss/chase.gd). First a beat plays and the tentacle maze
+#            rises in the lava ocean (#370, endgame/maze.gd); the chase waits
+#            for it, then sets off and hunts the keepers up through the maze.
 #   finale   the keeper is home; the tentacles burst through the ground and
 #            the dome fights them (boss/finale.gd).
 #   won      the horror is defeated; the saved ending plays.
@@ -262,6 +264,12 @@ func _resume() -> void:
 				var k = _Story.local_keeper()
 				_start_chase(layer.to_local(k.global_position) + Vector2(0, 220))
 				_chase_left_dome = true
+				# Saved in the beat after Velle or the maze's reveal (#370): they
+				# play again; the chase waits for them.
+				var Maze = load(Story.MOD_DIR + "endgame/maze.gd")
+				if Maze.wanted() and Maze.state() in ["beat", "rise"]:
+					chase.hold()
+					Maze.find().begin(_release_chase)
 		"finale":
 			if _ensure_layer():
 				_stop_waves()
@@ -354,6 +362,23 @@ func _velle_defeated() -> void:
 	_net_velle_now()
 	_set_state("chase")
 	_start_chase(velle.eye_pos())
+	_maze_after_velle()
+
+
+# After Velle (#370): the beat, then the tentacle maze rises in the lava ocean
+# (endgame/maze.gd); the chase waits for it, then sets off with its head start.
+func _maze_after_velle() -> void:
+	var Maze = load(Story.MOD_DIR + "endgame/maze.gd")
+	if not Maze.wanted() or chase == null or not is_instance_valid(chase):
+		return
+	chase.hold()
+	Maze.find().begin(_release_chase)
+
+
+func _release_chase() -> void:
+	if chase != null and is_instance_valid(chase):
+		chase.release()
+		ModLoaderLog.info("Boss: the maze stands; the chase sets off", Story.LOG)
 
 
 # ---------------------------------------------------------------- the chase
@@ -795,6 +820,10 @@ func _dev_boss(what: String) -> void:
 		health.refill()
 		_set_state("chase")
 		_start_chase(arena.get_center() + Vector2(0, 80))
+		# The tentacle maze (#370) stands at once, no beat, no reveal.
+		var Maze = load(Story.MOD_DIR + "endgame/maze.gd")
+		if Maze.wanted():
+			Maze.find().dev_up()
 	# Tiles far from the keeper are made late, and some come back (a tile
 	# that was mid-reveal when it was cleared): keep the shaft swept until
 	# the keeper is home.

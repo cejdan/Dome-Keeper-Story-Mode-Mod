@@ -100,6 +100,13 @@ func _process(_delta: float) -> void:
 			map.add_child(rise)
 		else:
 			rise.free()
+		# The tentacle maze (#370): after Velle's body dies, the way out of
+		# the ocean. Its layout is worked out in the background from now.
+		var maze = load(_Story.MOD_DIR + "endgame/maze.gd").new()
+		if maze.setup(map):
+			map.add_child(maze)
+		else:
+			maze.free()
 
 
 func _wants_lava() -> bool:

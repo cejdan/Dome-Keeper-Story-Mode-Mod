@@ -144,6 +144,9 @@ But, now that you are here. I am so very...
 ---
 {big shake} hungry.
 
+### velle_dead (tier 4)
+[DRAFT] The horror speaks as its body dies, and its arms rise to block the way out.
+
 ## Pleas
 
 ### Stage A (B1 to B2): warning
