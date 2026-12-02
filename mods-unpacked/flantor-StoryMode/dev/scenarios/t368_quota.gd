@@ -3,7 +3,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 # #368: Leave the Planet's quota (Fill Quota, `storyretirerich`) is impossible.
 # Sums what every map size is worth over a few seeds (every mineral on the
 # map, the ocean's too, at its pieces x value, and the miners' bones): the
-# quota is more than ten times the richest. It stays in the shop's Leave the
+# quota ($250,000 since #451) is just barely out of reach: more than the
+# richest, but not by much. It stays in the shop's Leave the
 # Planet section, out of reach (shot of the shop with it focused), next to
 # Call for Evacuation; it is no longer how the doom ending is reached.
 
@@ -13,7 +14,7 @@ const Minerals = preload("res://mods-unpacked/flantor-StoryMode/data/minerals.gd
 static var _Minerals = Minerals  # calls go through this: lazy_preload makes const-preload calls slow
 const Bones = preload("res://mods-unpacked/flantor-StoryMode/data/bones.gd")
 static var _Bones = Bones  # calls go through this: lazy_preload makes const-preload calls slow
-const SEEDS := 3
+const SEEDS := 6
 const TIMEOUT := 600
 const SIZES: Array = ["regular-small", "regular-medium", "regular-large", "regular-huge"]
 
@@ -27,7 +28,7 @@ func run(h) -> void:
 	h.mute_beats()
 	var entry: Dictionary = GameWorld.upgrades.get("team1.storyretirerich", {})
 	var quota: int = int(entry.get("cost", {}).get("money", 0))
-	h.check("Fill Quota's price is $25,000,000", quota == 25000000, entry.get("cost", {}))
+	h.check("Fill Quota's price is $250,000", quota == 250000, entry.get("cost", {}))
 	# The shop, focused on it.
 	h.set_inv("money", 48210)
 	Level.stage.startUpgradesInput(h.keeper())
@@ -70,7 +71,7 @@ func run(h) -> void:
 		worth[size] = best
 		richest = maxi(richest, best)
 	h.note("the richest map of each size ($, minerals and bones)", worth)
-	h.check("the quota is more than ten times the richest map ($%d)" % richest, richest > 0 and quota > richest * 10, {"quota": quota, "richest": richest})
+	h.check("the quota is just over the richest map ($%d): more, but under 1.5x" % richest, richest > 0 and quota > richest and quota < richest * 3 / 2, {"quota": quota, "richest": richest})
 
 
 func _tech_tree(h):
