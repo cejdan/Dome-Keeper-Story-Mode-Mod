@@ -23,7 +23,10 @@ extends RefCounted
 #              it is the 10th chain's beat and tells the player the lava
 #              is rising, which starts once the cutscene is over, #402),
 #              velle_dead (#370: Velle's body is dead; endgame/maze.gd plays
-#              it before the tentacle maze rises)
+#              it before the tentacle maze rises),
+#              surface_breach (#406: the rising lava broke through at the
+#              surface; endgame/surface_breach.gd plays it, then the few
+#              seconds to board the ship)
 #            The user cut the biome:B4, first_gem and unobtainium beats in
 #            their script pass (#285), and lava_death:2 .. :5 in the second. The code still fires those triggers (chain:<n> for the old unobtainium ones);
 #            with no beat on them nothing plays, so a beat added back here
@@ -61,6 +64,7 @@ const BEATS: Array = [
 	{"id": "chain_1", "trigger": "chain:1", "tier": 3, "lines": ["[DRAFT] The horror speaks as the first chain snaps."]},
 	{"id": "chain_5", "trigger": "chain:5", "tier": 3, "lines": ["[DRAFT] The horror speaks as the fifth chain snaps: half of them are gone."]},
 	{"id": "last_chain", "trigger": "last_chain", "tier": 3, "lines": ["[DRAFT] The horror speaks as it sets the ship down by the dome.", "---", "[DRAFT] The lava is rising now. Get to the ship before it reaches you."]},
+	{"id": "surface_breach", "trigger": "surface_breach", "tier": 3, "lines": ["> [DRAFT] The ground around the dome splits open and the lava bursts through. It's time to go. Get to the ship, now!"]},
 	{"id": "boss_chamber", "trigger": "boss_chamber", "tier": 4, "lines": ["Why did you come here, little digger? We are both free now. You could have flown home.", "---", "But, now that you are here. I am so very...", "---", "{big shake} hungry."]},
 	{"id": "velle_dead", "trigger": "velle_dead", "tier": 4, "lines": ["[DRAFT] The horror speaks as its body dies, and its arms rise to block the way out."]},
 ]

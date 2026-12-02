@@ -28,8 +28,9 @@ const RAMP_S := 6.0
 # field (they flow, burn, steam, light gas, melt magma); every open cell below
 # them, down to the ocean, is lava by the level alone (implied: not stored).
 const BAND_ROWS := 3
-# The lava's surface reaching the top of this row is "the surface": the run is
-# lost unless a keeper has boarded the ship or is fighting. (Lava never sits
+# The lava's surface reaching the top of this row is "the surface": it breaks
+# through round the dome and the keepers have a few seconds to board the ship
+# (#406, data/surface_breach.gd), else the run is lost. (Lava never sits
 # above data/lava.gd MIN_Y, row 1: the dome's floor is two rows over it.)
 const SURFACE_ROW := 1
 # Steam off the rising surface: per band surface cell on screen, a puff this
@@ -70,5 +71,7 @@ const STOP_FADE_S := 2.5         # the lair: the rise stops, the rumble and shak
 const NET_EVERY := 0.2           # the host sends the level this often
 
 # --- the "too late" loss -------------------------------------------------------
-const SURFACE_HOLD_S := 3.5      # the lava at the surface: this long before the cards
+# Nobody boarded in the window after the lava reached the surface (#406): the
+# lava takes the ship (data/surface_breach.gd WRECK_S), this long before the cards.
+const SURFACE_HOLD_S := 6.8
 const DEATH_HOLD_S := 1.6        # a keeper lost in the lava: this long before the cards

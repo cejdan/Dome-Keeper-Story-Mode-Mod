@@ -18,8 +18,14 @@ extends Node2D
 #   stopped   a keeper entered the lair (EndGame.when_lair_entered): it never
 #             rises again (the boss state also stops it; after the boss dies it
 #             stays where it is). What is under the line stays lava.
-#   surfaced  it reached the surface (data SURFACE_ROW) with nobody boarded or
-#             fighting: the "too late" loss (Storymode.too_late("surface")).
+#   breach    it reached the surface (data SURFACE_ROW) with nobody boarded or
+#             fighting (#406, #403): the lava breaks through round the dome,
+#             the narrator's beat plays (endgame/surface_breach.gd) ...
+#   window    ... then a few seconds to board the ship (data/surface_breach.gd
+#             WINDOW_S); boarding gives the ship's ending as ever.
+#   surfaced  nobody boarded in time: the "too late" loss
+#             (Storymode.too_late("surface")), whose moment is the lava
+#             taking the ship (the breach's wreck).
 #   drained   Velle's body died and its lava went back down (#370,
 #             endgame/maze.gd): the held line drained to the ocean and is gone.
 #
@@ -40,12 +46,15 @@ extends Node2D
 #
 # API (#370 and anyone after):
 #   RisingLava.find()               the node (under the map, every peer)
-#   RisingLava.state() -> String    "" | armed | rising | stopped | surfaced
+#   RisingLava.state() -> String    "" | armed | rising | stopped | breach | window | surfaced | drained
 #   RisingLava.level_row() -> float the lava's surface, tile rows (INF before)
 #   RisingLava.level_y() -> float   ... global y (INF before)
 #   RisingLava.is_rising() -> bool
 #   RisingLava.ends_run() -> bool   a suit death now is the "too late" loss
-#   node.started(live) / node.stopped(why) / node.surfaced()   signals (every peer)
+#   node.started(live) / node.stopped(why) / node.surfaced()   signals (every peer;
+#                                   surfaced: the lava reached the surface, the
+#                                   breach begins; its own signals for what
+#                                   follows are on endgame/surface_breach.gd)
 #   node.closeness                  playerId -> 0..1, the warning's strength (playtests)
 
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
@@ -61,7 +70,7 @@ static var _Sfx = Sfx  # calls go through this: lazy_preload makes const-preload
 const Flood = preload("res://mods-unpacked/flantor-StoryMode/data/rising_lava.gd")
 
 const NAME := "StoryRisingLava"
-const STATE_KEY := "team1.story.floodstate"   # "" | armed | rising | stopped | surfaced | drained
+const STATE_KEY := "team1.story.floodstate"   # "" | armed | rising | stopped | breach | window | surfaced | drained
 const ROW_KEY := "team1.story.floodrow"       # float: the level (rows) at the last change or save
 const TILE := 24.0
 
@@ -94,6 +103,8 @@ var _host_rate: float = 0.0
 var _host_at: float = 0.0
 var _clock: float = 0.0
 var _rng := RandomNumberGenerator.new()
+var _restore_breach: String = ""     # a load at the surface: "window" | "lost", once the dome is up
+var _breach_node = null
 
 
 static func find():
@@ -132,7 +143,7 @@ static func ends_run() -> bool:
 	if not _Story.is_story():
 		return false
 	var s: String = state()
-	if not (s in ["armed", "rising", "surfaced"]):
+	if not (s in ["armed", "rising", "breach", "window", "surfaced"]):
 		return false
 	return _EndGame.is_free() and not _EndGame.is_lair_entered() and str(Data.ofOr(_Story.BOSS_STATE, "")) == ""
 
@@ -180,10 +191,14 @@ func setup(map) -> bool:
 	# back where it was at once.
 	_state = str(Data.ofOr(STATE_KEY, ""))
 	var r = Data.ofOr(ROW_KEY, null)
-	if _state in ["rising", "stopped", "surfaced"] and r != null:
+	if _state in ["rising", "stopped", "breach", "window", "surfaced"] and r != null:
 		row = float(r)
 		_lava.flood_set(row)
-		_fade = 1.0 if _state == "rising" else 0.0
+		_fade = 1.0 if _state in ["rising", "breach", "window"] else 0.0
+		# At the surface (#406): the ground shows broken; the host opens a
+		# fresh window (or, saved while the run was being lost, loses it).
+		if _state in ["breach", "window", "surfaced"]:
+			_restore_breach = "lost" if _state == "surfaced" else "window"
 		events.append({"what": "restored", "state": _state, "row": snappedf(row, 0.01)})
 		ModLoaderLog.info("Rising lava: restored %s at row %.2f" % [_state, row], _Story.LOG)
 	_EndGame.when_free(_on_free)
@@ -227,7 +242,7 @@ func _on_lair(_live: bool) -> void:
 
 # Host: the rise begins at the ocean's surface (or where it was, after a load).
 func start(live: bool) -> void:
-	if Network.is_client() or _state in ["rising", "stopped", "surfaced"]:
+	if Network.is_client() or _state in ["rising", "stopped", "breach", "window", "surfaced"]:
 		return
 	if row == INF:
 		row = start_row
@@ -248,7 +263,7 @@ func stop(why: String) -> void:
 			_state = "stopped"
 			_stopped_fx(why)
 		return
-	if _state == "stopped" or _state == "surfaced":
+	if _state in ["stopped", "breach", "window", "surfaced"]:
 		return
 	_set_state("stopped")
 	_send_state(false)
@@ -312,12 +327,21 @@ func _process(delta: float) -> void:
 		return
 	var us0: int = Time.get_ticks_usec()
 	_clock += delta
+	if _restore_breach != "" and _breach() != null:
+		var what: String = _restore_breach
+		_restore_breach = ""
+		if Network.is_client():
+			_breach_node.begin(false)
+			if _state == "window":
+				_breach_node.open_window()
+		else:
+			_breach_node.resume(what)
 	if _state == "rising":
 		if Network.is_client():
 			_client_follow()
 		else:
 			_host_rise(delta)
-	elif _fade > 0.0:
+	elif _fade > 0.0 and not (_state in ["breach", "window"]):
 		_fade = maxf(0.0, _fade - delta / Flood.STOP_FADE_S)
 	_warn(delta)
 	_tentacles()
@@ -350,13 +374,58 @@ func _host_rise(delta: float) -> void:
 		_StoryNet.flood_level(row, _rate, _state)
 
 
+# Host: the lava is at the surface. The breach (#406, #403) plays on every
+# peer; the run is lost only if nobody boards in its window (breach_lost).
 func _reach_surface() -> void:
-	_set_state("surfaced")
-	_send_state(false)
+	_set_state("breach")
+	_send_state(true)
 	surfaced.emit()
 	events.append({"what": "surfaced", "t": snappedf(GameWorld.runTime, 0.01)})
+	if _breach() != null:
+		_breach_node.begin(true)
+	else:
+		breach_lost()
+
+
+# Host (endgame/surface_breach.gd): the beat is over, the boarding window opens.
+func breach_window() -> void:
+	if Network.is_client() or not (_state in ["breach", "window"]):
+		return
+	_set_state("window")
+	_send_state(true)
+
+
+# Host (endgame/surface_breach.gd): nobody boarded in time: too late.
+func breach_lost() -> void:
+	if Network.is_client():
+		return
+	if _state != "surfaced":
+		_set_state("surfaced")
+		_send_state(false)
 	if Level.mode != null and Level.mode.has_method("too_late"):
 		Level.mode.too_late("surface", "")
+
+
+# The breach's node (endgame/surface_breach.gd), made the first time it is
+# wanted, once the dome is up (null before).
+func _breach():
+	if _breach_node != null and is_instance_valid(_breach_node):
+		return _breach_node
+	if _map == null or not is_instance_valid(_map) or not is_inside_tree():
+		return null
+	var b = load(_Story.MOD_DIR + "endgame/surface_breach.gd").new()
+	if not b.setup(self):
+		b.free()
+		return null
+	_map.add_child(b)
+	_breach_node = b
+	return b
+
+
+# Every peer (Storymode's too-late moment, "surface"): the lava takes the ship.
+func breach_wreck() -> void:
+	if _breach() != null:
+		_breach_node.wreck()
 
 
 # --- online ----------------------------------------------------------------------------
@@ -372,6 +441,9 @@ func net_level(at: float, rate: float, s: String) -> void:
 	_host_row = at
 	_host_rate = rate
 	_host_at = _clock
+	# A late stream word from before the surface doesn't undo the breach.
+	if s == "rising" and _state in ["breach", "window", "surfaced"]:
+		return
 	if s != _state:
 		net_state(at, s, false)
 
@@ -395,8 +467,17 @@ func net_state(at: float, s: String, live: bool) -> void:
 		_started_fx(live)
 	elif s == "stopped" and was == "rising":
 		_stopped_fx("host")
-	elif s == "surfaced":
-		surfaced.emit()
+	# At the surface (#406): the breach plays here too; the host's window.
+	if s in ["breach", "window", "surfaced"]:
+		if not (was in ["breach", "window", "surfaced"]):
+			_fade = 1.0
+			surfaced.emit()
+		if _breach() != null:
+			_breach_node.begin(live and s == "breach")
+			if s == "window":
+				_breach_node.open_window()
+		else:
+			_restore_breach = "window"
 
 
 func _client_follow() -> void:
@@ -448,12 +529,14 @@ func _cam_of(k):
 # rumble at the closest keeper's strength. The camera's own shake() scales by
 # the game's screen-shake option (0: none), as vanilla's shakes do.
 func _warn(delta: float) -> void:
-	var on: bool = (_state == "rising" or _fade > 0.0) and _lava.flood_active() and not _halted()
+	# At the surface (#406) it goes on at full until the window ends.
+	var live: bool = _state in ["rising", "breach", "window"]
+	var on: bool = (live or _fade > 0.0) and _lava.flood_active() and not _halted()
 	var loudest: float = 0.0
 	var ly: float = _lava.flood_y() if on else INF
 	var f: float = 0.0  # the warning's weight: 1 rising, fading out after a stop
 	if on:
-		f = 1.0 if _state == "rising" else _fade
+		f = 1.0 if live else _fade
 	for k in _Story.local_keepers():
 		if k == null or not is_instance_valid(k):
 			continue
@@ -477,7 +560,7 @@ func _warn(delta: float) -> void:
 			_shake_t[pid] = Flood.SHAKE_EVERY
 			var s: float = lerpf(Flood.SHAKE_MIN, Flood.SHAKE_MAX, pow(g, Flood.SHAKE_CURVE)) * f
 			cam.shake(s, Flood.SHAKE_LAST, Flood.SHAKE_PERIOD)
-		if u >= Flood.JOLT_CLOSE and _state == "rising":
+		if u >= Flood.JOLT_CLOSE and live:
 			_jolt_t[pid] = float(_jolt_t.get(pid, 1.0)) - delta
 			if _jolt_t[pid] <= 0.0:
 				var w: float = (u - Flood.JOLT_CLOSE) / (1.0 - Flood.JOLT_CLOSE)

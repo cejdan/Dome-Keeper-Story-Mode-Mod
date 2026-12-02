@@ -74,6 +74,20 @@ extends Node2D
 #                                      ground; false: at once). Any peer, local.
 #   ship.landed(live)                  signal, when it stands at the dome
 #   ship.lifted_off(player_id)         signal, after the lift-off
+#
+# The lava at the surface (#406, #403, endgame/surface_breach.gd drives these,
+# every peer):
+#   ship.shudder = 0..1                it trembles on its legs (the window's end)
+#   ship.prepare_wreck()               bakes the burnt hull ahead of the wreck
+#   ship.wreck(line_y)                 the lava takes it: the ground under it gives
+#                                      way at global y `line_y`, it tilts, burns,
+#                                      breaks in two and sinks (data/surface_breach.gd
+#                                      WRECK_*); mode "wreck", then "wrecked"
+#   ship.wreck_t                       seconds into the wreck (-1: none)
+#   ship.hull_point(rng) -> Vector2    a global point on what is left of the hull
+#                                      over the lava (INF: none), for flames
+#   ship.wreck_blast()                 signal, the explosion that breaks it
+#   ship.wrecked()                     signal, it is gone under the lava
 
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
@@ -90,6 +104,7 @@ const TentSkin = preload("res://mods-unpacked/flantor-StoryMode/map/tentacle_ski
 static var _TentSkin = TentSkin  # calls go through this: lazy_preload makes const-preload calls slow
 const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
 const BD = preload("res://mods-unpacked/flantor-StoryMode/data/cave_backdrop.gd")
+const Breach = preload("res://mods-unpacked/flantor-StoryMode/data/surface_breach.gd")
 
 const NAME := "StoryShip"
 const T := 24.0
@@ -109,13 +124,16 @@ const COIL_CLOCK := 0.0           # far back the coil's skin is pinned at this t
 signal landed(live: bool)
 signal lifted_off(player_id: String)
 signal _lift_done
+signal wreck_blast()
+signal wrecked()
 
 # Every moment so far, for playtests: [{"what", ...}].
 static var events: Array = []
 
 # ocean: in the coil; sinking: the placeholder's drag under; carried: #367 has
 # it; rising: the placeholder's rise beside the dome; dome: standing there;
-# lifting: lift-off; gone: flown.
+# lifting: lift-off; gone: flown; wreck: the lava takes it (#403); wrecked:
+# sunk.
 var mode: String = "ocean"
 var ocean: Node2D = null          # the coil and the ship it holds (sways)
 var carrier: Node2D = null        # the ship anywhere but the ocean (#367 moves it)
@@ -197,6 +215,11 @@ var _rng := RandomNumberGenerator.new()
 var _last_phase: String = ""
 var _focus_local: bool = false
 var _line: Node2D = null
+var shudder: float = 0.0          # 0..1: it trembles on its legs (#406's window)
+var wreck_t: float = -1.0         # seconds into the wreck (#403)
+var _wreck_line: float = 0.0      # the lava's top under it (this node's space)
+var _pieces: Array = []           # [back, front] once its back breaks
+var _blasted: bool = false
 
 
 static func find():
@@ -230,7 +253,7 @@ static func phase() -> String:
 	var n = find()
 	if n == null:
 		return "away"
-	if n.mode == "lifting" or n.mode == "gone":
+	if n.mode == "lifting" or n.mode == "gone" or n.mode == "wreck":
 		return "gone"
 	if n.mode != "dome":
 		return "away"
@@ -685,7 +708,7 @@ func _start_placeholder() -> void:
 # holds it. release_ocean() hands the ship to `carrier` where it is and lets
 # the coil go.
 func take_over() -> void:
-	if mode == "dome" or mode == "lifting" or mode == "gone":
+	if mode == "dome" or mode == "lifting" or mode == "gone" or mode == "wreck" or mode == "wrecked":
 		return
 	_taken = true
 	_want_land = 0
@@ -756,7 +779,7 @@ func release_ocean(animated: bool) -> void:
 # The ship stands at the dome. Animated: the placeholder rise out of the ground
 # beside the dome; else at once (a load, a late join, after #367's cutscene).
 func place_at_dome(animated: bool) -> void:
-	if mode == "dome" or mode == "lifting" or mode == "gone":
+	if mode == "dome" or mode == "lifting" or mode == "gone" or mode == "wreck" or mode == "wrecked":
 		return
 	if not _dome_geo():
 		_want_land = 2 if animated else 1
@@ -793,7 +816,7 @@ func place_at_dome(animated: bool) -> void:
 # #367: the cutscene has set the ship down at the dome itself; it stands there
 # from now on (`live`: the landed signal says it was live).
 func land_now(live: bool) -> void:
-	if mode == "dome" or mode == "lifting" or mode == "gone" or not _dome_geo():
+	if mode == "dome" or mode == "lifting" or mode == "gone" or mode == "wreck" or mode == "wrecked" or not _dome_geo():
 		return
 	_want_land = 0
 	_sink_t = -1.0
@@ -915,6 +938,8 @@ func _process_all(delta: float) -> void:
 		_process_dome(delta)
 	if mode == "lifting":
 		_process_lift(delta)
+	if mode == "wreck":
+		_process_wreck(delta)
 	_process_dust(delta)
 
 
@@ -1056,6 +1081,16 @@ func _process_dome(delta: float) -> void:
 	if _prompt.visible:
 		_prompt.queue_redraw()
 	_lights.tick(delta)
+	# #406: the ground under it is going; it trembles on its legs.
+	if shudder > 0.0 and not GameWorld.paused:
+		var j: float = 1.6 * shudder
+		carrier.position = spot + Vector2(round(_rng.randf_range(-j, j)), round(_rng.randf_range(-j * 0.5, 0.0)))
+		carrier.rotation = _rng.randf_range(-0.006, 0.006) * shudder
+		if _rng.randf() < delta * 6.0 * shudder:
+			_burst(Vector2(spot.x + ShipArt.LEGS[_rng.randi() % 2], _ground_y), 2, 0.6)
+	elif carrier.position != spot:
+		carrier.position = spot
+		carrier.rotation = 0.0
 
 
 # The hatch wins the use key over anything else a keeper at the glass could
@@ -1158,7 +1193,7 @@ func request_board(pid: String) -> void:
 # Every peer (the host's Storymode calls it, and sends it to the clients).
 # Awaitable: returns once the ship has climbed out of sight.
 func lift_off(pid: String) -> void:
-	if mode == "lifting" or mode == "gone":
+	if mode == "lifting" or mode == "gone" or mode == "wreck" or mode == "wrecked":
 		return
 	if mode != "dome":
 		place_at_dome(false)
@@ -1226,6 +1261,165 @@ func _process_lift(delta: float) -> void:
 		events.append({"what": "gone", "t": _t})
 		lifted_off.emit(_boarder)
 		_lift_done.emit()
+
+
+# --- the wreck (#403) --------------------------------------------------------------
+
+# The burnt hull, baked ahead so the wreck never waits for it.
+func prepare_wreck() -> void:
+	if is_inside_tree():
+		_body_texture(true)
+
+
+# Every peer (endgame/surface_breach.gd): the lava takes the ship at the dome.
+# `line_y` (global) is the lava's top under it: what sinks below it is hidden.
+func wreck(line_y: float) -> void:
+	if mode == "wreck" or mode == "wrecked" or mode == "lifting" or mode == "gone":
+		return
+	if mode != "dome":
+		place_at_dome(false)
+		if mode != "dome":
+			return
+	mode = "wreck"
+	wreck_t = 0.0
+	shudder = 0.0
+	_blasted = false
+	_holds.clear()
+	hold_share = 0.0
+	_prompt.visible = false
+	_usable.monitorable = false
+	_focus_local = false
+	tube_ext = 0.0
+	set_visor(0.0)
+	_tube.visible = false
+	_hatch.queue_redraw()
+	_wreck_line = to_local(Vector2(0, line_y)).y
+	# What goes under the lava's top is hidden; the lava pool is drawn over the cut.
+	var at: Vector2 = carrier.global_position
+	_clip.clip_contents = true
+	_clip.position = Vector2(spot.x - 1400.0, _wreck_line - 3200.0)
+	_clip.size = Vector2(2800.0, 3200.0)
+	carrier.global_position = at
+	# The tube tears away from the hatch.
+	_burst(hatch_at + Vector2(-6, 0), 10, 0.8)
+	_burst(Vector2(spot.x, _ground_y), 18, 1.3)
+	_Sfx.play("ship_land", -2.0, 0.55)
+	_Sfx.play("drop", -3.0, 0.6)
+	events.append({"what": "wreck", "t": _t})
+	ModLoaderLog.info("Ship: the lava takes it", _Story.LOG)
+
+
+func _process_wreck(delta: float) -> void:
+	var t0: float = wreck_t
+	wreck_t += delta
+	var t: float = wreck_t
+	var base: Vector2 = spot - _clip.position
+	# The ground gives way: a lurch down, then it settles tail first.
+	var lurch: float = Breach.WRECK_LURCH_PX * minf(1.0, t / 0.18)
+	var pre: float = smoothstep(0.0, Breach.WRECK_BLAST_T, t)
+	var sink: float = lurch + (Breach.WRECK_SINK_PX - Breach.WRECK_LURCH_PX) * pre * pre
+	var rot: float = Breach.WRECK_TILT * smoothstep(0.0, 1.0, minf(1.0, t / (Breach.WRECK_BLAST_T * 0.8)))
+	var shake: float = (1.0 - minf(1.0, t / 0.5)) * 2.0 + 0.6
+	var jitter := Vector2(_rng.randf_range(-shake, shake), _rng.randf_range(-shake, shake) * 0.5)
+	set_legs(maxf(0.0, 1.0 - t / 0.6))
+	if t0 < Breach.WRECK_SCORCH_T and t >= Breach.WRECK_SCORCH_T:
+		set_scorched(true)
+	# Its lights flicker and die.
+	if t < Breach.WRECK_LIGHTS_OUT_T:
+		var on: bool = _rng.randf() > t / Breach.WRECK_LIGHTS_OUT_T
+		if on != _lights_on:
+			set_lights(on)
+	elif _lights_on:
+		set_lights(false)
+	# The break: an explosion; the halves turn away from it and go down.
+	if t >= Breach.WRECK_BLAST_T and not _blasted:
+		_blasted = true
+		_split()
+		_shake_near(14.0, 0.9)
+		_Sfx.play("boom", 0.0, 0.42)
+		_Sfx.play("boom", -2.0, 0.65)
+		_Sfx.play("seal_shatter", -4.0, 0.7)
+		_burst(to_local(carrier.to_global(Vector2(Breach.WRECK_SPLIT_X, 0))), 14, 1.6)
+		events.append({"what": "wreck_blast", "t": _t})
+		wreck_blast.emit()
+	var after: float = maxf(0.0, t - Breach.WRECK_BLAST_T)
+	var span: float = Breach.WRECK_S - Breach.WRECK_BLAST_T
+	var down: float = 0.0
+	if _blasted:
+		var u: float = clampf(after / span, 0.0, 1.0)
+		down = Breach.WRECK_DOWN_PX * u * u
+		var kick: float = 1.0 - pow(1.0 - minf(1.0, after / 0.5), 3.0)
+		var settle: float = smoothstep(0.0, 1.0, u)
+		var back = _pieces[0] if _pieces.size() > 0 else null
+		var front = _pieces[1] if _pieces.size() > 1 else null
+		if back != null:
+			back.rotation = Breach.WRECK_BACK_TURN * (0.55 * kick + 0.45 * settle)
+			back.position = Vector2(Breach.WRECK_SPLIT_X - 4.0 * kick, -6.0 * kick + down * 0.35)
+		if front != null:
+			front.rotation = Breach.WRECK_FRONT_TURN * (0.5 * kick + 0.5 * settle)
+			front.position = Vector2(Breach.WRECK_SPLIT_X + 5.0 * kick, -9.0 * kick + down * 0.2)
+	carrier.position = base + Vector2(0, sink + down) + jitter.round()
+	carrier.rotation = rot
+	if t >= Breach.WRECK_S:
+		mode = "wrecked"
+		carrier.visible = false
+		wreck_t = Breach.WRECK_S
+		events.append({"what": "wrecked", "t": _t})
+		ModLoaderLog.info("Ship: wrecked, under the lava", _Story.LOG)
+		wrecked.emit()
+
+
+# Its back breaks at WRECK_SPLIT_X: the hull becomes two halves, each drawn
+# from the burnt bake (or, before the bake is in, left whole).
+func _split() -> void:
+	var tex: Texture2D = _body_tex.get("scorched", _body_tex.get("clean", null))
+	if tex == null:
+		return
+	var sx: float = Breach.WRECK_SPLIT_X
+	var r: Rect2 = ShipArt.BODY_RECT
+	var seam: Array = [Vector2(sx + 2, r.position.y), Vector2(sx - 6, -44), Vector2(sx + 5, -31), Vector2(sx - 8, -14), Vector2(sx + 4, 0), Vector2(sx - 5, 12), Vector2(sx + 6, 22), Vector2(sx - 2, r.end.y)]
+	var back_poly := PackedVector2Array([r.position])
+	for p in seam:
+		back_poly.append(p)
+	back_poly.append(Vector2(r.position.x, r.end.y))
+	var front_poly := PackedVector2Array()
+	for i in range(seam.size() - 1, -1, -1):
+		front_poly.append(seam[i])
+	front_poly.append(Vector2(r.end.x, r.position.y))
+	front_poly.append(Vector2(r.end.x, r.end.y))
+	var pivot := Vector2(sx, 0)
+	_pieces = []
+	for poly in [back_poly, front_poly]:
+		var pc := _Piece.new()
+		pc.name = "Piece"
+		pc.tex = tex
+		pc.poly = poly
+		pc.pivot = pivot
+		pc.front = poly == front_poly
+		pc.position = pivot
+		pc.modulate = _hull.modulate
+		carrier.add_child(pc)
+		_pieces.append(pc)
+	_hull.visible = false
+	_lights.visible = false
+	events.append({"what": "split", "t": _t})
+
+
+# A global point on what is left of the hull over the lava, for the breach's
+# flames (INF when nothing shows).
+func hull_point(rng: RandomNumberGenerator) -> Vector2:
+	if not carrier.visible or (mode != "wreck" and mode != "dome"):
+		return Vector2.INF
+	var p := Vector2(rng.randf_range(-138.0, 110.0), rng.randf_range(-30.0, 16.0))
+	var g: Vector2
+	if _pieces.size() == 2:
+		var pc = _pieces[0] if p.x < Breach.WRECK_SPLIT_X else _pieces[1]
+		g = pc.to_global(p - pc.pivot)
+	else:
+		g = carrier.to_global(p)
+	if to_local(g).y > _wreck_line - 1.0 and mode == "wreck":
+		return Vector2.INF
+	return g
 
 
 # Every local keeper near the dome watches it go: its camera leans toward the
@@ -1338,6 +1532,35 @@ class _ShipBody extends Node2D:
 		_A.draw_nose(self, visor, lights)
 
 
+# One half of the broken hull (#403): its part of the body's bake, turned about
+# the break (`pivot`, ship space; the node sits there). The front half keeps
+# the shut nose.
+class _Piece extends Node2D:
+	static var _A = ShipArt
+	var tex: Texture2D
+	var poly: PackedVector2Array
+	var pivot: Vector2
+	var front: bool = false
+
+	func _draw() -> void:
+		draw_set_transform(-pivot)
+		var r: Rect2 = ShipArt.BODY_RECT
+		var uvs := PackedVector2Array()
+		for p in poly:
+			uvs.append((p - r.position) / r.size)
+		draw_polygon(poly, PackedColorArray([Color.WHITE]), uvs, tex)
+		if front:
+			_A.draw_nose(self, 0.0, false)
+		# The torn edge, glowing.
+		var seam := PackedVector2Array()
+		for p in poly:
+			if absf(p.x - pivot.x) < 12.0 and p.y >= -32.0 and p.y <= 28.0:
+				seam.append(p)
+		if seam.size() >= 2:
+			draw_polyline(seam, Color("3a0d0a"), 3.0)
+			draw_polyline(seam, Color("ff8a1c"), 1.0)
+
+
 # The running lights: blinking nav lights and the beacon (a few redraws a second).
 class _Lights extends Node2D:
 	static var _A = ShipArt
@@ -1428,7 +1651,7 @@ class _Hatch extends Node2D:
 
 	func _draw() -> void:
 		var ph: String = ship.phase()
-		var col: Color = ShipData.HATCH_LOCKED if ph == "locked" else ShipData.HATCH_OPEN
+		var col: Color = ShipData.HATCH_LOCKED if ph == "locked" or ship.mode == "wreck" or ship.mode == "wrecked" else ShipData.HATCH_OPEN
 		if ship.hold_share > 0.0:
 			col = ShipData.HATCH_FOCUS
 		if ship._flash > 0.0:
