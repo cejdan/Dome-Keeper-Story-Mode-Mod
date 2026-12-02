@@ -117,6 +117,23 @@ const CLIMB_PX := 900.0
 const CAM_LEAN := 0.55
 const SHAKE := 9.0
 
+# --- the way home on its own (#435) ------------------------------------------------
+# The final battle won, nobody boards by hand: once the monsters' thanks are
+# over (finale step "done", then the boss director's 1 s), the hatch opens with
+# its chime and the tube comes out; AUTO_BOARD_S later every keeper is taken
+# aboard and the ship lifts off. A save loaded in the won state waits
+# AUTO_LOAD_S more first, so the player sees the dome and the ship. Lines still
+# on screen (the thanks, any plea) are waited out, up to AUTO_LINES_MAX_S.
+const AUTO_BOARD_S := 2.0
+const AUTO_LOAD_S := 3.0
+const AUTO_LINES_MAX_S := 8.0
+# Every keeper boards: those in the dome walk along its floor to the hatch and
+# fade into the tube one after another (STAGGER_S apart), those outside fade
+# where they stand; each one's shadow runs up the tube (WALK_S) and the nose
+# shuts once the last is through.
+const ALL_WALK_S := 1.6
+const ALL_STAGGER_S := 0.3
+
 # --- the ship itself (placeholder art) ---------------------------------------------
 const HULL := Color("8a96a3")
 const HULL_MID := Color("5f6b78")

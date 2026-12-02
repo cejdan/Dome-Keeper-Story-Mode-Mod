@@ -175,8 +175,10 @@ var _ending: bool = false
 # host decides what that plays (Ship.board_kind()): before the horror's body
 # is dead, the escape: the doom ending (#96), still a won run (vanilla Relic
 # Hunt's win, minus the relic and the final wave); after the final dome battle,
-# the way home: the saved ending (#97). Between the two (the chase, the final
-# battle) the ship is locked and this refuses. Online a client's keeper asks
+# the way home: the saved ending (#97), which since #435 starts on its own
+# (ship_home) unless a keeper reaches the hatch first, and takes every keeper.
+# Between the two (the chase, the final battle) the ship is locked and this
+# refuses. Online a client's keeper asks
 # through StoryNet.ship_board; any keeper boarding ends the run for everyone.
 # Returns whether the ending started.
 func board_ship(pid: String) -> bool:
@@ -189,7 +191,26 @@ func board_ship(pid: String) -> bool:
 		return false
 	_ending = true
 	ModLoaderLog.info("Ship: %s boarded: the %s ending" % [pid, kind], Story.LOG)
-	_ship_ending(pid, kind)
+	# The way home takes the whole team (#435), whoever reached the hatch.
+	_ship_ending(Ship.ALL_ABOARD if kind == "saved" else pid, kind)
+	return true
+
+
+# The way home on its own (#435): the final battle won and the monsters'
+# thanks over (the boss director calls it; also after a load in the won
+# state), nobody has to board. Every keeper is taken aboard, the ship lifts
+# off, the saved ending. Host only; online it ends for everyone like boarding.
+# Returns whether the ending started.
+func ship_home() -> bool:
+	if not multiplayer.is_server() or not _can_end():
+		return false
+	var Ship = load(Story.MOD_DIR + "endgame/ship.gd")
+	if Ship.board_kind() != "saved":
+		ModLoaderLog.info("Ship: no way home now (%s)" % Ship.phase(), Story.LOG)
+		return false
+	_ending = true
+	ModLoaderLog.info("Ship: the battle is won: every keeper goes aboard", Story.LOG)
+	_ship_ending(Ship.ALL_ABOARD, "saved")
 	return true
 
 
@@ -200,9 +221,10 @@ func _ship_ending(pid: String, kind: String) -> void:
 		boss.ship_left()
 	await _stop_play()
 	var endings = get_node_or_null("StoryEndings")
-	# The flee ending (#433): every camera goes to the surface and stays, to see
-	# the ship go and the horror burst out after it.
-	if kind == "doom" and endings != null:
+	# Every camera goes to the surface and stays: the flee ending (#433) to see
+	# the ship go and the horror burst out after it; the way home (#435) to
+	# see the ship go, wherever a keeper was.
+	if endings != null:
 		endings.watch()
 	# The lift-off, on every instance; the ending once it is out of sight.
 	var ship = load(Story.MOD_DIR + "endgame/ship.gd").find()
@@ -230,9 +252,9 @@ func _net_ship_lift(pid: String) -> void:
 
 # The saved ending's hook (#97). It plays the saved ending (narration cards),
 # then ends the run as a win on the end screen "The Planet Is Saved". Since
-# #368 a won final battle leaves the run to the ship (boarding it plays this
-# ending through board_ship); this stays for `-- --story --horror-defeated` and
-# for a run with no ship.
+# #368 a won final battle leaves the run to the ship (since #435 it takes every
+# keeper aboard on its own, ship_home); this stays for `-- --story
+# --horror-defeated` and for a run with no ship.
 # Returns false, and does nothing, when the run is already won, lost or playing
 # an ending; true when the ending started. The ending runs on its own; the
 # caller need not await it. The boss director calls it when the finale is won;

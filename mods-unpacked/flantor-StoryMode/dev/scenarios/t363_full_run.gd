@@ -18,9 +18,9 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 #      input), up the shaft and home;
 #   7. the final dome battle played at the laser by real input (the t171 bot;
 #      a dev kill only if it hasn't won after FINALE_REAL_S);
-#   8. won: the ship's hatch opens; the keeper walks to it and holds the use
-#      key (real input); the lift-off; the saved ending's cards; the end
-#      screen; a won run.
+#   8. won (#435): the monsters' thanks play out; the ship's hatch opens and,
+#      with nothing pressed, the keeper leaves the laser and is taken aboard;
+#      the lift-off; the saved ending's cards; the end screen; a won run.
 #
 # Dev shortcuts, where real input is impractical: the gear (boss_dev), the
 # way down dug (t370's ROUTE, `dig_clean`), the ocean revealed, a teleport to
@@ -85,6 +85,7 @@ var a365
 var _held: Dictionary = {}
 var _t0: float = 0.0
 var timeline: Array = []      # [seconds, what]
+var auto_end                  # #435: t435_auto_end.gd, watching from the battle's end
 
 
 func boot() -> Dictionary:
@@ -582,6 +583,10 @@ func final_battle(h) -> bool:
 		h.note("not won after %d s of real play: the rest by dev kills" % int(FINALE_REAL_S), res)
 		await finish_finale_dev(h)
 	h.check("the final battle is won", fin.step in ["allies", "thanks", "done"] and not GameWorld.lost, [fin.step, GameWorld.lost])
+	# From here on nothing is pressed (#435): the thanks, the way home on its own.
+	_release_all(h)
+	auto_end = load("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t435_auto_end.gd").new()
+	auto_end.start(h)
 	await h.wait(2.0)
 	await report_shot(h, "10_battle_won_allies")
 	var won: bool = await h.until(func(): return _Director.current() == "won", 60.0)
@@ -598,48 +603,24 @@ func dome():
 
 
 func board_home(h) -> void:
-	var k = h.keeper()
+	# #435: nobody boards by hand: the hatch opens, then every keeper is taken
+	# aboard on its own.
 	var home: bool = await h.until(func(): return _Ship.phase() == "home" and ship.tube_ext > 0.95, 6.0)
 	h.check("won: the ship's hatch opens (the way home)", home and _Ship.board_kind() == "saved", [_Ship.phase(), ship.tube_ext])
-	h.check("the run waits for a keeper to board", not Level.mode.is_ending())
-	# Out of the station by real input: cancel leaves the battle for the
-	# console's menu, cancel again leaves the menu.
-	for i in 4:
-		if not k.isInsideStation:
-			break
-		await h.press("ui_cancel")
-		await h.wait(0.8)
-	h.check("the keeper leaves the station (real input)", not k.isInsideStation and not GameWorld.paused, [k.isInsideStation, GameWorld.paused])
-	await h.wait(0.5)
-	var got: bool = await _walk_to_hatch(h, k)
-	h.check("the keeper walks to the hatch (real input): it has the use focus", got, str(k.focussedUsable))
-	await report_shot(h, "11_at_the_hatch")
-	h.down("ui_select")
-	var lifting: bool = await h.until(func(): return ship.mode == "lifting", 4.0)
-	h.up("ui_select")
-	h.check("holding the use key boards: the lift-off", lifting, ship.mode)
-	await h.until(func(): return ship._lift_t >= 3.4, 6.0)
-	await report_shot(h, "12_liftoff")
-	await h.until(func(): return ship.mode == "gone", 8.0)
-	var ed = Level.mode.get_node_or_null("StoryEndings")
-	await h.until(func(): return ed != null and ed.last_step == "cards", 6.0)
-	var seen: Array = []
-	var t_end: float = h.now() + 50.0
-	while h.now() < t_end and ed.last_step == "cards":
-		var box = h.beat_box()
-		if box != null and box.get("cards") != null and box.current_card() != "" and not seen.has(box.current_card()):
-			await h.wait(1.0)
-			seen.append(box.current_card())
-			if seen.size() == 1:
-				await report_shot(h, "13_saved_ending_card")
-		await h.wait(0.2)
-	h.check("the saved ending's cards", seen == Endings.SAVED_CARDS, seen)
-	await h.until(func(): return Level.stage.endingPanel != null, 15.0)
-	await h.wait(3.0)
-	var panel = Level.stage.endingPanel
-	await report_shot(h, "14_end_screen_saved")
-	h.check("the end screen reads \"%s\"; the run is won" % Endings.SAVED_TITLE, panel != null and panel.titleLabel.text == Endings.SAVED_TITLE and GameWorld.won, panel.titleLabel.text if panel != null else null)
+	h.check("for a moment the run waits, the hatch open", not Level.mode.is_ending(), Level.mode.is_ending())
+	await report_shot(h, "11_hatch_open")
+	if auto_end == null:
+		auto_end = load("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t435_auto_end.gd").new()
+		auto_end.start(h)
+	await auto_end.liftoff_and_saved(h, func(label): await report_shot(h, label), auto_end.thanks_said.size() > 0 or _Director.instance().finale != null)
 	mark(h, "saved ending")
+
+
+# Lets go of every key the harness may still hold.
+func _release_all(h) -> void:
+	for a in ["ui_left", "ui_right", "ui_up", "ui_down", "ui_select", "ui_cancel", "fire", "action"]:
+		if InputMap.has_action(a):
+			h.up(a)
 
 
 func _walk_to_hatch(h, k) -> bool:

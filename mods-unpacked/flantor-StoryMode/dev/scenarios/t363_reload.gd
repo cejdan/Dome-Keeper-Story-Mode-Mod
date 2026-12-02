@@ -17,8 +17,10 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t363_full_run.gd"
 #   battle is one from its breath; `_mid_finale` stays for a save made some
 #   other way: the battle starts again, played, won, boarded.)
 #   --slot=84            won, before anyone boarded: the ship's hatch is open
-#                        (the way home); the keeper walks to it and boards by
-#                        real input: the saved ending.
+#                        (the way home); with nothing pressed, a few seconds
+#                        on, every keeper is taken aboard (#435: no replay of
+#                        the thanks, which were over before the save): the
+#                        lift-off, the saved ending.
 
 
 var _row_at_load: float = INF
@@ -115,8 +117,5 @@ func _won(h) -> void:
 	h.check("loaded won", _Director.current() == "won", _Director.current())
 	var home: bool = await h.until(func(): return _Ship.phase() == "home", 10.0)
 	h.check("the ship is the way home after the load; nobody boarded", home and not Level.mode.is_ending(), [_Ship.phase(), Level.mode.is_ending()])
-	var k = h.keeper()
-	if not k.isInsideDome:
-		await h.teleport_tile(Vector2i(0, -3), k)
-		await h.wait(1.0)
+	h.check("no thanks again: the finale isn't rebuilt", _Director.instance().finale == null, _Director.instance().finale)
 	await board_home(h)

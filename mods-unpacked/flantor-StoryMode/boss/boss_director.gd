@@ -274,7 +274,10 @@ func _resume() -> void:
 			if _ensure_layer():
 				_stop_waves()
 				_start_finale()
-		"lost", "won":
+		"won":
+			# #435: a save made after the battle (and its thanks) ends on its own too.
+			_finish_won(true)
+		"lost":
 			pass
 
 
@@ -461,21 +464,44 @@ func _client_won() -> void:
 	music.stop()
 
 
-# The final battle is won (#368): the saved ending waits for a keeper to board
-# the ship by the dome (endgame/ship.gd; boarding goes through
-# Storymode.board_ship). The ship's hatch opens with the state "won" on every
-# peer. A run without a ship plays the saved ending at once, as before.
-func _finish_won() -> void:
+# The final battle is won (#368): the ship's hatch opens with the state "won"
+# on every peer. Since #435 nobody has to board: the finale's `finished` comes
+# once the monsters' thanks are over, and a moment later every keeper is taken
+# aboard and the ship lifts off (Storymode.ship_home), the saved ending. A
+# keeper who reaches the hatch first boards the same way. A save loaded in the
+# won state (made after the thanks) goes straight to that, after a moment
+# more (`loaded`). A run without a ship plays the saved ending at once.
+func _finish_won(loaded: bool = false) -> void:
 	music.stop()
 	await get_tree().create_timer(1.0, false).timeout
-	var ship = load(Story.MOD_DIR + "endgame/ship.gd").find()
-	if ship != null:
-		if ship.mode != "dome":
-			ship.place_at_dome(true)
-		ModLoaderLog.info("Boss: won; the ship waits by the dome", Story.LOG)
+	var Ship = load(Story.MOD_DIR + "endgame/ship.gd")
+	var ShipData = load(Story.MOD_DIR + "data/ship.gd")
+	var ship = Ship.find()
+	if ship == null:
+		if Level.mode != null and Level.mode.has_method("horror_defeated"):
+			Level.mode.horror_defeated()
 		return
-	if Level.mode != null and Level.mode.has_method("horror_defeated"):
-		Level.mode.horror_defeated()
+	if ship.mode != "dome":
+		ship.place_at_dome(true)
+	ModLoaderLog.info("Boss: won; the ship opens by the dome", Story.LOG)
+	await get_tree().create_timer(ShipData.AUTO_BOARD_S + (ShipData.AUTO_LOAD_S if loaded else 0.0), false).timeout
+	# Never over a line: the thanks (or any plea) still on screen (for at most
+	# AUTO_LINES_MAX_S), a story box open, the game paused, the ship still
+	# coming up out of the ground.
+	var lines_end: float = _now() + ShipData.AUTO_LINES_MAX_S
+	while is_inside_tree():
+		var lines: bool = not get_tree().get_nodes_in_group("story-plea").is_empty() and _now() < lines_end
+		if not lines and not _StoryBeats.is_open() and not GameWorld.paused and ship.mode != "rising":
+			break
+		await get_tree().process_frame
+	if not is_inside_tree() or GameWorld.won or GameWorld.lost:
+		return
+	if Level.mode != null and Level.mode.has_method("ship_home"):
+		Level.mode.ship_home()
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 # A keeper left on the ship (#368) while a teammate was still in the fight:
