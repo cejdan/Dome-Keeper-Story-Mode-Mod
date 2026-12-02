@@ -38,20 +38,33 @@ const SURFACE_PUFFS_PER_S := 0.5
 
 # --- the warning (no HUD) ------------------------------------------------------
 # A rumble and a camera shake for each local keeper, growing as the lava's
-# surface comes closer below it: nothing FAR_ROWS or more below, full at
-# NEAR_ROWS (about the bottom edge of the screen) and in the lava.
+# surface comes closer below it (closeness: 0 FAR_ROWS or more below, 1 at
+# NEAR_ROWS, about the bottom edge of the screen, and in the lava). From the
+# moment the rise starts every keeper feels a tremor however far up it is;
+# it grows from there (#404: the first values, 1.2 .. 6.5 and jolts of 14,
+# moved the view less than a pixel and were not felt).
+# Strengths are vanilla's camera shake scale (CameraBase.shake: 100 moves the
+# view up to 6 world px; vanilla hits are 40-80, a big event 150-200), times
+# the game's screen-shake option. Measured by t404_shake (1280 x 720, the mine
+# zoom of 4 screen px a world px): the view's rms offset is about 0.5 world px
+# far, 0.7 at 30 rows, 1.3 at 17 rows (jolts in) and 1.9 near; jolts and the
+# start peak near 5 (the old values: 0 far, 0.1 near, peaks of 0.5).
 const FAR_ROWS := 40.0
 const NEAR_ROWS := 6.0
-const SHAKE_MIN := 1.2           # camera shake strength at the far edge ...
-const SHAKE_MAX := 6.5           # ... and near (vanilla's scale: 100 = 3 px)
-const SHAKE_EVERY := 0.25        # a fresh shake this often (each lasts a little longer)
+const SHAKE_MIN := 28.0          # camera shake strength while rising, however far ...
+const SHAKE_MAX := 90.0          # ... and near
+const SHAKE_CURVE := 1.5         # strength = lerp(MIN, MAX, closeness ^ SHAKE_CURVE)
+const SHAKE_EVERY := 0.1         # a fresh shake this often ...
+const SHAKE_LAST := 0.3          # ... each this long: a steady tremor, not pulses
+const SHAKE_PERIOD := 18.0       # the noise's period (vanilla's `period`; higher is slower)
 # Now and then a heavier jolt and a deep boom, more often the closer it is.
 const JOLT_CLOSE := 0.45         # from this closeness (0..1) on
 const JOLT_EVERY := [5.0, 1.6]   # seconds between jolts at JOLT_CLOSE and at full
-const JOLT_SHAKE := 14.0
+const JOLT_SHAKE := 150.0        # at full (60% of it at JOLT_CLOSE)
 const RUMBLE_DB := [-36.0, -9.0] # the rumble loop's volume, far and near
-const START_SHAKE := 16.0        # the rise begins: a roar and a big shake
-const STOP_FADE_S := 2.5         # the lair: the rise stops, the rumble fades out
+const RUMBLE_FLOOR := 0.15       # the rumble while rising, however far (closeness it plays at)
+const START_SHAKE := 140.0       # the rise begins: a roar and a big shake
+const STOP_FADE_S := 2.5         # the lair: the rise stops, the rumble and shake fade out
 
 # --- online --------------------------------------------------------------------
 const NET_EVERY := 0.2           # the host sends the level this often
