@@ -121,6 +121,10 @@ const MAP_SIZE_SHARE: Dictionary = {
 }
 # Picked for a player who has never chosen a Story Mode size.
 const DEFAULT_MAP_SIZE: String = "regular-medium"
+# Bones and translator chambers go in this middle share of the map's width
+# when they fit there (#465): the midline is where players look most. If a
+# biome has no spot in it they fall back to the old wider band.
+const STORY_ITEM_MID_SHARE: float = 0.3
 # The size the playtest scenarios and dev boots generate when none is given:
 # the full map, which every regression scenario was written against.
 const FULL_MAP_SIZE: String = "regular-huge"
