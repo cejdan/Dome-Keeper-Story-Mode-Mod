@@ -134,9 +134,10 @@ const CHASE_SPEED_NEAR := 0.86
 const CHASE_SPEED_MID := 1.0
 const CHASE_SPEED_FAR := 1.6
 # The Infiltrator's top speed for the shares above (#463): its walk with the
-# boss gear is ~87 px/s. Measured on the move instead, its falls, wall jumps
-# and hook swings made it ~200, and the tips ran twice its pace.
-const CHASE_REF_SPEED_INFILTRATOR := 90.0
+# boss gear is ~87 px/s; set a bit above it (100, playtest 2026-12-01) so the
+# tips keep up. Measured on the move instead, its falls, wall jumps and hook
+# swings made it ~200, and the tips ran twice its pace.
+const CHASE_REF_SPEED_INFILTRATOR := 100.0
 const CHASE_NEAR_PX := 60.0
 const CHASE_FAR_PX := 320.0
 const CHASE_HEAD_START := 2.5        # seconds before the tentacles set off
