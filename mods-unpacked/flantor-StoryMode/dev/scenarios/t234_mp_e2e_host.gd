@@ -335,7 +335,7 @@ func run(h) -> void:
 	h.check("the host's drill upgrade is the host's keeper's only", ok and after["player1 drill1"] and not after["player2 drill1"] and after["player1 drill strength"] > before["player1 drill strength"] and after["player2 drill strength"] == before["player2 drill strength"], [before, after])
 	h.check("and costs its price", m0 - money() == cost("player1.drill1"), [m0 - money(), cost("player1.drill1")])
 	share("shop_go", after)
-	var done: bool = await h.until(func(): return GameWorld.boughtUpgrades.has("team1.domesecondweapon") and GameWorld.boughtUpgrades.has("player2.storyheatshield4"), 120.0)
+	var done: bool = await h.until(func(): return GameWorld.boughtUpgrades.has("team1.domesecondweapon") and int(Data.ofOr("player2.suit.heatshield", 0)) == 4, 120.0)
 	await h.wait(2.0)
 	var f: Dictionary = shop_facts()
 	h.note("shop facts on the host", f)

@@ -203,12 +203,18 @@ func modInit():
 	# entry in that file, the last one too, must be followed by one.
 	Data.parseUpgradesYaml(Story.MOD_DIR + "data/upgrades.yaml")
 	_order_shop_tracks()
-	# Heat Shielding prices come from the shared lava data file.
+	# Heat Shielding prices come from the shared lava data file. Tier IV is the
+	# last node's second buy (#379): its repeat raises the price by IV - III.
 	var LavaData = load(Story.MOD_DIR + "data/lava.gd")
-	for i in LavaData.HEAT_SHIELD_PRICES.size():
+	var prices: Array = LavaData.HEAT_SHIELD_PRICES
+	for i in prices.size():
 		var hs: Dictionary = Data.upgrades.get("storyheatshield%d" % (i + 1), {})
 		if not hs.is_empty():
-			hs["cost"] = {"money": int(LavaData.HEAT_SHIELD_PRICES[i])}
+			hs["cost"] = {"money": int(prices[i])}
+	var last: Dictionary = Data.upgrades.get("storyheatshield3", {})
+	for change in last.get("repeatable", []):
+		if change.keyClass == "cost" and change.keyName == "money":
+			change.value = int(prices[3]) - int(prices[2])
 	Data.registerGameMode(Story.MODE_ID)
 	GameWorld.unlockElement(Story.MODE_ID)
 

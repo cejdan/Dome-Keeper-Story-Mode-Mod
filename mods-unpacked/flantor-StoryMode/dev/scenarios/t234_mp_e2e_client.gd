@@ -173,7 +173,7 @@ func run(h) -> void:
 	var hf = await shared(h, "shop_go", 60.0)
 	await h.wait(1.0)
 	h.check("the host's drill upgrade as the host saw it", _same(_Host.shop_facts(), hf), [_Host.shop_facts(), hf])
-	for id in ["player2.drill1", "player2.storyheatshield1", "player2.storyheatshield2", "player2.storyheatshield3", "player2.storyheatshield4", "player2.storysuitblaster", "team1.domehealthmeter", "team1.domesecondweapon"]:
+	for id in ["player2.drill1", "player2.storysuitblaster", "player2.storyheatshield1", "player2.storyheatshield2", "player2.storyheatshield3", "player2.storyheatshield3", "team1.domehealthmeter", "team1.domesecondweapon"]   # the Blaster first, III twice for IV (#379):
 		await h.wait(1.0)
 		await _buy(h, id, me)
 	# Sand Repair, Second Weapon's predecessor, counts while it can be bought;

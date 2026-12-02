@@ -2,7 +2,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 
 # #265 online, client half: opens its own shop, where its keeper track holds
 # its own Heat Shielding and Suit Blaster entries (none of the host's), buys
-# Heat Shielding I and II and the Suit Blaster with its keys, and sees its
+# the Suit Blaster, then Heat Shielding I and II (behind it since #379) with its keys, and sees its
 # keeper at tier II, the host's at 0. Then its keeper stands in lava and heats
 # at tier II's rate. Pair: t265_mp_heat_host.
 
@@ -40,7 +40,7 @@ func run(h) -> void:
 	var ids: Array = _panels(h).map(func(p): return str(p.techId))
 	h.note("client's shop", ids.filter(func(i): return i.begins_with("player")))
 	h.check("the shop shows this keeper's Heat Shielding, none of the host keeper's", ids.has(me.playerId + ".storyheatshield1") and not ids.any(func(i): return i.begins_with(hpid + ".")), ids.filter(func(i): return i.begins_with("player")))
-	for raw in ["storyheatshield1", "storyheatshield2", "storysuitblaster"]:
+	for raw in ["storysuitblaster", "storyheatshield1", "storyheatshield2"]:   # the Blaster first (#379)
 		var id: String = me.playerId + "." + raw
 		var panel = null
 		for p in _panels(h):

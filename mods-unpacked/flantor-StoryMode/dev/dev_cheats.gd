@@ -284,8 +284,21 @@ func refresh_list() -> void:
 		_list.set_item_metadata(i, id)
 
 
+# Can be bought again: repeatable, with buys left. A capped repeatable (Heat
+# Shielding's last node, #379; vanilla's keeper4squad1) counts its `times` down
+# and is maxed at 0, as the shop's TechTreePopup.is_repeatable says; buying it
+# past that would take `times` below 0, which the shop reads as buyable again.
 func _repeatable(id: String) -> bool:
-	return GameWorld.upgrades.has(id) and GameWorld.upgrades[id].get("repeatable") != null
+	if not GameWorld.upgrades.has(id):
+		return false
+	var rep = GameWorld.upgrades[id].get("repeatable")
+	if rep == null:
+		return false
+	if rep is Array:
+		for change in rep:
+			if change is PropertyChange and change.keyClass == "times":
+				return int(change.value) > 0
+	return true
 
 
 # The shop's id for a raw upgrade id: as is, or with the team's or the local

@@ -65,11 +65,20 @@ storyRetireRich:
   cost: money=25000000
   predecessors: [storyWin]
 
+# Heat Shielding (#379) hangs off the keeper's own Suit Blaster entry, so the
+# first $200 can't go on shielding and leave the first metal gate unbreakable.
+# The shop holds four tiers under a root (root -> Blaster -> I -> II -> III), so
+# the last node is a capped repeatable, like vanilla's keeper4squad1: bought
+# twice, level III then level IV. Each buy sets the level the node's property
+# change holds, and the repeat raises it by one (vanilla bumps a repeatable's
+# `property.` lines in GameWorld.addUpgrade). Prices are set in code from
+# data/lava.gd HEAT_SHIELD_PRICES (mod_main.gd), the repeat's cost step too.
+# After the first buy the node shows IV's own name and text
+# (gamemode/keeper_upgrades.gd on_upgrade_added).
 storyHeatShield1:
   limit: [storykeeper]
   cost: money=0
-  predecessors: [keeper1, keeper2, keeper3, keeper4]
-  predecessorsany: true
+  predecessors: [storySuitblaster]
   propertyChanges:
     - suit.heatshield = 1
 
@@ -84,8 +93,17 @@ storyHeatShield3:
   predecessors: [storyHeatShield2]
   propertyChanges:
     - suit.heatshield = 3
+  repeatable:
+    - cost.money += 0
+    - property.suit.heatshield += 1
+    - times = 2
 
+# Old saves only (#379): before #379 tier IV was its own node. A save holds each
+# entry's definition and vanilla's load looks this id up in Data, so it stays
+# defined, behind a limit no run ever opens; keeper_upgrades.gd after_load
+# turns an old tree into the new one.
 storyHeatShield4:
+  limit: [storylegacy]
   cost: money=0
   predecessors: [storyHeatShield3]
   propertyChanges:

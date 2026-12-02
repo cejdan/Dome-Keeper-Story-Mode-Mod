@@ -24,8 +24,7 @@ func run(h) -> void:
 	# ocean (B8) overheats in seconds, and the recall bumps the recalls marker
 	# (4242 -> 4243) around the save or just after the load.
 	h.set_inv("money", 10000000)
-	for n in range(1, 5):
-		await h.buy("storyheatshield%d" % n)
+	await h.buy_heat_shield(4)
 	h.set_inv("money", 0)
 	# A shaft from the surface down through the ocean's ceiling.
 	var oc: Dictionary = td.get_meta("story_ocean")

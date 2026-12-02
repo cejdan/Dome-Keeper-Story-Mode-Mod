@@ -78,7 +78,7 @@ func run(h) -> void:
 		InputSystem.grabFocus(panel)
 		await h.wait(0.6)
 	await h.shot("host_shop")
-	h.check("the host's shop shows its own tier I, unbought", panel != null and gw.isUpgradeAddable(me.playerId + ".storyheatshield1"))
+	h.check("the host's shop shows its own tier I, unbought, behind its own Blaster (#379)", panel != null and not gw.boughtUpgrades.has(me.playerId + ".storyheatshield1") and not gw.isUpgradeAddable(me.playerId + ".storyheatshield1"))
 	h.check("the host's shop shows none of the client's entries", not ids.any(func(i): return i.begins_with(cpid + ".")), ids.filter(func(i): return i.begins_with("player")))
 	await h.press("ui_cancel")
 	await h.wait(1.0)
