@@ -30,6 +30,27 @@ func _facts(chase) -> Dictionary:
 		"turns": chase.turns, "hits": chase.hits, "wait": chase.wait, "t": chase.time}
 
 
+# The chamber cell nearest its top left corner with open air round it (one
+# throw's reach, HURT_KNOCKBACK px). It was the corner cell (2, 2) itself
+# until the chamber's stalactites (#361): the keeper waited under one, and the
+# grab threw it up into the stone, so it never moved.
+func _open_spot(h, ch: Rect2i) -> Vector2i:
+	var space: PhysicsDirectSpaceState2D = h.keeper().get_world_2d().direct_space_state
+	var q := PhysicsShapeQueryParameters2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = Boss.HURT_KNOCKBACK + 8.0
+	q.shape = circle
+	q.collision_mask = h.keeper().collision_mask
+	q.exclude = Keepers.getAll().map(func(k): return k.get_rid())
+	for y in range(ch.position.y + 2, ch.end.y - 2):
+		for x in range(ch.position.x + 2, ch.end.x - 2):
+			var c := Vector2i(x, y)
+			q.transform = Transform2D(0.0, Level.map.getTilePos(Vector2(c)))
+			if space.intersect_shape(q, 1).is_empty():
+				return c
+	return ch.position + Vector2i(2, 2)
+
+
 func run(h) -> void:
 	if not await host_start(h):
 		return
@@ -57,7 +78,9 @@ func run(h) -> void:
 	# top corner of the chamber, further off.
 	await h.teleport_tile(Vector2i(ch.get_center()) + Vector2i(0, 1))
 	share("chamber", [ch.position.x, ch.position.y, ch.size.x, ch.size.y])
-	share("spot", [ch.position.x + 2, ch.position.y + 2])
+	var spot: Vector2i = _open_spot(h, ch)
+	h.note("the client's spot (open air round it)", spot)
+	share("spot", [spot.x, spot.y])
 	var client_in: bool = await h.until(func(): return ch.has_point(Level.map.getTileCoord(ck.global_position)), 30.0)
 	h.check("the client's keeper is in the chamber", client_in, keeper_rows(h))
 	await h.wait(0.5)

@@ -42,6 +42,11 @@ func run(h) -> void:
 	h.check("late join: the ocean is the pool (from the lava's sync)", over.is_empty() and pool.size() > 40, [over.size(), pool.size()])
 	h.check("late join: play runs", not GameWorld.paused)
 	h.check("late join: in the chase, a puppet chase", _Director.current() == "chase" and _Director.instance().chase != null and _Director.instance().chase.puppet, _Director.current())
+	# Compare once the host's clock has reached this instance (a late joiner
+	# counts from 0 until its first maze_clock message, then snaps onto it).
+	var told: bool = await h.until(func(): return maze._net_clock >= 0.0, 5.0)
+	h.check("late join: the host's wave clock reaches it", told)
+	await h.wait(0.4)
 	var diffs: Array = []
 	var last_seen: int = -1
 	var t_end: float = h.now() + 8.0

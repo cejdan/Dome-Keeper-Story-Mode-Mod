@@ -69,9 +69,12 @@ func run(h) -> void:
 	if st == null:
 		return
 	st.useHit(k)
+	# The console's menu (Battle / Upgrades / Exit) opens a moment after the
+	# use; press Battle until the weapon's input has it (a press that comes
+	# before the menu is lost; online the menu doesn't pause the game).
 	for i in 14:
 		await h.wait(0.5)
-		if not GameWorld.paused and k.isInsideStation and i > 0:
+		if k.isInsideStation and fin.activity() == "battle":
 			break
 		await h.press("ui_left")
 	await h.wait(0.5)
@@ -157,8 +160,15 @@ func run(h) -> void:
 	h.check("the monsters come on the client", allies, fin.allies.size())
 	await h.wait(2.0)
 	await h.shot("client_allies")
-	var thanks: bool = await h.until(func(): return not fin.said.is_empty(), 20.0)
-	h.check("and thank the keepers there", thanks, fin.said)
+	# The host says the thanks (finale.gd `_say`, host only: a puppet's `said`
+	# stays empty); its plea director sends each line to the clients'
+	# (`_net_say`), which show it and log it in `shown`.
+	var Thanks: Array = load("res://mods-unpacked/flantor-StoryMode/data/boss_text.gd").THANKS
+	var pd = load("res://mods-unpacked/flantor-StoryMode/pleas/plea_director.gd").instance()
+	var thanked := func() -> Array:
+		return pd.shown.filter(func(e): return Thanks.has(e["line"])).map(func(e): return e["line"]) if pd != null else []
+	var thanks: bool = await h.until(func(): return thanked.call().size() >= 1, 20.0)
+	h.check("and thank the keepers there (the host's lines, shown here)", thanks, thanked.call())
 	await h.wait(1.0)
 	await h.shot("client_thanks")
 	var won: bool = await h.until(func(): return _Director.current() == "won", 60.0)
