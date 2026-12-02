@@ -48,7 +48,11 @@ func pockets() -> float:
 
 
 func add(m: float) -> void:
+	var was: int = floori(pockets())
 	amount += m
+	# A line per whole pocket, so a playtest's log shows how much gets up (#456).
+	if floori(pockets()) > was:
+		ModLoaderLog.info("Dome gas: %d pocket(s)" % floori(pockets()), "flantor-StoryMode")
 
 
 # Toxin a second while the keeper is in the dome (0 with only a trace).

@@ -38,6 +38,9 @@ const ARCHETYPE: Dictionary = {
 	"biome_size_addition": 200,
 	"biome_size_multiplier": 1,
 	"biome_max_size": 1800,
+	# Water tiles per 1,000 map tiles: prestige-10k's 5.0 plus 10% (#456), as
+	# water (Vent the Dome, rerolls, the dome's own upgrades) is scarce here.
+	"water_rate": 5.5,
 }
 const BIOMES: int = 8
 
