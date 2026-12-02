@@ -169,7 +169,7 @@ So close now....
 ### last_chain (tier 3)
 You've done your part, digger.
 ---
-Now I will do mine.
+As promised, now I will do mine.
 ---
 Flee now and never return.
 ---
