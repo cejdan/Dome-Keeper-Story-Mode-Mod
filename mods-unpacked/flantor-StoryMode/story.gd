@@ -57,6 +57,17 @@ static func boss_active() -> bool:
 	return str(Data.ofOr(BOSS_STATE, "")) in ["fight", "chase", "finale"]
 
 
+# True once the run is over: won or lost, or an ending under way (#418;
+# Storymode.is_ending: the ship's lift-off and cards, too late, the boss's lost
+# ending, the dome falling). The suit's hazards (heat, toxin) stop then, so
+# nothing hurts a keeper behind an ending or on the end screen.
+static func run_over() -> bool:
+	if GameWorld.won or GameWorld.lost:
+		return true
+	var mode = Level.mode
+	return mode != null and is_instance_valid(mode) and mode.has_method("is_ending") and mode.is_ending()
+
+
 # This instance's first keeper, or null while it has none (between stages, or
 # while a save loads). Vanilla's Keepers.first() reads index 0 and logs a script
 # error when the list is empty, so `Keepers.first() == null` never guards (#249).

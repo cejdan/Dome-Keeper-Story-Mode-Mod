@@ -965,6 +965,9 @@ func passive_rate_at(tile: Vector2i, who = null) -> float:
 
 
 func _update_heat(delta: float) -> void:
+	# The run is over (#418): the bars hold, no recall on the end screen.
+	if _Story.run_over():
+		return
 	# Every keeper this instance plays heats on its own (#231).
 	for keeper in _Story.local_keepers():
 		_update_keeper_heat(keeper, delta)
