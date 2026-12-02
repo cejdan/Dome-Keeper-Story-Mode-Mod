@@ -19,5 +19,5 @@ void fragment() {
 	float edge = smoothstep(1.1 - 0.7 * amount, 1.45 - 0.45 * amount, d + wob * amount);
 	float lvl = floor(edge * 4.0 + bayer(cell)) / 4.0;
 	vec3 col = mix(vec3(0.10, 0.34, 0.06), vec3(0.40, 0.78, 0.12), pulse * 0.5);
-	COLOR = vec4(col, lvl * (0.18 + 0.5 * amount) * step(0.001, amount));
+	COLOR = vec4(col, lvl * (0.22 + 0.55 * amount) * step(0.001, amount));
 }
