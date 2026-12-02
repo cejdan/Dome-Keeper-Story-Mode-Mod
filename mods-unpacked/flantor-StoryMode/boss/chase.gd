@@ -311,10 +311,11 @@ func _clear_between(a: Vector2, b: Vector2) -> bool:
 
 # The hunted keeper's top speed (px/s), which the tips' speed is a share of.
 # The Engineer's and the Assessor's currentSpeed() is px/s (#161 tuned the
-# chase on them); the Infiltrator's and the Beastmaster's are in other units
-# (the Beastmaster's came out near 6,000, so the tips flew at ~10,000 px/s and
-# hit every frame, #370): theirs is the fastest they have been seen to move,
-# fading slowly, kept within REF_SPEED.
+# chase on them). The Infiltrator's is a flat 200, so it gets a fixed one, its
+# walk (#463: the fastest it was seen to move came from falls, wall jumps and
+# the hook, ~200, twice its pace). The Beastmaster's is in other units (near
+# 6,000, so the tips flew at ~10,000 px/s and hit every frame, #370): its is
+# the fastest it has been seen to move, fading slowly, kept within REF_SPEED.
 const REF_SPEED := [70.0, 200.0]
 var _ref_speed: float = 0.0
 var _ref_pos := Vector2.INF
@@ -324,6 +325,8 @@ var _ref_k = null
 func _speed_of(keeper, delta: float) -> float:
 	if keeper.has_method("currentSpeed") and keeper.techId in ["keeper1", "keeper2"]:
 		return float(keeper.currentSpeed())
+	if keeper.techId == "keeper3":
+		return Boss.CHASE_REF_SPEED_INFILTRATOR
 	if _ref_k != keeper:
 		_ref_k = keeper
 		_ref_pos = keeper.global_position
