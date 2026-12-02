@@ -2,10 +2,11 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # #367: the last-chain cutscene in splitscreen (#231). Keeper 1 is in the lava
 # ocean by the ship, keeper 2 down a shaft under the dome. The last chain
-# breaks: both views take part (each camera leaves its own keeper, both stand
-# on the dome shot while the ship is set down, shot of both halves), both
-# keepers are frozen (keys held on both devices), the beat opens once and is
-# read; then each camera goes back to its own keeper and both play on.
+# breaks: the beat opens once, first, and is read (#424); both views take
+# part (each camera leaves its own keeper, both on the far ship, both stand
+# on the dome shot while the ship is set down, then both on the lair seal,
+# #432, shot of both halves each time), both keepers are frozen (keys held on
+# both devices); then each camera goes back to its own keeper and both play on.
 
 const TIMEOUT := 300
 const Split = preload("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t231_split_restart.gd")
@@ -63,8 +64,11 @@ func run(h) -> void:
 		anchors.dev_break(a["id"], false)
 	await h.wait(0.5)
 	anchors.dev_break(last["id"], false)
-	var started: bool = await h.until(func(): return cut.step == "hold", 3.0)
+	var started: bool = await h.until(func(): return cut.step == "beat", 3.0)
 	h.check("the cutscene plays, with both cameras", started and cut._cams.size() == 2, [cut.step, cut._cams.keys()])
+	# The beat first (#424).
+	var id: String = await h.read_beat("beat", 15.0)
+	h.check("the beat opens once", id == Cut.BEAT_ID, id)
 	var at1: Vector2 = k1.global_position
 	var at2: Vector2 = k2.global_position
 	h.down("ui_left")
@@ -82,8 +86,19 @@ func run(h) -> void:
 	var c2 = Level.viewports.getPlayerCam(k2.playerId)
 	h.check("both views on the dome shot as the ship comes down", c1.global_position.distance_to(cut.shot_of(c1)) < 2.0 and c2.global_position.distance_to(cut.shot_of(c2)) < 2.0, [c1.global_position, c2.global_position, cut.shot_of(c1), cut.shot_of(c2)])
 	await h.shot("both_views_set_down")
-	var id: String = await h.read_beat("beat", 15.0)
-	h.check("the beat opens once", id == Cut.BEAT_ID, id)
+	# Both views down to the lair seal (#432), each framing both its entries.
+	await h.until(func(): return cut.step == "seal", 20.0)
+	await h.wait(cut._seal_pan_s + 0.3)
+	var seal = load("res://mods-unpacked/flantor-StoryMode/endgame/lair_seal.gd").find()
+	var framed: Array = []
+	for c in [c1, c2]:
+		var half: Vector2 = c.get_viewport_rect().size / c.zoom.x * 0.5
+		var d: Vector2 = seal.shot_point() - c.global_position
+		framed.append({"on_shot": c.global_position.distance_to(cut.seal_shot_of(c)) < 2.0, "d": d, "half": half,
+			"both_entries": absf(d.x) + 6.5 * 24.0 < half.x and absf(d.y) + 24.0 < half.y})
+	h.check("both views on the seal shot, both entries in each", cut.step == "seal" and framed.all(func(f): return f["on_shot"] and f["both_entries"]), framed)
+	await h.wait(1.2)
+	await h.shot("both_views_seal")
 	h.check("both keepers frozen (keys held on both devices)", k1.global_position.distance_to(at1) < 0.5 and k2.global_position.distance_to(at2) < 0.5, [k1.global_position - at1, k2.global_position - at2])
 	h.up("ui_left")
 	h.pad(1, "ui_right", false)

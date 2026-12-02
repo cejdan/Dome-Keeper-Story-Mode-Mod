@@ -1812,6 +1812,14 @@ var _glow_cells: Array = []          # lava cells the CPU glow pass lights
 
 # Could a change at `c` change how a cell in view is drawn? (Its neighbours
 # up to two cells away decide its shape; the boxes already have a margin.)
+# A camera moved while play is frozen (the last-chain cutscene's pans, #432):
+# the physics step that redraws is held then, so the lava on the new view
+# (the ocean over the lair seal) is listed and drawn from here.
+func view_moved() -> void:
+	queue_redraw()
+	_glow.queue_redraw()
+
+
 func _near_view(c: Vector2i) -> bool:
 	for bx in _view_boxes:
 		if c.x >= bx[0].x - 2 and c.x <= bx[1].x + 2 and c.y >= bx[0].y - 2 and c.y <= bx[1].y + 2:

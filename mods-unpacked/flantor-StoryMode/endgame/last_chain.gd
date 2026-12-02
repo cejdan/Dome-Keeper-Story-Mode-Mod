@@ -30,11 +30,16 @@ extends Node2D
 #   release  the coil unwinds from the hull and the arm pulls back into the
 #            ground. The ship stands at the dome (Ship.land_now(true)) and its
 #            boarding tube comes out to the dome (the ship's own).
+#   seal     every camera pans down to the lair seal (#432: the way down) and
+#            holds there; if its opening (#366) is still waiting for a view it
+#            plays in the shot, the blue breaking as the cameras arrive
+#            (LairSeal.cutscene_show()), then SEAL_HOLD_S on the purple seal.
 #   return   every camera eases back down to its keeper.
 #   done     play resumes. `cutscene_finished(true)` and the when_done waiters.
 #
-# The lair seal's opening (#366) waits while play is frozen, so it plays the
-# first time the seal is seen after this. The rising lava (#369) starts on
+# The lair seal's opening (#366) waits while play is frozen; the seal shot
+# plays it (a skip before the shot leaves it for the first time the seal is
+# seen in play). The rising lava (#369) starts on
 # `LastChain.when_done(cb)`.
 #
 # Saves: Data DONE_KEY is -1 while the cutscene runs (the host writes it at the
@@ -84,13 +89,15 @@ static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes
 const BeatData = preload("res://mods-unpacked/flantor-StoryMode/data/beats.gd")
 const StoryNet = preload("res://mods-unpacked/flantor-StoryMode/net/story_net.gd")
 static var _StoryNet = StoryNet  # calls go through this: lazy_preload makes const-preload calls slow
+const LairSeal = preload("res://mods-unpacked/flantor-StoryMode/endgame/lair_seal.gd")
+static var _LairSeal = LairSeal  # calls go through this: lazy_preload makes const-preload calls slow
 const TENTACLE := "res://mods-unpacked/flantor-StoryMode/boss/surface_tentacle.gd"
 const TentSkin = preload("res://mods-unpacked/flantor-StoryMode/map/tentacle_skin.gd")
 static var _TentSkin = TentSkin  # calls go through this: lazy_preload makes const-preload calls slow
 
 const NAME := "StoryLastChain"
 const DONE_KEY := "team1.story.lastchaincut"   # float: -1 while it plays, the run time once over
-const STEPS := ["idle", "beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "return", "done"]
+const STEPS := ["idle", "beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "seal", "return", "done"]
 const EARTH: Array = [Color("2a2130"), Color("3b2f44"), Color("1c1622"), Color("4a3d52")]
 # The arm wears the horror's skin (map/tentacle_skin.gd, #371) with a row of
 # open eyes, the way the finale's surface tentacles do (boss/surface_tentacle.gd).
@@ -116,7 +123,8 @@ var _ship = null
 var _ST = null                      # boss/surface_tentacle.gd, for its cracks and light
 var _input = null
 var _frozen: bool = false
-var _cams: Dictionary = {}          # playerId -> {"cam", "keeper", "from", "z0", "hold_end" (the far shot), "zf" (its zoom)}
+var _cams: Dictionary = {}          # playerId -> {"cam", "keeper", "from", "z0", "hold_end" (the far shot), "zf" (its zoom),
+                                    #   "at", "z" (as last set), "ret_from", "ret_z" (where the return starts, from the seal shot)}
 var _shot_c: Vector2                # the dome shot's middle (global); each camera's own: shot_of(cam)
 var _shot_w: float = 640.0
 var _shot_l: float = 0.0            # the action's left and right ends (global x)
@@ -127,6 +135,10 @@ var _ground: float = 0.0
 var _has_dome: bool = false
 var _rise_s: float = 3.0
 var _ret_s: float = 2.4
+var _seal = null                    # the lair seal (#432), for its shot
+var _seal_c: Vector2                # the seal shot's middle (global)
+var _seal_pan_s: float = 2.4
+var _seal_s: float = 4.0            # the whole seal step: the pan, the opening if it plays, the hold
 var _far: Vector2                   # the far ship's centre (global)
 var _tugged: bool = false
 var _hauled: bool = false
@@ -389,6 +401,7 @@ func _process(delta: float) -> void:
 
 
 func _go(s: String) -> void:
+	var prev: String = step
 	step = s
 	t = 0.0
 	events.append({"what": "step", "step": s, "total": snappedf(total, 0.01)})
@@ -418,11 +431,31 @@ func _go(s: String) -> void:
 			_Sfx.play("heart", -5.0, 0.75)
 		"release":
 			_Sfx.play("burrow", -4.0, 0.8)
+		"seal":
+			_seal_pan_s = Cut.SEAL_MIN_S
+			for pid in _cams:
+				var c: Dictionary = _cams[pid]
+				if is_instance_valid(c["cam"]):
+					_seal_pan_s = maxf(_seal_pan_s, Cut.SEAL_MIN_S * 0.6 + shot_of(c["cam"]).distance_to(_seal_c) / Cut.SEAL_PX_PER_S)
+			_seal_pan_s = minf(_seal_pan_s, Cut.SEAL_MAX_S)
+			var purple_in: float = _seal.cutscene_show(maxf(0.0, _seal_pan_s - Cut.SEAL_BREAK_LEAD_S))
+			_seal_s = maxf(_seal_pan_s, purple_in) + Cut.SEAL_HOLD_S
+			events.append({"what": "seal_shot", "pan": snappedf(_seal_pan_s, 0.01), "purple_in": snappedf(purple_in, 0.01), "len": snappedf(_seal_s, 0.01)})
+			_Sfx.play("eerie", -9.0, 0.5)
 		"return":
+			# From the seal shot the cameras go back from where they are; from
+			# anywhere else (a skip) from the dome shot, as before.
 			_ret_s = Cut.RETURN_MIN_S
 			for pid in _cams:
 				var c: Dictionary = _cams[pid]
-				_ret_s = maxf(_ret_s, Cut.RETURN_MIN_S * 0.6 + _shot_c.distance_to(_rest_of(c)) / Cut.RETURN_PX_PER_S)
+				if prev == "seal" and c.has("at"):
+					c["ret_from"] = c["at"]
+					c["ret_z"] = c["z"]
+				else:
+					c.erase("ret_from")
+					c.erase("ret_z")
+				var from: Vector2 = c.get("ret_from", _shot_c)
+				_ret_s = maxf(_ret_s, Cut.RETURN_MIN_S * 0.6 + from.distance_to(_rest_of(c)) / Cut.RETURN_PX_PER_S)
 			_ret_s = minf(_ret_s, Cut.RETURN_MAX_S)
 	step_changed.emit(s)
 
@@ -530,6 +563,9 @@ func _tick(delta: float) -> void:
 				_open_beat()
 		"dock":
 			if t >= Cut.DOCK_S + Cut.RETURN_DELAY_S:
+				_go("seal" if _seal_ready() else "return")
+		"seal":
+			if t >= _seal_s:
 				_go("return")
 		"return":
 			if t >= _ret_s:
@@ -906,6 +942,7 @@ func _abort() -> void:
 	ModLoaderLog.info("Last chain: an ending started at %s: the cutscene lets go" % step, _Story.LOG)
 	_jump_landed()
 	_unblock_input()
+	_release_seal()
 	_cameras_rest()
 	if _frozen:
 		_unfreeze()
@@ -918,6 +955,7 @@ func _finish() -> void:
 	step = "done"
 	t = 0.0
 	_unblock_input()
+	_release_seal()
 	_cameras_rest()
 	_fresh_suits()
 	_unfreeze()
@@ -982,6 +1020,34 @@ func shot_of(cam) -> Vector2:
 	return Vector2(x, _shot_c.y)
 
 
+# The seal shot (#432): the lair seal and both its entries, framed per camera
+# the way the far shot is: SEAL_SHOT_W x SEAL_SHOT_H round it, a narrow view
+# (a split one) cropping the sides down to SEAL_MIN_W.
+func _seal_ready() -> bool:
+	if _seal == null or not is_instance_valid(_seal):
+		_seal = _LairSeal.find()
+	if _seal == null or not _seal.has_method("cutscene_show"):
+		return false
+	_seal_c = _seal.shot_point() + Vector2(0, Cut.SEAL_SHOT_DROP)
+	return true
+
+
+func seal_shot_of(_cam) -> Vector2:
+	return _seal_c
+
+
+func _seal_zoom(cam) -> float:
+	var vs: Vector2 = cam.get_viewport_rect().size
+	var z: float = minf(vs.x / Cut.SEAL_SHOT_W, vs.y / Cut.SEAL_SHOT_H)
+	z = maxf(z, minf(vs.y / Cut.SEAL_SHOT_H, vs.x / Cut.SEAL_MIN_W))
+	return clampf(z, 0.5, Cut.SEAL_MAX_ZOOM)
+
+
+func _release_seal() -> void:
+	if _seal != null and is_instance_valid(_seal):
+		_seal.cutscene_release()
+
+
 # Where camera `c`'s keeper's own camera rests (what it will follow next).
 func _rest_of(c: Dictionary) -> Vector2:
 	var cam = c["cam"]
@@ -1035,16 +1101,31 @@ func _cameras() -> void:
 				var zf: float = float(c["zf"]) * (1.0 + Cut.PULL_PUSH)
 				at = c["hold_end"].lerp(shot, s)
 				z = exp(lerpf(log(zf), log(zs), s)) * (1.0 - Cut.ZOOM_DIP * sin(u * PI))
+			"seal":
+				# Down to the seal (#432), pulling back a little on the way.
+				var u: float = clampf(t / _seal_pan_s, 0.0, 1.0)
+				var s: float = _smoother(u)
+				at = shot.lerp(seal_shot_of(cam), s)
+				z = exp(lerpf(log(zs), log(_seal_zoom(cam)), s)) * (1.0 - Cut.SEAL_DIP * sin(u * PI))
 			"return":
 				var u: float = clampf(t / _ret_s, 0.0, 1.0)
 				var s: float = _smoother(u)
-				at = shot.lerp(_rest_of(c), s)
-				z = exp(lerpf(log(zs), log(_rest_zoom(c)), s)) * (1.0 - Cut.ZOOM_DIP * 0.6 * sin(u * PI))
+				var from: Vector2 = c.get("ret_from", shot)
+				var zr: float = float(c.get("ret_z", zs))
+				at = from.lerp(_rest_of(c), s)
+				z = exp(lerpf(log(zr), log(_rest_zoom(c)), s)) * (1.0 - Cut.ZOOM_DIP * 0.6 * sin(u * PI))
 			_:
 				at = shot
 				z = zs
 		cam.global_position = at
 		cam.zoom = Vector2(z, z)
+		c["at"] = at
+		c["z"] = z
+	# Play is frozen, so the lava doesn't redraw by itself: the lava on the
+	# moving views (the ocean over the seal, #432) is drawn from here.
+	var lava = Level.map.get_node_or_null("StoryLavaField") if Level.map != null else null
+	if lava != null and lava.has_method("view_moved"):
+		lava.view_moved()
 
 
 func _cameras_rest() -> void:

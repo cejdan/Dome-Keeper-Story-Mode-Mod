@@ -50,10 +50,11 @@ func run(h) -> void:
 	h.check("the last chain: free", _EndGame.is_free(), _EndGame.state())
 	h.check("at once the seal lets keepers through (its bodies off)", not seal.blocking and seal.entries.all(func(e): return e["shape"].disabled), seal.state())
 	h.check("and the opening is under way", seal.mode in ["pending", "opening"], seal.mode)
-	# The last-chain cutscene (#367) freezes play first; the opening waits for it.
+	# The last-chain cutscene (#367) freezes play first; the opening waits for
+	# it and plays in its seal shot (#432), when the cameras come down here.
 	var LastChain = load("res://mods-unpacked/flantor-StoryMode/endgame/last_chain.gd")
 	var cut_over: bool = await h.until(func(): return LastChain.is_done() and not GameWorld.paused, 40.0)
-	h.check("the cutscene is over (the opening waited for it)", cut_over, _LairSeal.events)
+	h.check("the cutscene is over (the opening played in its seal shot)", cut_over and _LairSeal.events.any(func(e): return e["what"] == "cutscene_show"), _LairSeal.events)
 	var steps: Array = [[0.5, "opening_strain"], [SealData.STRAIN_S + 0.06, "opening_break"], [1.75, "opening_midway"], [2.3, "opening_late"]]
 	for s in steps:
 		await h.until(func():
@@ -63,7 +64,7 @@ func run(h) -> void:
 	await h.burst("opening_settle", 8, 4)
 	var opened: bool = await h.until(func(): return seal.mode == "open", 8.0)
 	h.check("the opening ends purple", opened and is_equal_approx(float(seal._vis["phase"]), 1.0) and is_equal_approx(float(seal._vis["tint"]), 1.0), seal.state())
-	var whats: Array = _LairSeal.events.map(func(e): return e["what"])
+	var whats: Array = _LairSeal.events.map(func(e): return e["what"]).filter(func(w): return w != "cutscene_show")
 	h.check("in order: the live word, the strain, the break, the settle, open (live)", whats == ["free_live", "opening", "break", "settle", "open"] and _LairSeal.events[-1]["live"] == true, _LairSeal.events)
 	h.check("with its sounds", int(Sfx.played.get("seal_strain", 0)) == 1 and int(Sfx.played.get("seal_break", 0)) == 1 and int(Sfx.played.get("seal_settle", 0)) == 1, Sfx.played)
 	cool(h)
