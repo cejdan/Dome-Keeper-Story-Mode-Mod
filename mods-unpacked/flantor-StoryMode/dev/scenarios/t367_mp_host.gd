@@ -71,7 +71,7 @@ func run(h) -> void:
 	h.check("host: the beat opens for the team", id == Cut.BEAT_ID, id)
 	var done: bool = await h.until(func(): return cut.step == "done", 90.0)
 	h.check("host: after the client closed it too, back to the keeper; play resumes", done and not GameWorld.paused, [cut.step, GameWorld.paused])
-	h.check("host: every step in order", steps == ["hold", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps)
+	h.check("host: every step in order", steps == ["hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps)
 	h.check("host: the ship at the dome, set down live", ship.mode == "dome" and _Ship.events.any(func(e): return e["what"] == "landed" and e["live"]), ship.mode)
 	h.check("host: done in Data", float(Data.ofOr(_LastChain.DONE_KEY, -1.0)) > 0.0, Data.ofOr(_LastChain.DONE_KEY, null))
 	await h.wait(0.5)

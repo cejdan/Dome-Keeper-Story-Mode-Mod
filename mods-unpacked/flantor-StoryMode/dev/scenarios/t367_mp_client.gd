@@ -52,7 +52,7 @@ func run(h) -> void:
 	var done: bool = await h.until(func(): return cut.step == "done", 60.0)
 	var told: Array = _LastChain.events.filter(func(e): return e["what"] == "host_step")
 	h.check("client: in step with the host: at its 'beat' this copy was at the dock or the beat, then its 'return'", told.size() >= 2 and told[0]["step"] == "beat" and told[0]["at"] in ["release", "dock", "beat"] and told[1]["step"] == "return", told)
-	h.check("client: every step, in order", steps == ["hold", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps)
+	h.check("client: every step, in order", steps == ["hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps)
 	h.check("client: back on its keeper, play resumes, the ship at the dome", done and not GameWorld.paused and ship.mode == "dome" and _LastChain.is_done(), [cut.step, GameWorld.paused, ship.mode])
 	await h.wait(0.3)
 	await h.shot("client_after")

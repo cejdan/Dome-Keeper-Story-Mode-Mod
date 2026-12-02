@@ -5,13 +5,27 @@ extends RefCounted
 # for the user to review (#367 PR, "Design calls made"). Seconds are play-frozen
 # seconds (the cutscene runs while play is held); pixels are the world's.
 
-# --- the ocean: the coil brings the ship forward and drags it under -------------------
-# The far coil brings the ship forward out of the backdrop first (#391,
-# data/ship.gd FORWARD_S); RELEASE_AT is never before that is over.
-const HOLD_S := 3.0               # on the ocean before the camera rises
-const RELEASE_AT := 1.75          # into the hold: the coil (and the ship in it) starts to sink
-const OCEAN_LEAN := 0.45          # how far each camera leans from its keeper toward the ship
-const OCEAN_LEAN_RANGE := 1100.0  # px: a keeper farther from the ship than this doesn't lean
+# --- the cave: the far ship pulled under (#415) -----------------------------------------
+# Every local camera pans from wherever it is to the far ship in the backdrop
+# in PAN_S (the same on every peer, so online their cave parts keep step),
+# zooming to show FAR_SHOT_W x FAR_SHOT_H world px round it (a narrow view
+# crops the sides, down to FAR_MIN_W), its middle FAR_SHOT_DROP px under the
+# ship's; a long pan pulls back by up to PAN_DIP of the zoom halfway
+# (PAN_DIP_PX for the whole dip). It holds SETTLE_S once there, then the far
+# coil pulls the ship under (data/ship.gd PULL_*), the view pushing in by
+# PULL_PUSH meanwhile; PULL_LINGER_S on the splash after it is under, then
+# the rise. Nothing of it is drawn in the foreground.
+const PAN_S := 1.4
+const SETTLE_S := 0.35
+const FAR_SHOT_W := 400.0
+const FAR_SHOT_H := 225.0
+const FAR_MIN_W := 230.0
+const FAR_SHOT_DROP := 14.0
+const FAR_MAX_ZOOM := 4.0
+const PAN_DIP := 0.3
+const PAN_DIP_PX := 3000.0
+const PULL_PUSH := 0.06
+const PULL_LINGER_S := 0.3
 
 # --- the rise: every camera eases up to the dome --------------------------------------
 # Longer for a longer way up, within RISE_MIN_S..RISE_MAX_S; the view pulls

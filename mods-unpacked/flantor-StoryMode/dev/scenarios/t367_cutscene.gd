@@ -5,9 +5,10 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t368_land.gd"
 # nearest the ship) and the last one breaks by the real tile path. Then:
 #   play freezes (the keeper doesn't move with a key held, its heat doesn't
 #   change, the wave clock and the lava stop, nothing takes damage); every
-#   step in order, shot at each and bursts over the moves (the rise, the
-#   break-out, the carry, the set-down); the coil drags the ship under in the
-#   ocean, then the ship comes up out of the ground by the dome in the coil,
+#   step in order, shot at each and bursts over the moves (the pan, the pull,
+#   the rise, the break-out, the carry, the set-down); the camera pans to the
+#   far ship in the backdrop and the far coil pulls it under there, nothing in
+#   the foreground (#415); then the ship comes up out of the ground by the dome in the coil,
 #   is set down and the coil goes back in; the ship stands at the dome, clean
 #   and lit; the beat ("last_chain", [DRAFT]) opens over it and is read; the
 #   camera comes back to the keeper; play resumes with a fresh suit (heat and
@@ -27,6 +28,8 @@ static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
 const GasData = preload("res://mods-unpacked/flantor-StoryMode/data/gas.gd")
+const BD = preload("res://mods-unpacked/flantor-StoryMode/data/cave_backdrop.gd")
+const ShipD = preload("res://mods-unpacked/flantor-StoryMode/data/ship.gd")
 const AFTER_SLOT := 67
 const MID_SLOT := 70
 
@@ -35,6 +38,27 @@ var cut
 var steps_seen: Array = []
 var finished: Array = []
 var waited: Array = []
+var cave := {"fg": 0, "frames": 0, "far_moved": false}
+
+
+# A shot every `every` s (frozen seconds pass as real ones), labelled with
+# the cutscene's step and time: bursts go by frames, too fast here.
+func timed_shots(h, label: String, n: int, every: float) -> void:
+	for i in n:
+		await h.shot("%s_%s_%.2f" % [label, cut.step, cut.total])
+		await h.wait(every)
+
+
+# Every frame of the pan and the pull (#415): the ship never shows in the
+# foreground (its carrier), the far ship stays far back.
+func _watch_cave() -> void:
+	if cut == null or not cut.step in ["hold", "pull"]:
+		return
+	cave["frames"] += 1
+	if ship.carrier.visible:
+		cave["fg"] += 1
+	if ship.ocean.z_as_relative or ship.ocean.z_index != BD.Z_SHIP or not is_equal_approx(ship._k, ShipD.FAR_SCALE):
+		cave["far_moved"] = true
 
 
 func boot() -> Dictionary:
@@ -90,6 +114,7 @@ func run(h) -> void:
 	if gas != null:
 		gas.set_toxin_of(k, GasData.TOXIN_MAX * 0.8)
 	h.down("ui_left")
+	h.get_tree().process_frame.connect(_watch_cave)
 	anchors.dev_break(last["id"], true)
 	var started: bool = await h.until(func(): return cut.step == "hold", 3.0)
 	h.check("the last chain starts the cutscene", started and _EndGame.is_free() and ship.mode == "carried", [cut.step, ship.mode])
@@ -97,11 +122,23 @@ func run(h) -> void:
 	var heat0: float = lava.heat_of(k)
 	k_at = k.global_position
 	var wave0 = Data.ofOr("monsters.wavecooldown", null)
-	await h.wait(0.5)
-	await h.shot("hold_coil_lets_go")
+	# The pan to the far ship, then the far coil pulls it under (#415).
+	await timed_shots(h, "pan", 9, 0.17)
+	await h.until(func(): return cut.step == "pull", 4.0)
+	var cam0 = Level.viewports.getPlayerCam(k.playerId)
+	var c0: Dictionary = cut._cams[k.playerId]
+	var far: Vector2 = ship.far_at()
+	var half: Vector2 = cam0.get_viewport_rect().size / cam0.zoom.x * 0.5
+	h.check("the camera is on the far ship when the pull starts, zoomed in on it", cam0.global_position.distance_to(c0["hold_end"]) < 2.0 and absf(cam0.zoom.x - float(c0["zf"])) < 0.03 * float(c0["zf"])
+		and absf(far.x - cam0.global_position.x) < half.x - 60.0 and absf(far.y - cam0.global_position.y) < half.y - 30.0 and float(c0["zf"]) > float(c0["z0"]),
+		{"cam": cam0.global_position, "far": far, "zoom": cam0.zoom.x, "zf": c0["zf"], "z0": c0["z0"], "half": half, "t": cut.total})
+	h.check("the ship still in its far coil, still, when the camera gets there", ship.ocean.visible and ship._pull_t >= 0.0 and ship._pull_t < 0.1, [ship.ocean.visible, ship._pull_t])
+	await timed_shots(h, "pull", 16, 0.17)
 	await h.until(func(): return cut.step == "rise", 4.0)
-	await h.wait(0.2)
+	h.check("the pull happened far back: the ship never in the foreground, never brought forward", cave["frames"] > 30 and cave["fg"] == 0 and not cave["far_moved"]
+		and _Ship.events.any(func(e): return e["what"] == "pull_under"), cave)
 	await h.burst("rise", 10, 8)
+	h.check("pulled under: the far coil is gone", ship.is_pulled() and not ship.ocean.visible, [ship.is_pulled(), ship.ocean.visible])
 	await h.until(func(): return cut.step == "crack", 8.0)
 	await h.wait(0.6)
 	await h.shot("crack")
@@ -154,7 +191,7 @@ func run(h) -> void:
 	h.check("the cutscene ends: play resumes, the camera is back on the keeper at its zoom", done and not GameWorld.paused and cam.global_position.distance_to(k.global_position + cam.targetOffset) < 40.0 and is_equal_approx(cam.zoom.x, float(cam.zoomStagePx)),
 		[done, GameWorld.paused, cam.global_position - k.global_position, cam.zoom, cam.zoomStagePx])
 	var order: Array = steps_seen.map(func(s): return s[0])
-	h.check("every step, in order", order == ["hold", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps_seen)
+	h.check("every step, in order", order == ["hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps_seen)
 	h.check("done once, live: the signal, a waiter from before, the Data", finished == [true] and waited == [true] and float(Data.ofOr(_LastChain.DONE_KEY, -1.0)) > 0.0 and _LastChain.is_done(), [finished, waited, Data.ofOr(_LastChain.DONE_KEY, null)])
 	var late: Array = []
 	_LastChain.when_done(func(l): late.append(l))

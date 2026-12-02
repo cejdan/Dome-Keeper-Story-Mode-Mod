@@ -12,8 +12,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t347_meter.gd"
 #                     (pulse, falls, sway) in red
 #   keeper_foreground a keeper on a tentacle's tip in front of it
 #   pan_*             the view panned across the ocean, left to right
-#   forward_*         the cutscene: the far coil brings the ship forward out
-#                     of the backdrop and drags it under the near lava
+#   pull_*            the cutscene (#415): the far coil pulls the ship under
+#                     the far sea, far back
 #   rising_*          the rising lava filling the air band over it
 #   maze_*            the drained ocean with the maze up
 # Checks: the backdrop is built and fades in once the band is seen; the far
@@ -21,8 +21,9 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t347_meter.gd"
 # band; nothing of it collides; the far ship holds still (#400); the backdrop
 # moves 1:1 with the camera, no parallax (#414: with its clock pinned, the
 # view moved 48 px gives the same picture moved 48 px), and its own life runs
-# again (#414: pixels change over 2 s); the cutscene still sets the ship down at the
-# dome (taken, handed over at full size, landed live); the backdrop dims with
+# again (#414: pixels change over 2 s); the cutscene pulls the ship under far
+# back (never brought forward) and still sets it down at the dome (taken,
+# pulled under, landed live); the backdrop dims with
 # the maze up. Frame meter: the ocean with the backdrop and the far ship on
 # screen vs the same spot with both hidden, three times each.
 
@@ -195,7 +196,7 @@ func run(h) -> void:
 	if _Story.has_user_arg("nocut"):
 		free_cam()
 		return
-	# The last chain: the far coil brings the ship forward and under.
+	# The last chain: the far coil pulls the ship under, far back (#415).
 	var list: Array = anchors.anchors.duplicate()
 	var last: Dictionary = list.pop_back()
 	for an in list:
@@ -212,21 +213,16 @@ func run(h) -> void:
 	var cut = _LastChain.find()
 	anchors.dev_break(last["id"], false)
 	await h.frames(2)
-	h.check("the last chain: taken over, being brought forward", ship.mode == "carried" and ship._fwd_t >= 0.0 and ship.ocean.z_as_relative, [ship.mode, ship._fwd_t])
-	await h.burst("forward", 10, 9)
-	await h.until(func(): return ship.forward_done(), 3.0)
-	await h.wait(0.1)
-	h.check("brought forward to full size, over the lava", is_equal_approx(ship._k, 1.0) and ship.ocean.z_as_relative, [ship._k, ship.ocean.z_as_relative])
-	await h.shot("forward_full")
-	await h.until(func(): return ship.carrier.visible, 2.0)
-	await h.wait(0.5)
-	await h.shot("forward_sinking")
+	h.check("the last chain: taken over, still far back", ship.mode == "carried" and not ship.ocean.z_as_relative and ship.ocean.z_index == BD.Z_SHIP, [ship.mode, ship.ocean.z_index])
+	await h.until(func(): return cut.step == "pull", 4.0)
+	await h.burst("pull", 10, 12)
+	h.check("pulled under far back, at its far size", is_equal_approx(ship._k, ShipData.FAR_SCALE) and not ship.ocean.z_as_relative and not ship.carrier.visible, [ship._k, ship.ocean.z_as_relative, ship.carrier.visible])
+	await h.until(func(): return ship.is_pulled(), 3.0)
 	var landed: bool = await h.until(func(): return ship.mode == "dome", 30.0)
 	h.check("it stands at the dome, at full size", landed and ship.carrier.scale == Vector2.ONE, [ship.mode, ship.carrier.scale])
 	var whats: Array = _Ship.events.map(func(e): return e["what"])
-	var handed: Array = _Ship.events.filter(func(e): return e["what"] == "handed")
-	h.check("in order: taken, handed over at full size, landed live", whats.find("taken") >= 0 and whats.find("handed") > whats.find("taken") and whats.find("landed") > whats.find("handed")
-		and not handed.is_empty() and float(handed[0]["k"]) >= 0.99, _Ship.events)
+	h.check("in order: taken, pulled under, landed live", whats.find("taken") >= 0 and whats.find("pull_under") > whats.find("taken") and whats.find("landed") > whats.find("pull_under")
+		and not whats.has("handed"), _Ship.events)
 	var over: bool = await h.until(func(): return cut.step == "done", 30.0)
 	h.check("the cutscene is over", over, cut.step)
 	cam.targetOffset = Vector2.ZERO

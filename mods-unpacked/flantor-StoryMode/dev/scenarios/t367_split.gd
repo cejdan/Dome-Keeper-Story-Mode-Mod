@@ -69,6 +69,14 @@ func run(h) -> void:
 	var at2: Vector2 = k2.global_position
 	h.down("ui_left")
 	h.pad(1, "ui_right", true)
+	# Each view pans to the far ship in its own view (#415).
+	await h.until(func(): return cut.step == "pull", 6.0)
+	var f1 = Level.viewports.getPlayerCam(k1.playerId)
+	var f2 = Level.viewports.getPlayerCam(k2.playerId)
+	var far: Vector2 = _Ship.find().far_at()
+	h.check("both views on the far ship as it is pulled under", f1.global_position.distance_to(far) < 30.0 and f2.global_position.distance_to(far) < 30.0, [f1.global_position, f2.global_position, far])
+	await h.wait(1.3)
+	await h.shot("both_views_far_pull")
 	await h.until(func(): return cut.step == "set", 20.0)
 	var c1 = Level.viewports.getPlayerCam(k1.playerId)
 	var c2 = Level.viewports.getPlayerCam(k2.playerId)
