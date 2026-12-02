@@ -72,7 +72,7 @@ func run(h) -> void:
 	await h.until(func(): return cut.step == "set", 20.0)
 	var c1 = Level.viewports.getPlayerCam(k1.playerId)
 	var c2 = Level.viewports.getPlayerCam(k2.playerId)
-	h.check("both views on the dome shot as the ship comes down", c1.global_position.distance_to(cut._shot_c) < 2.0 and c2.global_position.distance_to(cut._shot_c) < 2.0, [c1.global_position, c2.global_position, cut._shot_c])
+	h.check("both views on the dome shot as the ship comes down", c1.global_position.distance_to(cut.shot_of(c1)) < 2.0 and c2.global_position.distance_to(cut.shot_of(c2)) < 2.0, [c1.global_position, c2.global_position, cut.shot_of(c1), cut.shot_of(c2)])
 	await h.shot("both_views_set_down")
 	var id: String = await h.read_beat("beat", 15.0)
 	h.check("the beat opens once", id == Cut.BEAT_ID, id)

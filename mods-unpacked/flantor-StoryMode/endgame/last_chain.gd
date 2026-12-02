@@ -111,8 +111,10 @@ var _ST = null                      # boss/surface_tentacle.gd, for its cracks a
 var _input = null
 var _frozen: bool = false
 var _cams: Dictionary = {}          # playerId -> {"cam", "from", "z0", "hold_end"}
-var _shot_c: Vector2                # the dome shot's middle (global)
+var _shot_c: Vector2                # the dome shot's middle (global); each camera's own: shot_of(cam)
 var _shot_w: float = 640.0
+var _shot_l: float = 0.0            # the action's left and right ends (global x)
+var _shot_r: float = 0.0
 var _hole: Vector2                  # where it breaks out (global, on the ground)
 var _spot: Vector2                  # where the ship stands (global, its centre)
 var _ground: float = 0.0
@@ -274,8 +276,12 @@ func _dome_geo() -> bool:
 	_hole = Vector2(_spot.x - Cut.HOLE_BACK, _ground)
 	var d = Level.getDome("team1")
 	var dome_x: float = d.global_position.x if d != null else _spot.x + 210.0
-	_shot_w = Cut.SHOT_W
-	_shot_c = Vector2(dome_x - Cut.SHOT_LEFT, _ground - Cut.SHOT_DROP)
+	# What has to be in the shot (#401): from the ship's tail at the break-out
+	# to the dome's right side.
+	_shot_l = _hole.x - Cut.SHOT_LEFT_REACH
+	_shot_r = dome_x + Cut.SHOT_RIGHT_REACH
+	_shot_w = maxf(Cut.SHOT_W, _shot_r - _shot_l)
+	_shot_c = Vector2((_shot_l + _shot_r) * 0.5, _ground - Cut.SHOT_DROP)
 	_crack_seed = hash([Level.levelSeed, "lastchain-crack"])
 	_cracks = []
 	_cracks = _ST.crack_lines(_crack_seed, true)
@@ -920,6 +926,21 @@ func _shot_zoom(cam) -> float:
 	return clampf(z, 0.5, Cut.SHOT_MAX_ZOOM)
 
 
+# The dome shot's middle for `cam` (#401). A view wide enough for the action
+# keeps its left edge SHOT_LEFT_REACH left of the hole (the ship's tail at the
+# break-out clear of the edge, the HUD clear of the hole, and the surface's
+# backdrop, which ends not far past it, out of view) and shows the extra on
+# the dome's side; a narrower one (a split view) is centred on the action.
+func shot_of(cam) -> Vector2:
+	if not _has_dome or cam == null or not is_instance_valid(cam):
+		return _shot_c
+	var half: float = cam.get_viewport_rect().size.x / _shot_zoom(cam) * 0.5
+	var x: float = _shot_c.x
+	if half * 2.0 >= _shot_r - _shot_l:
+		x = _shot_l + half
+	return Vector2(x, _shot_c.y)
+
+
 # Where camera `c`'s keeper's own camera rests (what it will follow next).
 func _rest_of(c: Dictionary) -> Vector2:
 	var cam = c["cam"]
@@ -950,21 +971,22 @@ func _cameras() -> void:
 		var at: Vector2 = c["from"]
 		var z: float = c["z0"]
 		var zs: float = _shot_zoom(cam) if _has_dome else z
+		var shot: Vector2 = shot_of(cam)
 		match step:
 			"hold":
 				at = c["from"].lerp(c["hold_end"], _smoother(t / (Cut.HOLD_S * 0.8)))
 			"rise":
 				var u: float = clampf(t / _rise_s, 0.0, 1.0)
 				var s: float = _smoother(u)
-				at = c["hold_end"].lerp(_shot_c, s)
+				at = c["hold_end"].lerp(shot, s)
 				z = exp(lerpf(log(float(c["z0"])), log(zs), s)) * (1.0 - Cut.ZOOM_DIP * sin(u * PI))
 			"return":
 				var u: float = clampf(t / _ret_s, 0.0, 1.0)
 				var s: float = _smoother(u)
-				at = _shot_c.lerp(_rest_of(c), s)
+				at = shot.lerp(_rest_of(c), s)
 				z = exp(lerpf(log(zs), log(_rest_zoom(c)), s)) * (1.0 - Cut.ZOOM_DIP * 0.6 * sin(u * PI))
 			_:
-				at = _shot_c
+				at = shot
 				z = zs
 		cam.global_position = at
 		cam.zoom = Vector2(z, z)
