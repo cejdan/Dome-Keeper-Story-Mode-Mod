@@ -75,3 +75,7 @@ const NET_EVERY := 0.2           # the host sends the level this often
 # lava takes the ship (data/surface_breach.gd WRECK_S), this long before the cards.
 const SURFACE_HOLD_S := 6.8
 const DEATH_HOLD_S := 1.6        # a keeper lost in the lava: this long before the cards
+# After that card the cameras go up to the dome and the lava breaks through
+# there (endings/ending_director.gd play_too_late): this long, the pan's 1.6 s
+# included, before the horror's last lines.
+const DEATH_SURFACE_S := 5.0

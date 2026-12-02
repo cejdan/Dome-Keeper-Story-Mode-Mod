@@ -10,7 +10,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t368_land.gd"
 #   far ship in the backdrop and the far coil pulls it under there, nothing in
 #   the foreground (#415); then the ship comes up out of the ground by the dome in the coil,
 #   is set down and the coil goes back in; the ship stands at the dome, clean
-#   and lit; the beat ("last_chain", [DRAFT]) opens over it and is read; the
+#   and lit (the beat "last_chain" opens first, before the pan, with the
+#   rise's music, #424); the
 #   camera comes back to the keeper; play resumes with a fresh suit (heat and
 #   gas toxin at zero, #416; they were high at the break); done once, live (signal,
 #   waiter, Data); the seal's opening waited for the end and then plays as
@@ -116,8 +117,14 @@ func run(h) -> void:
 	h.down("ui_left")
 	h.get_tree().process_frame.connect(_watch_cave)
 	anchors.dev_break(last["id"], true)
-	var started: bool = await h.until(func(): return cut.step == "hold", 3.0)
-	h.check("the last chain starts the cutscene", started and _EndGame.is_free() and ship.mode == "carried", [cut.step, ship.mode])
+	var started: bool = await h.until(func(): return cut.step == "beat", 3.0)
+	h.check("the last chain starts the cutscene, at the beat", started and _EndGame.is_free() and ship.mode == "carried", [cut.step, ship.mode])
+	# #424: the beat first, before the ship moves, the rise's music in with it.
+	var id: String = await h.read_beat("beat", 12.0)
+	var music = load(_Story.MOD_DIR + "boss/boss_director.gd").instance().music
+	h.check("the beat plays first, the ship not moved yet: last_chain", id == Cut.BEAT_ID and not ship.is_pulled() and ship._pull_t < 0.0, [id, cut.step, ship._pull_t])
+	h.check("the rise's music came in with the beat", music.mode == "rise" and music.rise_phase == "on", [music.mode, music.rise_phase])
+	await h.until(func(): return cut.step == "hold", 4.0)
 	h.check("play freezes", GameWorld.paused, GameWorld.paused)
 	var heat0: float = lava.heat_of(k)
 	k_at = k.global_position
@@ -132,7 +139,7 @@ func run(h) -> void:
 	h.check("the camera is on the far ship when the pull starts, zoomed in on it", cam0.global_position.distance_to(c0["hold_end"]) < 2.0 and absf(cam0.zoom.x - float(c0["zf"])) < 0.03 * float(c0["zf"])
 		and absf(far.x - cam0.global_position.x) < half.x - 60.0 and absf(far.y - cam0.global_position.y) < half.y - 30.0 and float(c0["zf"]) > float(c0["z0"]),
 		{"cam": cam0.global_position, "far": far, "zoom": cam0.zoom.x, "zf": c0["zf"], "z0": c0["z0"], "half": half, "t": cut.total})
-	h.check("the ship still in its far coil, still, when the camera gets there", ship.ocean.visible and ship._pull_t >= 0.0 and ship._pull_t < 0.1, [ship.ocean.visible, ship._pull_t])
+	h.check("the ship still in its far coil, still, when the camera gets there", ship.ocean.visible and ship._pull_t >= 0.0 and ship._pull_t < 0.4, [ship.ocean.visible, ship._pull_t])  # 0.4: the shots after the beat run a little late (#424)
 	await timed_shots(h, "pull", 16, 0.17)
 	await h.until(func(): return cut.step == "rise", 4.0)
 	h.check("the pull happened far back: the ship never in the foreground, never brought forward", cave["frames"] > 30 and cave["fg"] == 0 and not cave["far_moved"]
@@ -170,9 +177,6 @@ func run(h) -> void:
 	h.check("no coil left on the ship", ship.carrier.get_node_or_null("CutGripBack") == null or ship.carrier.get_node("CutGripBack").is_queued_for_deletion(), ship.carrier.get_children().map(func(c): return c.name))
 	await h.wait(0.6)
 	await h.shot("docked")
-	# The beat, over the ship.
-	var id: String = await h.read_beat("beat", 12.0)
-	h.check("the beat plays over the docked ship: last_chain", id == Cut.BEAT_ID and cut.step in ["beat", "return"], [id, cut.step])
 	h.check("frozen all through: the keeper (a key held) and its heat never changed", k.global_position.distance_to(k_at) < 0.5 and is_equal_approx(lava.heat_of(k), heat0) and GameWorld.paused, [k.global_position - k_at, lava.heat_of(k), heat0])
 	h.check("the wave clock stopped", Data.ofOr("monsters.wavecooldown", null) == wave0, [wave0, Data.ofOr("monsters.wavecooldown", null)])
 	h.check("the seal's opening waits (play is frozen)", seal == null or seal.mode in ["pending", "sealed"], seal.mode if seal != null else null)
@@ -190,8 +194,9 @@ func run(h) -> void:
 	var cam = Level.viewports.getPlayerCam(k.playerId)
 	h.check("the cutscene ends: play resumes, the camera is back on the keeper at its zoom", done and not GameWorld.paused and cam.global_position.distance_to(k.global_position + cam.targetOffset) < 40.0 and is_equal_approx(cam.zoom.x, float(cam.zoomStagePx)),
 		[done, GameWorld.paused, cam.global_position - k.global_position, cam.zoom, cam.zoomStagePx])
+	h.check("the rise's music plays on into the rise", music.mode == "rise" and music.rise_phase == "on", [music.mode, music.rise_phase])
 	var order: Array = steps_seen.map(func(s): return s[0])
-	h.check("every step, in order", order == ["hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps_seen)
+	h.check("every step, in order", order == ["beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "return", "done"], steps_seen)
 	h.check("done once, live: the signal, a waiter from before, the Data", finished == [true] and waited == [true] and float(Data.ofOr(_LastChain.DONE_KEY, -1.0)) > 0.0 and _LastChain.is_done(), [finished, waited, Data.ofOr(_LastChain.DONE_KEY, null)])
 	var late: Array = []
 	_LastChain.when_done(func(l): late.append(l))

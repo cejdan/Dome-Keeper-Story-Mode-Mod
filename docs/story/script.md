@@ -2,9 +2,9 @@
 
 Notes for implementers:
 - Company name: Halcyon Minerals Inc. (Halcyon Minerals in running text). Only the data logs mention it.
-- The horror's name for the keeper: 'you' through the descent, 'my sweet' at b8, 'little digger' in the boss chamber and the doom thanks.
+- The horror's name for the keeper: 'you' through the descent, 'digger' at b2 and the last chain, 'little digger' in the boss chamber and the doom thanks.
 - The logs come from other keepers before you (Dale Okafor, Ines Varga, Jay Nguyen, Uki Akamora, Daemin Barnet, Sol Haddad, Pavi Khan), by dig day, plus the company's memos (keeper_welcome, log_b2).
-- Narration: a line starting with '> ' is the narrator, not the horror (#137). The user rewrote the beats, logs, endings and boss text by hand (2026-11-13 to 2026-11-19, #285); the pleas are still the first draft.
+- Narration: a line starting with '> ' is the narrator, not the horror (#137). The user rewrote the beats, logs, endings and boss text by hand (2026-11-13 to 2026-11-19, #285; the End game 2.0 lines on 2026-11-29); the pleas are still the first draft.
 - Line cues: a horror line may open with {small}, {smaller}, {big} or {huge}, and/or shake and glitch ({smaller shake}, {huge shake glitch}), to size, shake or glitch just that line (beats/BeatBox.gd).
 - Data logs: one paragraph per line; the log box puts a blank line between paragraphs and pages long logs.
 
@@ -20,37 +20,51 @@ Chosen: Velle
 
 ## Story beats
 
-Cut in the user's passes (#285), triggers kept in code so a beat can come back: biome_b4, first_gem, unobtainium_1, _3, _5, _7, _10 (2026-11-18; Unobtainium itself was removed in #365, and its per-piece triggers became `chain:<n>`, one per chain broken; chain_1 and chain_5 are back on chain:1 and chain:5 as drafts, #402), lava_death_2 to _5 (2026-11-19).
+Cut in the user's passes (#285), triggers kept in code so a beat can come back: biome_b4, first_gem, unobtainium_1, _3, _5, _7, _10 (2026-11-18; Unobtainium itself was removed in #365, and its per-piece triggers became `chain:<n>`, one per chain broken; chain_1 and chain_5 are back on chain:1 and chain:5, #402), lava_death_2 to _5 (2026-11-19).
 
 ### biome_b2 (tier 1)
 > You hear a quiet voice whispering something softly. You can't quite tell if the sound is coming from deep below, or from the walls themselves.
 ---
-> You strain to listen, and think you hear faintly:
-Hello digger.
+> You strain to listen, and think you hear faintly...
+Hello digger
 
 ### biome_b3 (tier 1)
-> You hear a voice again. You're still not sure if the sound is coming from the walls or the deep. You have a passing thought, but try and dismiss it. Maybe the voice is inside your head.
+> You hear a voice again. You're still not sure if the sound is coming from the walls or the deep.
+---
+> You have a passing thought, but try and dismiss it.
+---
+> Maybe the voice is inside your head.
 ---
 I'm so happy you're here.
 
 ### biome_b5 (tier 2)
-> The heat down here is causing sweat to build up on your face. With no way to wipe it away, the moisture fogs the inside of your visor. Through the fog and rock dust, you think you see something moving.
+> The heat down here is causing sweat to build up on your face. With no way to wipe it away, the moisture fogs the inside of your visor.
+---
+> Through the fog and rock dust, you think you see something moving.
 ---
 > No. Not moving.
 ---
 > Something watching.
 
 ### biome_b6 (tier 2)
-> The heat is getting more intense the deeper you drill. You hope it's only from the heat and exhaustion, but you hear the voice again. You really hope it's the heat.
+> The heat is getting more intense the deeper you drill. You hope it's only from the heat and exhaustion, but you hear the voice again.
 ---
-They are trying to kill you, the monsters above. It's what they did to me. It's what they did to the others.
+> You really hope it's the heat.
 ---
-The others like you.
+The monsters will kill you. It's what they did to the others.
 ---
-The monsters ripped their homes. Then they ripped their bodies. Only bones remain.  I can help you.  I can save you.
+The other diggers like you.
+---
+Only bones remain.
+---
+But I can help you.
+---
+I can save you.
 
 ### biome_b7 (tier 3)
-> You continue to push through the heat and the rock. As the days pass, you begin to wonder why the monster attacks are getting stronger every day. But these thoughts are interrupted by the voice again. Only this time, the sound is sweet. Like the voice of a long-lost friend.
+> You continue to push through the heat and the rock. As the days pass, you begin to wonder why the monster attacks are getting stronger every day.
+---
+> These thoughts are interrupted by the voice again. Only this time, the sound is sweet. Like the voice of a long-lost friend.
 ---
 You're trapped here, aren't you?
 ---
@@ -65,23 +79,29 @@ But I can heal your wings.
 ### biome_b8 (tier 3)
 > The heat here is suffocating. But you have no choice except to continue mining. The valuable gems down here are necessary for fending off the waves and waves of brutal assaults on your dome.
 ---
-> Your bones ache from mining. You're sleep deprived. Every night you are awoken by the siren of another attack. You're certain now it's a hallucination when you hear the voice again echo though the cavern.
+> Then the voice speaks, closer now than ever before.
 ---
-You are almost home, my sweet. Keep digging just a bit more. I have what you need to fly home. Simply break the chains.
+Long ago, one of you diggers left a broken toy for me.
+---
+I fixed it. It was easy to do.
+---
+But I will give my toy to you.
+---
+Simply break the chains.
 
 ### lava_ocean (tier 3)
-> You crack the final rock, you are blown back by a wave of intense heat. You regain your bearings, and look down. Below you floats a bubbling ocean of lava.
+> You crack the final rock, you are blown back by a wave of intense heat. Below you floats a bubbling ocean of lava.
 ---
-> The voice rises from below the lava. This time loud and booming. The voice fills the chamber, clearly heard over the loud churning of the lava.
+> The voice rises from below, clearly heard over the loud churning of the lava.
 ---
-Dive in. Take them.
+I have a gift for you.
 ---
-Then fly free from this prison.
+I will let you fly free.
+---
+Simply dive in and break the chains.
 
 ### gate_broken (tier 2)
 > The metal shards explode in a deafening boom. You wipe the dust from your visor as an eerie silence settles on the cave.
----
-> ...
 ---
 > You hope it's your imagination, but you think you hear the faint voice again from somewhere deep in the gloom.
 ---
@@ -101,11 +121,15 @@ Then fly free from this prison.
 ---
 > You hold your breath as long as possible to avoid breathing in the toxic gas.
 ---
-> Eventually, your lungs feel as though they are about to burst. Your body screams for oxygen and finally you are forced to sip an inhale. Nearly instantly, your vision begins to fade to black.
+> Eventually, your lungs feel as though they are about to burst.
+---
+> Your body screams for oxygen and finally you are forced to inhale. Your vision begins to fade to black.
 ---
 > You wake up back in the dome, confused and disoriented.
 ---
-> You get the feeling someone saved you. But on this hostile planet, you're not sure who. Or why.
+> You get the feeling someone saved you. But on this hostile planet, you're not sure who.
+---
+> Or why.
 
 ### translator_1 (tier 1)
 > You bring the alien artifact back into your dome for closer study. It's covered in alien symbols and hums and sings quietly. It sounds just like the animals outside your dome.
@@ -135,18 +159,34 @@ Then fly free from this prison.
 > You're not sure if knowing what they say brings you comfort, or dread.
 
 ### chain_1 (tier 3)
-[DRAFT] The horror speaks as the first chain snaps.
+Yes...
+---
+Just a few more and it will be yours.
 
 ### chain_5 (tier 3)
-[DRAFT] The horror speaks as the fifth chain snaps: half of them are gone.
+So close now....
 
 ### last_chain (tier 3)
-[DRAFT] The horror speaks as it sets the ship down by the dome.
+YOU'VE DONE YOUR PART, DIGGER.
 ---
-[DRAFT] The lava is rising now. Get to the ship before it reaches you.
+NOW I WILL DO MINE.
+---
+FLEE NOW AND NEVER RETURN.
+---
+> The earth around you begins to rumble as the horror's unleashed power causes the caldera to rise.
+---
+> At the bottom of the lava, the energy trapping the horror in its lair breaks open.
+---
+> It's now or never. You should flee and escape with your life.
+---
+> But a small part of you wonders... what will happen to the planet if you do?
 
 ### surface_breach (tier 3)
-> [DRAFT] The ground around the dome splits open and the lava bursts through. It's time to go. Get to the ship, now!
+> The earth shakes violently and lava begins pushing through cracks in the earth.
+---
+> The volcano is mere moments away from explosion.
+---
+> There's no time left to lose! Get to the ship now!
 
 ### boss_chamber (tier 4)
 Why did you come here, little digger? We are both free now. You could have flown home.
@@ -156,7 +196,26 @@ But, now that you are here. I am so very...
 {big shake} hungry.
 
 ### velle_dead (tier 4)
-[DRAFT] The horror speaks as its body dies, and its arms rise to block the way out.
+> The great eye screams in pain and a few tentacles are blown off by your final explosion.
+---
+YOU FOOLISH THING
+---
+YOU THINK I CAN BE DEFEATED??
+---
+YOU WILL NEVER ESCAPE THIS PRISON ALIVE
+---
+> The disembodied tentacles begin rushing toward you, eager to crush you in their grip.
+---
+> Run!
+
+### too_late_thanks (tier 4)
+Oh, sweet, sweet air. I'd forgotten the air.
+---
+Oh, look at all the sheep up here... I'm salivating....
+---
+It's time to
+---
+{huge shake glitch} feast.
 
 ## Pleas
 
@@ -286,8 +345,8 @@ We are looking forward to a long and productive dig.
 ### evac_refused
 Title: RE: Evacuation Request
 Thank you for contacting Halcyon Minerals Keeper Support.
-Evacuations are not authorized at this time. Please continue working until your assigned mineral quota is fulfilled.
-A pickup will be scheduled once your quota is met. We appreciate your hard work and dedication!
+Evacuations are not authorized at this time. We apologize for the inconvenience. Please continue working until your assigned mineral quota is fulfilled.
+A pickup will be arranged once your quota is met. We appreciate your hard work and dedication!
 — Halcyon Minerals Inc.
 
 ### log_b1
@@ -357,11 +416,6 @@ It's time to
 ---
 {huge shake glitch} feast.
 
-### planet_end
-The keeper fled the planet, heavy with minerals.
-Below you, the ground shook and opened like an eye.
-Safe in your ship, you were spared from hearing the screams.
-
 ### monsters_last
 - Why, digger, *why*?
 - We *tried*. We tried so hard.
@@ -370,25 +424,24 @@ Safe in your ship, you were spared from hearing the screams.
 ## Saved ending
 
 ### saved
-The voice inside your head finally went quiet, and stayed quiet.
-The creatures stopped attacking the dome.
-You could finally breathe easy.
-[DRAFT] You stopped mining, climbed aboard the ship by the dome and finally got some rest.
-As your ship was departing, in the distance you could still hear them singing.
+The horror falls with a huge thud.
+The local creatures race in and tear the beast apart.
+You board the ship, now loaded with minerals.
+As you depart, you hear the songs of joy.
 
 ## Ship
 
-Draft lines for the ship by the dome (#368, `data/endings.gd` SHIP_BOARD, SHIP_LOCKED), waiting for the user's words. The fourth saved card above is a draft too: no pickup is scheduled any more, the ship takes the keeper home.
+The ship by the dome (#368, `data/endings.gd` SHIP_BOARD, SHIP_LOCKED): no pickup is scheduled any more, the ship takes the keeper home.
 
 ### ship_board
-[DRAFT] Board the ship
+Board the ship
 
 ### ship_locked
-[DRAFT] It's still holding the ship down.
+Can't escape with that thing here!
 
 ## Boss
 
-Draft lines for the boss sequence (`data/boss_text.gd`).
+The boss sequence (`data/boss_text.gd`).
 
 ### monsters_thanks
 - We are finally *free*.
@@ -397,19 +450,19 @@ Draft lines for the boss sequence (`data/boss_text.gd`).
 
 ### fallen
 You are gripped and squeezed tight by the horror's tentacles.
-The last thing you see before everything goes dark
+The last things you see before everything goes dark
 Is the great eye.
 Then, the teeth.
 
 ## Too late
 
-Draft lines for the rising lava's loss (#369, `data/endings.gd` TOO_LATE_*), waiting for the user's words: after the last chain a suit death no longer recalls the keeper to the dome, and when the lava reaches the surface and nobody boards the ship in the few seconds after the warning (#406), the lava takes the ship (#403) and the run ends.
+The rising lava's loss (#369, `data/endings.gd` TOO_LATE_*): after the last chain a suit death no longer recalls the keeper to the dome, and when the lava reaches the surface and nobody boards the ship in the few seconds after the warning (#406), the lava takes the ship (#403) and the run ends. After the card the horror speaks (story beat too_late_thanks); after a suit death the cameras first go up to the surface, where the lava breaks through.
 
 ### too_late_death
-[DRAFT] Your suit gave out. Nothing carried you home this time.
+The rising lava overheated your suit. No one saved you this time.
 
 ### too_late_surface
-[DRAFT] The lava reached the surface and took the ship with it.
+The volcano erupted and took the ship and the dome with it.
 
 ## End screen titles
 
@@ -422,5 +475,5 @@ Saved subtitle: Saved by the hands that nearly ended it.
 Fallen title: The Planet Is Lost
 Fallen subtitle: You woke it. Nobody was left to stop it.
 
-Too late title: [DRAFT] Too Late
-Too late subtitle: [DRAFT] The lava rose faster than you.
+Too late title: Too Late
+Too late subtitle: Your ship was right there waiting.

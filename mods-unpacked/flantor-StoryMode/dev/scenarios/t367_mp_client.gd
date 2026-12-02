@@ -2,9 +2,9 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 
 # #367: client half. Its keeper is in the dome. The host's last chain
 # reaches it live: its own copy of the cutscene plays (its camera, its ship),
-# frozen here too, in step with the host: at the host's "beat" it is at the
-# dock or the beat already; the beat opens here from the host's team key and
-# this player reads it; at the host's "return" both camera pans go back.
+# frozen here too; the beat opens first here (#424) from the host's team key
+# and this player reads it; at the host's "hold" (the beat closed) this copy
+# plays the rest at its own pace.
 # After: the ship at the dome, done here (live), play resumes, the keeper
 # moves by real input. Pair: t367_mp_host.
 
@@ -39,20 +39,20 @@ func run(h) -> void:
 	h.check("client: the host's last chain plays the cutscene here, live, frozen", started and cut.live and GameWorld.paused, [cut.step, GameWorld.paused])
 	var p0: Vector2 = k.global_position
 	h.down("ui_left")
+	var id: String = await h.read_beat("client_beat", 25.0)
+	h.check("client: the beat opens here first, from the host's word; this player reads it", id == Cut.BEAT_ID and ship.mode == "carried", [id, ship.mode])
 	await h.until(func(): return cut.step == "burst", 15.0)
 	await h.wait(0.2)
 	await h.shot("client_burst")
 	await h.until(func(): return cut.step == "carry", 5.0)
 	await h.wait(0.6)
 	await h.shot("client_carry")
-	var id: String = await h.read_beat("client_beat", 25.0)
 	h.up("ui_left")
-	h.check("client: the beat opens here from the host's word, this player reads it", id == Cut.BEAT_ID, id)
 	h.check("client: frozen here too (a key held, the keeper never moved)", k.global_position.distance_to(p0) < 0.5, k.global_position - p0)
 	var done: bool = await h.until(func(): return cut.step == "done", 60.0)
 	var told: Array = _LastChain.events.filter(func(e): return e["what"] == "host_step")
-	h.check("client: in step with the host: at its 'beat' this copy was at the dock or the beat, then its 'return'", told.size() >= 2 and told[0]["step"] == "beat" and told[0]["at"] in ["release", "dock", "beat"] and told[1]["step"] == "return", told)
-	h.check("client: every step, in order", steps == ["hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "beat", "return", "done"], steps)
+	h.check("client: in step with the host: its 'beat' found this copy at the beat, then its 'hold'", told.size() >= 2 and told[0]["step"] == "beat" and told[0]["at"] == "beat" and told[1]["step"] == "hold", told)
+	h.check("client: every step, in order", steps == ["beat", "hold", "pull", "rise", "crack", "burst", "carry", "set", "mend", "release", "dock", "return", "done"], steps)
 	h.check("client: back on its keeper, play resumes, the ship at the dome", done and not GameWorld.paused and ship.mode == "dome" and _LastChain.is_done(), [cut.step, GameWorld.paused, ship.mode])
 	await h.wait(0.3)
 	await h.shot("client_after")
