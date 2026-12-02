@@ -81,6 +81,10 @@ const T_POOL_SHIFT: Array = [0, 0, 0, 1]
 # The keeper's hearts for the whole boss sequence (#385): one more for each
 # step down (the game's labels: Normal 8, Hard 7, Brutal 6, You Asked For It 5).
 const T_HEARTS: Array = [8, 7, 6, 5]
+# Hearts shaken loose each time the great eye opens (#460), on top of the
+# phase change's HEARTS_PER_PHASE (the game's labels: Normal 3, Hard 2,
+# Brutal 1, You Asked For It 0).
+const T_HEARTS_ON_OPEN: Array = [3, 2, 1, 0]
 # Hearts handed back when Velle dies, before the chase (-1: all of them).
 const T_HEARTS_AFTER_VELLE: Array = [-1, 3, 1, 0]
 
@@ -111,6 +115,10 @@ static func open_beams(phase: int) -> int:
 
 static func max_hearts() -> int:
 	return int(T_HEARTS[tier()])
+
+
+static func hearts_on_open() -> int:
+	return int(T_HEARTS_ON_OPEN[tier()])
 
 
 static func hearts_after_velle() -> int:
