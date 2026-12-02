@@ -13,8 +13,15 @@ const GasData = preload("res://mods-unpacked/flantor-StoryMode/data/gas.gd")
 const GasSfx = preload("res://mods-unpacked/flantor-StoryMode/gas/gas_sfx.gd")
 static var _GasSfx = GasSfx  # calls go through this: lazy_preload makes const-preload calls slow
 const BAR_OFFSET := Vector2(-9, -15)      # under the heat bar (-20)
+# The bars draw over the dome's gas haze (29) and its glass (30) (#457):
+# under them a keeper's bar in the dome couldn't be seen.
+const BARS_Z := 31
 const COL_BAR := Color("7ad11e")
 const COL_BAR_FULL := Color("d8ff4a")
+# The vignette comes in at VIGNETTE_FROM of the bar and ramps up fast early
+# (#457: a power curve, it was a smoothstep that stayed faint to half a bar).
+const VIGNETTE_FROM := 0.15
+const VIGNETTE_CURVE := 0.55
 const MUFFLE_FROM := 0.35                 # share of the bar where the sound starts to dull
 const MUFFLE_HZ := 700.0                  # cutoff at a full bar
 
@@ -37,6 +44,7 @@ var _rect: ColorRect:
 		return _first().get("rect", null)
 
 var _time := 0.0
+var _bars: Node2D
 var _lowpass: AudioEffectLowPassFilter
 var _choke_t := 0.0
 
@@ -46,6 +54,12 @@ const VIGNETTE := preload("res://mods-unpacked/flantor-StoryMode/gas/look/toxin_
 func setup(p_field) -> void:
 	field = p_field
 	z_index = 20
+	_bars = Node2D.new()
+	_bars.name = "Bars"
+	_bars.z_as_relative = false
+	_bars.z_index = BARS_Z
+	_bars.draw.connect(_draw_bars)
+	add_child(_bars)
 
 
 func _first() -> Dictionary:
@@ -129,7 +143,7 @@ func _process(delta: float) -> void:
 		worst = maxf(worst, v["share"])
 		var warn_k: bool = v["share"] >= GasData.WARN_SHARE
 		# The vignette eases toward the bar, so it creeps in and drains away.
-		var want: float = smoothstep(0.15, 1.0, v["share"])
+		var want: float = pow(clampf((v["share"] - VIGNETTE_FROM) / (1.0 - VIGNETTE_FROM), 0.0, 1.0), VIGNETTE_CURVE)
 		v["vignette"] = move_toward(v["vignette"], want, delta * (1.6 if want > v["vignette"] else 0.9))
 		v["rect"].visible = v["vignette"] > 0.003
 		v["mat"].set_shader_parameter("amount", v["vignette"])
@@ -144,7 +158,7 @@ func _process(delta: float) -> void:
 			_GasSfx.play("choke", -4.0)
 	else:
 		_choke_t = 0.0
-	queue_redraw()
+	_bars.queue_redraw()
 
 
 # The game's sound through a low-pass on the master bus, only while it is needed.
@@ -175,7 +189,7 @@ func _exit_tree() -> void:
 	_drop_lowpass()
 
 
-func _draw() -> void:
+func _draw_bars() -> void:
 	if field == null:
 		return
 	# A bar over each local keeper (#231).
@@ -184,5 +198,5 @@ func _draw() -> void:
 		if t <= 0.5:
 			continue
 		var sh: float = clampf(t / GasData.TOXIN_MAX, 0.0, 1.0)
-		_FieldUtil.draw_bar(self, (to_local(keeper.global_position) + BAR_OFFSET).round(), sh,
+		_FieldUtil.draw_bar(_bars, (_bars.to_local(keeper.global_position) + BAR_OFFSET).round(), sh,
 			COL_BAR.lerp(COL_BAR_FULL, sh), sh >= GasData.WARN_SHARE and fposmod(_time * 8.0, 1.0) < 0.5)
