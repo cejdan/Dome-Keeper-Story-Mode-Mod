@@ -10,6 +10,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 # Third pass (#424, 2026-11-29): biome_b2, b6, b7, b8, the lava ocean and the
 # End game 2.0 beats (chains 1 and 5, the last chain, the surface breach,
 # Velle's death, the too-late thanks).
+# `-Extra "--only=last_chain,velle_dead"` plays just those beats (#428).
 
 const StoryBeats = preload("res://mods-unpacked/flantor-StoryMode/beats/story_beats.gd")
 static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes const-preload calls slow
@@ -17,6 +18,8 @@ const BeatBox = preload("res://mods-unpacked/flantor-StoryMode/beats/BeatBox.gd"
 static var _BeatBox = BeatBox  # calls go through this: lazy_preload makes const-preload calls slow
 const BeatData = preload("res://mods-unpacked/flantor-StoryMode/data/beats.gd")
 static var _BeatData = BeatData  # calls go through this: lazy_preload makes const-preload calls slow
+const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
+static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
 
 # Beat id: the deepest biome index when it fires (3 = B4, 8 = the lava ocean).
 const BEATS := {
@@ -100,7 +103,10 @@ func run(h) -> void:
 	h.check("cue() reads size, shake and glitch", _BeatBox.cue("{smaller shake} Only one.") == {"text": "Only one.", "scale": BeatBox.CUE_SCALES["smaller"], "shake": true, "glitch": false}
 			and _BeatBox.cue("{huge shake glitch} feast.") == {"text": "feast.", "scale": BeatBox.CUE_SCALES["huge"], "shake": true, "glitch": true}
 			and _BeatBox.cue("{oops} hi") == {"text": "{oops} hi", "scale": 1.0, "shake": false, "glitch": false} and _BeatBox.cue("plain")["scale"] == 1.0)
+	var only: PackedStringArray = _Story.user_arg("only", "").split(",", false)
 	for id: String in BEATS:
+		if not only.is_empty() and not only.has(id):
+			continue
 		var pages: Array = await _play(h, id, BEATS[id])
 		# A "---" starts a page, and so does a change of speaker (narrator / horror).
 		var want: int = 1
