@@ -6,17 +6,22 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t347_meter.gd"
 #   chained_wide      the ocean's air band, wide: the backdrop between the two
 #                     chained tentacles, the far ship in its coil
 #   far_ship_close    the far ship close up
-#   still_diff        #400: two frames 4 s apart over it, changed pixels red
+#   follow_diff       #414: the view moved 48 px right, the second frame
+#                     shifted back by as much: pixels that differ red
+#   life_diff         #414: two frames 2 s apart, the backdrop's own life
+#                     (pulse, falls, sway) in red
 #   keeper_foreground a keeper on a tentacle's tip in front of it
-#   parallax_*        the same spot with the view moved left and right
+#   pan_*             the view panned across the ocean, left to right
 #   forward_*         the cutscene: the far coil brings the ship forward out
 #                     of the backdrop and drags it under the near lava
 #   rising_*          the rising lava filling the air band over it
 #   maze_*            the drained ocean with the maze up
 # Checks: the backdrop is built and fades in once the band is seen; the far
 # ship is behind the lava, between the backdrop's layers, small, inside the
-# band; nothing of it collides; it and the backdrop hold still (#400: the
-# ship's position, and a pixel diff over them 4 s apart); the cutscene still sets the ship down at the
+# band; nothing of it collides; the far ship holds still (#400); the backdrop
+# moves 1:1 with the camera, no parallax (#414: with its clock pinned, the
+# view moved 48 px gives the same picture moved 48 px), and its own life runs
+# again (#414: pixels change over 2 s); the cutscene still sets the ship down at the
 # dome (taken, handed over at full size, landed live); the backdrop dims with
 # the maze up. Frame meter: the ocean with the backdrop and the far ship on
 # screen vs the same spot with both hidden, three times each.
@@ -126,7 +131,8 @@ func run(h) -> void:
 	h.check("small, inside the air band, over the far sea's horizon", is_equal_approx(ship._k, ShipData.FAR_SCALE) and fin.y > bd.band_top + 2.0 and belly.y < bd.horizon_y and nose.x - tail.x < 100.0,
 		{"k": ship._k, "band_top": bd.band_top, "fin": fin, "belly": belly, "horizon": bd.horizon_y, "length": nose.x - tail.x})
 	await h.shot("chained_wide")
-	# Close on the far ship: it and the backdrop hold still (#400).
+	# Close on the far ship: it holds still (#400); the backdrop moves with
+	# the world (#414) and lives.
 	hold_cam(h, far + Vector2(0, 8), z0 * 2.4)
 	await h.wait(1.0)
 	await h.shot("far_ship_close")
@@ -138,8 +144,9 @@ func run(h) -> void:
 		ys.append(ship.ocean.position.y)
 	h.note("far ship over 6 s (px)", {"x": [xs.min(), xs.max()], "y": [ys.min(), ys.max()]})
 	h.check("#400: the far ship holds still", xs.max() == xs.min() and ys.max() == ys.min(), [xs.max() - xs.min(), ys.max() - ys.min()])
-	await still_check(h, far)
-	await h.burst("far_still", 6, 20)
+	await follow_check(h, far)
+	await life_check(h, far)
+	await h.burst("far_life", 6, 20)
 	# A keeper on the left tentacle's tip, in front of it all.
 	var tip: Vector2 = tents.rigs[0].pad_top_now()
 	k.teleport(tip + Vector2(0, -14))
@@ -148,11 +155,16 @@ func run(h) -> void:
 	await h.wait(0.6)
 	cool(h)
 	await h.shot("keeper_foreground")
-	# Parallax: the view moved left and right (the far layers slide less).
-	for dx in [-240.0, 240.0]:
-		hold_cam(h, Vector2(far.x + dx, band_mid + 20.0), z0 * 1.0)
+	# Panned across the ocean, left to right (#414: no parallax, the art's
+	# 1024 px repeat across the whole width).
+	var ox0: float = Level.map.getTilePos(Vector2(int(om["x0"]), 0)).x
+	var ox1: float = Level.map.getTilePos(Vector2(int(om["x1"]), 0)).x
+	h.note("ocean width px", {"x0": ox0, "x1": ox1, "width": ox1 - ox0, "repeats": (ox1 - ox0) / float(BD.TEX_W)})
+	for i in 4:
+		var px: float = lerpf(ox0 + 200.0, ox1 - 200.0, float(i) / 3.0)
+		hold_cam(h, Vector2(px, band_mid + 20.0), z0 * 1.0)
 		await h.wait(0.5)
-		await h.shot("parallax_%s" % ("left" if dx < 0 else "right"))
+		await h.shot("pan_%d" % i)
 	# The frame cost: the wide view, on vs hidden, twice each.
 	hold_cam(h, Vector2(far.x, band_mid + 30.0), z0 * 0.8)
 	k.teleport(a + Vector2(0, -16))
@@ -247,45 +259,106 @@ func run(h) -> void:
 	free_cam()
 
 
-# #400: two frames 4 s apart over the far ship and the backdrop round it,
-# from the air band's top down to 16 px over the near lava: no pixel may
-# change. The lava is foreground and moves: its embers pop up to 14 px off
-# the surface, and its flickering light over it (lava_field's glow passes)
-# is hidden for the two frames. The changed pixels go red in a diff image.
-func still_check(h, far: Vector2) -> void:
-	var rects: Array = _Story.view_rects()
-	var view: Rect2 = rects[0]
-	var world := Rect2(Vector2(far.x - 140.0, bd.band_top + 2.0), Vector2(280.0, bd.lava_y - 16.0 - bd.band_top - 2.0)).intersection(view)
+# Frames for the checks below: the region over the far ship and the backdrop
+# round it, from the air band's top down to 16 px over the near lava. The lava
+# is foreground and moves: its embers pop up to 14 px off the surface, and its
+# flickering light over it (lava_field's glow passes) is hidden meanwhile.
+func _region(far: Vector2) -> Rect2:
+	return Rect2(Vector2(far.x - 140.0, bd.band_top + 2.0), Vector2(280.0, bd.lava_y - 16.0 - bd.band_top - 2.0))
+
+
+func _glows_off() -> Array:
 	var glows: Array = [_lava._og, _lava._glow].filter(func(x): return x != null and x.visible)
 	for g in glows:
 		g.visible = false
+	return glows
+
+
+func _frame(h) -> Array:
 	await h.frames(2)
 	await RenderingServer.frame_post_draw
-	var a: Image = h.get_viewport().get_texture().get_image()
-	await h.wait(4.0)
-	await RenderingServer.frame_post_draw
-	var b: Image = h.get_viewport().get_texture().get_image()
-	for g in glows:
-		g.visible = true
-	var sz := Vector2(a.get_size())
-	var p0: Vector2 = (world.position - view.position) / view.size * sz
-	var p1: Vector2 = (world.end - view.position) / view.size * sz
+	return [h.get_viewport().get_texture().get_image(), _Story.view_rects()[0]]
+
+
+# Compares frame b with frame a moved `shift` image px left (a's pixel x +
+# shift is b's x) over `world` (seen in both); writes b's region with the
+# differing pixels red. Returns [changed, of].
+func _diff(h, a: Image, b: Image, vb: Rect2, world: Rect2, shift: int, label: String) -> Array:
+	var sz := Vector2(b.get_size())
+	var p0: Vector2 = (world.position - vb.position) / vb.size * sz
+	var p1: Vector2 = (world.end - vb.position) / vb.size * sz
 	var r := Rect2i(Vector2i(p0.ceil()), Vector2i((p1 - p0).floor()))
-	r = r.intersection(Rect2i(Vector2i.ZERO, a.get_size()))
+	r = r.intersection(Rect2i(Vector2i.ZERO, b.get_size())).intersection(Rect2i(Vector2i(-shift, 0), b.get_size()))
 	var diff: Image = b.get_region(r)
 	var changed: int = 0
 	for y in r.size.y:
 		for x in r.size.x:
-			var ca: Color = a.get_pixel(r.position.x + x, r.position.y + y)
+			var ca: Color = a.get_pixel(r.position.x + x + shift, r.position.y + y)
 			var cb: Color = b.get_pixel(r.position.x + x, r.position.y + y)
 			if absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b) > 0.01:
 				changed += 1
 				diff.set_pixel(x, y, Color(1, 0, 0))
-	diff.save_png(h.out_dir.path_join("%03d_still_diff.png" % h.shot_index))
+	diff.save_png(h.out_dir.path_join("%03d_%s.png" % [h.shot_index, label]))
 	h.shot_index += 1
-	var n: int = r.size.x * r.size.y
-	h.note("#400 still region", {"world": world, "px": r, "changed": changed, "of": n})
-	h.check("#400: the backdrop and the far ship don't change in 4 s", n > 10000 and changed == 0, [changed, n])
+	return [changed, r.size.x * r.size.y]
+
+
+# #414: no parallax. With the backdrop's clock pinned, the view moved DX world
+# px right at a whole number of image px per world px: the picture over the
+# far ship and the backdrop is the first one moved exactly as far left, pixel
+# for pixel (with #391's parallax the far layers moved only 0.66 / 0.83 of it).
+func follow_check(h, far: Vector2) -> void:
+	const DX := 48.0
+	var fr: Array = await _frame(h)
+	var v: Rect2 = fr[1]
+	var scale: float = float(fr[0].get_width()) / v.size.x
+	var s: float = maxf(2.0, roundf(scale))
+	var zoom: float = _hold.zoom * s / scale
+	var at0 := Vector2(roundf(far.x) - DX * 0.5, roundf(far.y) + 8.0)
+	for m in bd._mats:
+		m.set_shader_parameter("clock", 3.0)
+	var glows: Array = _glows_off()
+	hold_cam(h, at0, zoom)
+	await h.wait(0.3)
+	fr = await _frame(h)
+	var a: Image = fr[0]
+	var va: Rect2 = fr[1]
+	hold_cam(h, at0 + Vector2(DX, 0.0), zoom)
+	await h.wait(0.3)
+	fr = await _frame(h)
+	var b: Image = fr[0]
+	var vb: Rect2 = fr[1]
+	for g in glows:
+		g.visible = true
+	for m in bd._mats:
+		m.set_shader_parameter("clock", BD.CLOCK)
+	var px: float = float(b.get_width()) / vb.size.x
+	var sh: float = (vb.position.x - va.position.x) * px
+	var shift: int = int(roundf(sh))
+	var world: Rect2 = _region(far).intersection(va).intersection(vb)
+	var res: Array = _diff(h, a, b, vb, world, shift, "follow_diff")
+	var still: Array = _diff(h, a, b, vb, world, 0, "follow_diff_unshifted")
+	h.note("#414 follow", {"px per world px": px, "view moved world px": vb.position.x - va.position.x, "image shift": sh,
+		"changed": res[0], "of": res[1], "changed unshifted": still[0]})
+	h.check("#414: the backdrop moves 1:1 with the camera (no parallax)", absf(sh - float(shift)) < 0.05 and shift >= 40 and res[1] > 10000 and res[0] == 0 and still[0] > 1000,
+		[sh, res[0], res[1], still[0]])
+
+
+# #414: the backdrop's own life runs again: two frames 2 s apart at one
+# view differ over the backdrop (the far ship holds still meanwhile).
+func life_check(h, far: Vector2) -> void:
+	var glows: Array = _glows_off()
+	var fr: Array = await _frame(h)
+	var a: Image = fr[0]
+	var x0: float = ship.ocean.position.x
+	await h.wait(2.0)
+	fr = await _frame(h)
+	for g in glows:
+		g.visible = true
+	var world: Rect2 = _region(far).intersection(fr[1])
+	var res: Array = _diff(h, a, fr[0], fr[1], world, 0, "life_diff")
+	h.note("#414 life", {"changed": res[0], "of": res[1]})
+	h.check("#414: the backdrop's own life runs (pulse, falls, sway)", BD.CLOCK < 0.0 and res[0] > 200 and ship.ocean.position.x == x0, [res[0], res[1]])
 
 
 class _Hold extends Node:

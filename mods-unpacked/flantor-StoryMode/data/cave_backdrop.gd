@@ -15,21 +15,19 @@ const ART_LL := 144             # texture row of the near lava's surface (ART_BT
 const ART_SHIP_X := 512         # texture column the far ship stands over
 
 # --- depth ---------------------------------------------------------------------
-# Horizontal parallax per layer: 0 moves with the world (the near fringe and
-# shore, and the far ship), 1 would stay put on the screen. Worked out in the
-# shader per view, so each split-screen view gets its own.
-const PARALLAX_FAR := 0.34
-const PARALLAX_MID := 0.17
+# No parallax (#414; #391 slid the far two layers by 0.34 and 0.17 of the
+# view's offset): every layer is fixed to the world and scrolls 1:1 with the
+# rock, the far ship with it.
 # The far tentacles sway: px at their tops, the clock's speed.
 const SWAY_PX := 2.0
 const SWAY_SPEED := 0.45
 # The lava pockets pulse and the lava falls run.
 const PULSE := 0.32
 const FALL_SPEED := 16.0        # px a second
-# Still since #400 (the user found the moving background distracting): the
-# sway, the pulse and the falls are pinned at this time on their clock, so
-# they keep the look of that moment. A value < 0 animates them again.
-const CLOCK := 0.0
+# Their clock: < 0 runs them on the shader's TIME (animated again since #414:
+# the parallax, not the motion, was what bothered the user); a value >= 0
+# pins them at that time (#400 had them still at 0).
+const CLOCK := -1.0
 
 # --- where it is drawn -------------------------------------------------------------
 # From the texture's top (ART_BT px over the ocean's ceiling bottom: only seen

@@ -11,7 +11,7 @@ Writes, into mods-unpacked/flantor-StoryMode/art/backdrop/:
 and art/preview/backdrop.png (the layers composed over a strip of lava, 3x).
 
 Every layer is W px wide and repeats seamlessly; endgame/cave_backdrop.gdshader
-draws them (the far two with a little parallax) behind the play area, over the
+draws them (fixed to the world, no parallax since #414) behind the play area, over the
 ocean's air band: the 4 tile rows between its rock ceiling and the lava.
 Rows (texture y): the ocean's ceiling bottom is BT, the far horizon HZ, the
 near lava's surface LL. The ship in its coil (endgame/ship.gd, far back) sits
