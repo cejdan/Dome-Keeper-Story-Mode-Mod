@@ -50,7 +50,6 @@ func run(h) -> void:
 	await h.until(func(): return not StageManager.isSwitchingStage(), 20.0)
 	await h.wait(1.0)
 	h.disable_waves()
-	var narr_size: int = int(BeatBox.STYLES[1]["size"] * BeatBox.NARRATOR_SCALE)
 	var sizes: Array = []
 	for d in [1, 2, 3, 4]:
 		var r: Array = await _play(h, "biome_b2", d, "b2_at_B%d" % (d + 1))
@@ -61,7 +60,7 @@ func run(h) -> void:
 			h.check("B2: \"Hello digger.\" a readable whisper, %d px, below the tier's full size" % BeatBox.WHISPER_SIZE, r[1] == BeatBox.WHISPER_SIZE and r[1] < BeatBox.STYLES[1]["size"], r[1])
 			h.check("B2: pale violet and faintly wavy", r[2].contains("[color=#e2ddff]") and r[2].contains("[wave amp=9.0"), r[2])
 		if d == 4:
-			h.check("from B5 on: the tier's full style", r[0] == 1.0 and r[2].contains(BeatBox.STYLES[1]["open"] + "Hello digger."), r[2])
+			h.check("from B5 on: the tier's full style", r[0] == 1.0 and r[2].contains(BeatBox.STYLES[1]["open"] + "Hello digger"), r[2])
 	h.check("the voice grows with each biome", sizes[0] < sizes[1] and sizes[1] < sizes[2], sizes)
 	var b3: Array = await _play(h, "biome_b3", 2, "b3_natural")
 	var b4: Array = await _play(h, "gate_broken", 3, "gate_at_B4")

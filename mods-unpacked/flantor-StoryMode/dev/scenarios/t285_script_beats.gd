@@ -11,6 +11,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 # End game 2.0 beats (chains 1 and 5, the last chain, the surface breach,
 # Velle's death, the too-late thanks).
 # `-Extra "--only=last_chain,velle_dead"` plays just those beats (#428).
+# #429: every narration-only page has the narrator at one size and the calm
+# tier's layout, whatever the beat's tier.
 
 const StoryBeats = preload("res://mods-unpacked/flantor-StoryMode/beats/story_beats.gd")
 static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes const-preload calls slow
@@ -78,7 +80,8 @@ func _play(h, id: String, deepest: int) -> Array:
 		await h.until(func(): return not box.is_revealing(), 60.0)
 		await h.wait(0.6)
 		await h.shot("%s_p%d" % [id, n])
-		pages.append({"bb": box._text.text, "shown": box._text.get_parsed_text(), "raw": box._pages[box._page], "calm": box._calm})
+		pages.append({"bb": box._text.text, "shown": box._text.get_parsed_text(), "raw": box._pages[box._page], "calm": box._calm,
+				"narr_px": box._text.get_theme_font_size("italics_font_size"), "width": box._text.size.x, "line_sep": box._text.get_theme_constant("line_separation")})
 		if not box.has_next_page():
 			break
 		await h.press("ui_select")
@@ -133,6 +136,10 @@ func run(h) -> void:
 ")).all(func(l): return _BeatBox.is_narration(l)))
 		h.check("%s: narration-only pages are calm, the horror's are violet" % id, looks == want_looks, [looks, want_looks])
 		h.note(id, pages)
+		# The narrator looks the same in every tier (#429): one size, the calm tier's layout.
+		var narr: Array = pages.filter(func(p): return p["calm"]).map(func(p): return [p["narr_px"], p["width"], p["line_sep"]])
+		h.check("%s: narrator pages at %d px, %d wide, as in the calm tier" % [id, BeatBox.NARRATOR_PX, BeatBox.STYLES[1]["width"]],
+				narr.all(func(n): return n[0] == BeatBox.NARRATOR_PX and n[1] == BeatBox.STYLES[1]["width"] and n[2] == 10), narr)
 		if id == "gate_broken" and pages.size() == 5:
 			var thanks: Array = _sizes(pages[3]["bb"])
 			var seal: Array = _sizes(pages[4]["bb"])
