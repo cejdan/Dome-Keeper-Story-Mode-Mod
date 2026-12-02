@@ -80,7 +80,7 @@ func run(h) -> void:
 	await h.wait(0.1)
 	var heat_after: float = lava.heat_of(k)
 	await h.shot("%s_play_resumes" % kid)
-	h.check("safe when play resumes: alive, its heat at most the cap", not k.killed and heat_after <= lava.HEAT_MAX * Cut.RESUME_HEAT_MAX + 0.5, [k.killed, heat_after, lava.HEAT_MAX])
+	h.check("safe when play resumes: alive, its heat refilled (#416; 0.1 s of lava since)", not k.killed and heat_after <= lava.HEAT_MAX * 0.1, [k.killed, heat_after, lava.HEAT_MAX])
 	var cell: Vector2i = Level.map.getTileCoord(k.global_position)
 	var ocean: Dictionary = Level.map.tileData.get_meta("story_ocean")
 	h.check("not in rock, still in the ocean", Level.map.tileData.get_resourcev(cell) == Data.TILE_EMPTY and cell.y > int(ocean["ceiling"]) and cell.x >= int(ocean["x0"]) - 1 and cell.x <= int(ocean["x1"]) + 1, [cell, Level.map.tileData.get_resourcev(cell)])

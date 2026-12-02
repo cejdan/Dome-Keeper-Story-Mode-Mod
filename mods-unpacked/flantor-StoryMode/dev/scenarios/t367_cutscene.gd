@@ -10,7 +10,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t368_land.gd"
 #   ocean, then the ship comes up out of the ground by the dome in the coil,
 #   is set down and the coil goes back in; the ship stands at the dome, clean
 #   and lit; the beat ("last_chain", [DRAFT]) opens over it and is read; the
-#   camera comes back to the keeper; play resumes; done once, live (signal,
+#   camera comes back to the keeper; play resumes with a fresh suit (heat and
+#   gas toxin at zero, #416; they were high at the break); done once, live (signal,
 #   waiter, Data); the seal's opening waited for the end and then plays as
 #   the seal is seen. Saves slot 67 after it (t367_reload).
 # `-Extra "--midsave"`: saves slot 70 in the middle of the carry instead and
@@ -25,6 +26,7 @@ const StoryBeats = preload("res://mods-unpacked/flantor-StoryMode/beats/story_be
 static var _StoryBeats = StoryBeats  # calls go through this: lazy_preload makes const-preload calls slow
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
+const GasData = preload("res://mods-unpacked/flantor-StoryMode/data/gas.gd")
 const AFTER_SLOT := 67
 const MID_SLOT := 70
 
@@ -82,6 +84,11 @@ func run(h) -> void:
 	var midsave: bool = _Story.has_user_arg("midsave")
 	var seal = _LairSeal.find()
 	var k_at: Vector2 = k.global_position
+	# A hot, gassed suit when the last chain breaks: fresh when play resumes (#416).
+	var gas = Level.map.get_node_or_null("StoryGasField")
+	lava.set_heat_of(k, lava.HEAT_MAX * 0.9)
+	if gas != null:
+		gas.set_toxin_of(k, GasData.TOXIN_MAX * 0.8)
 	h.down("ui_left")
 	anchors.dev_break(last["id"], true)
 	var started: bool = await h.until(func(): return cut.step == "hold", 3.0)
@@ -137,6 +144,10 @@ func run(h) -> void:
 	await h.wait(cut._ret_s * 0.8)
 	await h.shot("return")
 	var done: bool = await h.until(func(): return cut.step == "done", 8.0)
+	var heat_end: float = lava.heat_of(k)
+	var toxin_end: float = gas.toxin_of(k) if gas != null else 0.0
+	h.check("a fresh suit when play resumes: heat and toxin at zero (#416)", done and heat0 >= lava.HEAT_MAX * 0.85 and heat_end <= lava.HEAT_MAX * 0.01 and toxin_end <= 0.01 and _LastChain.events.any(func(e): return e["what"] == "fresh_suits"),
+		[heat0, heat_end, toxin_end, lava.HEAT_MAX])
 	await h.wait(0.3)
 	await h.shot("back_on_keeper")
 	var cam = Level.viewports.getPlayerCam(k.playerId)

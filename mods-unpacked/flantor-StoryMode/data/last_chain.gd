@@ -71,9 +71,9 @@ const BEAT_DELAY_S := 0.5         # after the tube is out
 const RETURN_MIN_S := 1.9
 const RETURN_MAX_S := 3.2
 const RETURN_PX_PER_S := 1800.0
-# When play resumes, a keeper in the lava is cooled to at most this share of a
-# full heat bar: the cutscene took the player's eyes off a hot suit.
-const RESUME_HEAT_MAX := 0.7
+# When play resumes every keeper's suit is fresh (#416): heat and gas toxin
+# at zero, for the climb out through the rising lava (endgame/last_chain.gd
+# `_fresh_suits`). Live only; a load after the last chain never refills.
 
 # --- skipping ----------------------------------------------------------------------
 # Hold the use key (or accept) this long, once SKIP_AFTER_S in: the ship is set
