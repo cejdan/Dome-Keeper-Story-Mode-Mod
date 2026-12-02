@@ -20,7 +20,7 @@ Chosen: Velle
 
 ## Story beats
 
-Cut in the user's passes (#285), triggers kept in code so a beat can come back: biome_b4, first_gem, unobtainium_1, _3, _5, _7, _10 (2026-11-18; Unobtainium itself was removed in #365, and its per-piece triggers became `chain:<n>`, one per chain broken), lava_death_2 to _5 (2026-11-19).
+Cut in the user's passes (#285), triggers kept in code so a beat can come back: biome_b4, first_gem, unobtainium_1, _3, _5, _7, _10 (2026-11-18; Unobtainium itself was removed in #365, and its per-piece triggers became `chain:<n>`, one per chain broken; chain_1 and chain_5 are back on chain:1 and chain:5 as drafts, #402), lava_death_2 to _5 (2026-11-19).
 
 ### biome_b2 (tier 1)
 > You hear a quiet voice whispering something softly. You can't quite tell if the sound is coming from deep below, or from the walls themselves.
@@ -134,8 +134,16 @@ Then fly free from this prison.
 ---
 > You're not sure if knowing what they say brings you comfort, or dread.
 
+### chain_1 (tier 3)
+[DRAFT] The horror speaks as the first chain snaps.
+
+### chain_5 (tier 3)
+[DRAFT] The horror speaks as the fifth chain snaps: half of them are gone.
+
 ### last_chain (tier 3)
 [DRAFT] The horror speaks as it sets the ship down by the dome.
+---
+[DRAFT] The lava is rising now. Get to the ship before it reaches you.
 
 ### boss_chamber (tier 4)
 Why did you come here, little digger? We are both free now. You could have flown home.

@@ -69,6 +69,10 @@ const FLINCH_SPEED := 1.2
 # The camera's nudge at the break (InputSystem.shake strength, seconds,
 # period), falling off with distance.
 const SHAKE := [14.0, 0.5, 18.0]
+# A chain's story beat (#402: chain:1, chain:5; data/beats.gd) waits this many
+# seconds of play after the break, so the snap, the roar and the tentacles'
+# flinch land before the box pauses the game.
+const BEAT_HOLD_S := 1.2
 
 
 static func register() -> void:
