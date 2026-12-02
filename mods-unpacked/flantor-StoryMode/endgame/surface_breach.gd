@@ -328,10 +328,14 @@ func _on_gone() -> void:
 # --- every frame ---------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if phase == "" or GameWorld.paused:
+	if phase == "":
+		return
+	var ending: bool = Level.mode != null and Level.mode.has_method("is_ending") and Level.mode.is_ending()
+	# A beat's pause holds it still, except in an ending: there the lava goes
+	# on behind the horror's beat with the horror (#433, endings/horror_rises.gd).
+	if GameWorld.paused and not ending:
 		return
 	t += delta
-	var ending: bool = Level.mode != null and Level.mode.has_method("is_ending") and Level.mode.is_ending()
 	if not Network.is_client():
 		_host(delta, ending)
 	if phase == "window":

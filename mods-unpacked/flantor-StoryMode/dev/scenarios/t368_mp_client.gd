@@ -6,7 +6,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 # the hatch by real input (the hatch's focus and prompt are this instance's
 # own) and holds the use key: it asks the host, which boards it; the lift-off
 # plays here with this keeper aboard, then the host's doom ending (the cards)
-# and the end screen "The Planet Is Lost". Pair: t368_mp_host.
+# and the end screen "You Saved Yourself". Pair: t368_mp_host.
 
 const Ship = preload("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
 static var _Ship = Ship  # calls go through this: lazy_preload makes const-preload calls slow
@@ -55,10 +55,18 @@ func run(h) -> void:
 	await h.shot("client_liftoff")
 	var gone: bool = await h.until(func(): return ship.mode == "gone", 10.0)
 	h.check("client: the ship climbs out of sight", gone, ship.mode)
+	# #433: the host's flee scene plays here: the lava breaks through, the horror bursts out.
+	var HorrorRises = load("res://mods-unpacked/flantor-StoryMode/endings/horror_rises.gd")
+	var risen: bool = await h.until(func(): return HorrorRises.events.any(func(e): return e["what"] == "eye_open"), 30.0)
+	await h.wait(1.0)
+	await h.shot("client_horror_risen")
+	var ed0 = Level.mode.get_node_or_null("StoryEndings")
+	h.check("client: the host's scene steps play here (watch, breach, horror)", risen and ed0 != null and ed0.scene_steps == ["watch", "breach", "horror"], ed0.scene_steps if ed0 != null else null)
 	var panel: bool = await h.until(func(): return Level.stage.endingPanel != null, 90.0)
 	await h.wait(1.0)
 	await h.shot("client_end_screen")
 	h.check("client: the doom ending's end screen", panel and GameWorld.won and Level.stage.endingPanel.titleLabel.text == Endings.DOOM_TITLE, [GameWorld.won, Level.stage.endingPanel.titleLabel.text if panel else null])
 	var ed = Level.mode.get_node_or_null("StoryEndings")
-	h.check("client: the host's cards showed here", ed != null and ed.cards_shown >= 1, ed.cards_shown if ed != null else null)
+	# (The doom ending's narration cards were cut in #424: none unless the script has some again.)
+	h.check("client: the host's cards showed here (none since #424)", ed != null and ed.cards_shown == (0 if Endings.DOOM_CARDS.is_empty() else 1), ed.cards_shown if ed != null else null)
 	await shared(h, "done", 30.0)

@@ -8,7 +8,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t368_land.gd"
 # prompt; holding it boards. The lift-off plays (the keeper through the tube,
 # the nose shuts, the engines, the climb; shots), then the doom ending: the
 # horror's thanks (doom_thanks), the monsters' last words, the cards, the end
-# screen "The Planet Is Lost". A won run. Fill Quota is still in the shop,
+# screen "You Saved Yourself". A won run. Fill Quota is still in the shop,
 # out of reach.
 
 const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
