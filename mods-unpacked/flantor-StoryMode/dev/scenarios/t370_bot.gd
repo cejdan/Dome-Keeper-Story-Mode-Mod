@@ -27,6 +27,8 @@ var log: Array = []
 var detour_at: int = -1         # flyers: at this waypoint, a wrong turn first (a dead end's arm)
 var detour_s: float = 1.4
 var detoured: Dictionary = {}
+var grid = null                 # the generator's tile grid of the maze
+var leaps: int = 0              # walkers: jumps over a gap in the floor (#436)
 
 
 func setup(p_h, p_k, p_maze, p_shaft: Vector2i) -> void:
@@ -39,6 +41,7 @@ func setup(p_h, p_k, p_maze, p_shaft: Vector2i) -> void:
 	var ch: Rect2i = td.get_meta("story_boss_chamber")
 	var f = _MazeGen.funnel_of(ocean, ch)
 	var g = _MazeGen.grid_of(f, maze.layout["tentacles"])
+	grid = g
 	# The entry nearest the keeper, through the crust, up into the pool.
 	var kc: Vector2i = Vector2i(Level.map.getTileCoord(k.global_position))
 	var entry: int = f.entries[0]
@@ -243,19 +246,22 @@ func fly_home(tick: Callable, timeout: float) -> bool:
 func _infiltrator(tick: Callable, timeout: float) -> Dictionary:
 	# The way as climbs and walks: each run of route cells going up is a climb
 	# (to the top cell's row), each level run a walk.
+	# Since #436 the way also drops back down a level: each run of route cells
+	# going down is a drop (walk over the gap and fall).
 	var legs: Array = []
 	var i0: int = 0
 	while i0 < cells.size() - 1:
-		var up: bool = cells[i0 + 1].y < cells[i0].y
+		var dy: int = signi(cells[i0 + 1].y - cells[i0].y)
 		var j: int = i0 + 1
-		while j < cells.size() - 1 and (cells[j + 1].y < cells[j].y) == up and (up or cells[j + 1].y == cells[j].y):
+		while j < cells.size() - 1 and signi(cells[j + 1].y - cells[j].y) == dy:
 			j += 1
-		legs.append({"up": up, "from": cells[i0], "to": cells[j]})
+		legs.append({"up": dy < 0, "down": dy > 0, "from": cells[i0], "to": cells[j]})
 		i0 = j
 	var t0: float = h.now()
 	var done: int = 0
 	var jumps: int = 0
 	var hooks: int = 0
+	var drops: int = 0
 	var notes: Array = []
 	for leg: Dictionary in legs:
 		if h.now() - t0 > timeout:
@@ -274,6 +280,11 @@ func _infiltrator(tick: Callable, timeout: float) -> Dictionary:
 			if not ok:
 				notes.append({"stuck climbing to": leg["to"], "at": Vector2i(Level.map.getTileCoord(k.global_position))})
 				break
+		elif leg["down"]:
+			if not await _drop_to(to_w, tick):
+				notes.append({"stuck dropping to": leg["to"], "at": Vector2i(Level.map.getTileCoord(k.global_position))})
+				break
+			drops += 1
 		else:
 			if not await _walk_to(to_w.x, tick):
 				notes.append({"stuck walking to": leg["to"], "at": Vector2i(Level.map.getTileCoord(k.global_position))})
@@ -285,8 +296,47 @@ func _infiltrator(tick: Callable, timeout: float) -> Dictionary:
 		k.releaseHookInput()
 	_release_all()
 	var reached: bool = done >= legs.size()
-	return {"reached": reached, "legs": done, "of": legs.size(), "seconds": snappedf(h.now() - t0, 0.1), "stage": stage, "wall jumps": jumps, "hooks": hooks,
+	return {"reached": reached, "legs": done, "of": legs.size(), "seconds": snappedf(h.now() - t0, 0.1), "stage": stage, "wall jumps": jumps, "hooks": hooks, "drops": drops, "leaps": leaps,
 		"at": Vector2i(Level.map.getTileCoord(k.global_position)), "rose rows": snappedf((points[0].y - best_y) / T, 0.1), "notes": notes}
+
+
+# Down through a gap to `to` (#436): toward its column, then fall (the hook
+# let go first).
+func _drop_to(to: Vector2, tick: Callable) -> bool:
+	if is_instance_valid(k.hook):
+		k.releaseHookInput()
+	var side: String = ""
+	for f in 180:
+		await h.get_tree().physics_frame
+		tick.call(stage, 0.0)
+		if k.global_position.y >= to.y - 14.0:
+			break
+		var dx: float = to.x - k.global_position.x
+		var want: String = "" if absf(dx) < 5.0 else ("ui_right" if dx > 0.0 else "ui_left")
+		if want != side:
+			if side != "":
+				h.up(side)
+			if want != "":
+				h.down(want)
+			side = want
+	if side != "":
+		h.up(side)
+	return k.global_position.y >= to.y - 14.0
+
+
+# No floor (rib or rock, on the generator's line grid) under the cell just
+# ahead of the keeper, short of the walk's end.
+func _floor_gap_ahead(dir: int, to_x: float) -> bool:
+	if grid == null:
+		return false
+	var c: Vector2i = Vector2i(Level.map.getTileCoord(k.global_position + Vector2(float(dir) * 20.0, 0.0)))
+	if (to_x - Level.map.getTilePos(Vector2(c)).x) * float(dir) < 12.0:
+		return false
+	for dy in [1, 2]:
+		var b: Vector2i = c + Vector2i(0, dy)
+		if not grid.inside(b.x, b.y) or grid.line[grid.idx(b.x, b.y)] != _MazeGen.FREE:
+			return false
+	return true
 
 
 # Walks (with a hop when blocked) to x.
@@ -302,6 +352,13 @@ func _walk_to(x: float, tick: Callable) -> bool:
 		if (x - k.global_position.x) * (1.0 if side == "ui_right" else -1.0) < 4.0:
 			ok = true
 			break
+		# A gap in the floor ahead (#436: a branch's way down into a dead end
+		# under the route): leap it.
+		if k.is_on_floor() and _floor_gap_ahead(1 if side == "ui_right" else -1, x):
+			leaps += 1
+			h.down("keeper3_jump")
+			await _frames(14)
+			h.up("keeper3_jump")
 		if absf(k.global_position.x - last_x) < 0.3:
 			still += 1
 			if still % 20 == 19:

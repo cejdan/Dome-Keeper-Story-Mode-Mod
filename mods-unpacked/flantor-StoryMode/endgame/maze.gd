@@ -335,7 +335,9 @@ func _build(ext: float) -> void:
 		r.snap_to_target()
 		r.t = clock
 		add_child(r)
-		if t["kind"] != "rib":
+		# A stalk out of the ocean's floor gets its foot and lava splash; a wall
+		# grown out of a rib (#436) has neither.
+		if t["kind"] != "rib" and t.get("on", "rock") == "rock":
 			r.add_child(OceanTentacles._Splash.new())
 		rigs.append(r)
 		tents.append(t)
@@ -822,10 +824,11 @@ const ROOT_RIM := Color(0.52, 0.30, 0.72)
 
 
 func _draw() -> void:
-	# Where each rib leaves its wall: a torn, dark socket with a violet rim.
+	# Where each rib leaves its wall: a torn, dark socket with a violet rim
+	# (not one grown out of a wall stalk, #436).
 	for i in rigs.size():
 		var r = rigs[i]
-		if tents[i]["kind"] != "rib" or r.extend <= 0.02:
+		if tents[i]["kind"] != "rib" or r.extend <= 0.02 or tents[i].get("anchor", "wall") != "wall":
 			continue
 		var p: Vector2 = to_local(r.base) + Vector2.from_angle(r.base_angle) * 4.0
 		var hw: float = r.width0 * 0.5 + 4.0

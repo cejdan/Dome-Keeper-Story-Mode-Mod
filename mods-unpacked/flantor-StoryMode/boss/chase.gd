@@ -285,7 +285,7 @@ func _cut_detour(kp: Vector2) -> void:
 	for i in range(hi, n):
 		if end - dist[i] < CUT_MIN:
 			break
-		if trail[i].distance_to(kp) <= CUT_NEAR:
+		if trail[i].distance_to(kp) <= CUT_NEAR and _clear_between(kp, trail[i]):
 			best = i
 			break
 	if best < 0:
@@ -294,6 +294,19 @@ func _cut_detour(kp: Vector2) -> void:
 	dist.resize(best + 1)
 	_sent = mini(_sent, best + 1)
 	cuts += 1
+
+
+# Nothing solid between two trail points (this node's space): the keeper is
+# back where it was, not just on the other side of a wall from it (#436: in
+# the maze the way up often runs a level up and back down beside where it
+# went up, a tentacle wall between; the tips must go round that way too).
+func _clear_between(a: Vector2, b: Vector2) -> bool:
+	if a.distance_to(b) < 6.0:
+		return true
+	var q := PhysicsRayQueryParameters2D.create(to_global(a), to_global(b), 1)
+	if _ok(target) and target is CollisionObject2D:
+		q.exclude = [target.get_rid()]
+	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
 
 
 # The hunted keeper's top speed (px/s), which the tips' speed is a share of.
