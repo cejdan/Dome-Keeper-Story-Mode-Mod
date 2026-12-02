@@ -18,7 +18,11 @@ extends Node2D
 #            eases back) and flashes, the camera shakes near it, a snap, a
 #            boom and, far below, the horror stirs.
 # Intact anchors glow and send out a slow beacon ring, so they read as the
-# goal in the dark and through the lava. Hidden until the player has seen
+# goal in the dark and through the lava. Where each chain is bound to its
+# tentacle an iron shackle clamps the flesh (#371, `_Cuff`, a child of the
+# segment it holds, so it moves with it for free): seal runes glow on it while
+# the anchor stands; once broken it springs open and stays on the tentacle,
+# dead, with the chain's stub hanging off its eye. Hidden until the player has seen
 # them (their tiles or the cells round them).
 #
 # The host records each break (EndGame.record_break) and clears any of the
@@ -57,6 +61,8 @@ const POLL_EVERY := 0.25
 const DATA_GRACE := 0.8         # s a break known only from Data waits for the live one
 const HIT_SOUND_GAP := 0.22
 const CALM_HZ := 30.0           # chains and stones redraw this often when nothing moves fast
+const CUFF_W := 7.0             # the shackle's band, px along the tentacle
+const CUFF_EYE_OUT := 4.0       # its eye's middle, px off the flesh
 
 const OUTLINE := Color("120e17")
 const STONE_DARK := Color("2a2133")
@@ -67,6 +73,11 @@ const LIT := Color("8d84b8")
 const SEAL := Color("6b5cff")
 const SEAL_LIGHT := Color("b8b0ff")
 const SPARK := Color("eeeaff")
+const IRON_LIT := Color("5a4c6e")
+const HOT_IRON := Color("6a1c14")       # under the lava
+const HOT_LIT := Color("e0662a")
+const FLESH_PINCH := Color("513085")    # the flesh bulging round the band (boss/pix.gd FLESH_LIGHT)
+const FLESH_EDGE := Color("0a0514")
 
 static var _tex: ImageTexture
 
@@ -164,9 +175,13 @@ func setup(map, tents) -> bool:
 			"centre": centre, "side": signf(centre.x - r.base.x), "broken": false, "snap_t": -1.0, "dmg": 0.0,
 			"hit_t": 99.0, "jolt": 0.0, "jolt_t": 99.0, "phase": rng.randf() * TAU, "seen": false,
 			"frags": [], "cracks": _make_cracks(rng), "box": Rect2(centre, Vector2.ZERO)}
-		# Its chain's length: a little over the distance at rest.
+		# The shackle's eye faces the anchor: the side it is on at rest, kept
+		# (so the eye never flips sides as the tentacle sways).
 		var rest: Transform2D = r.transforms_at(0.0, 0.0)[seg - 1 if seg < r.count else r.count]
-		a["rest_len"] = maxf(24.0, _eye(a, rest.origin).distance_to(rest.origin)) * SLACK
+		a["lside"] = 1.0 if (rest.affine_inverse() * centre).y >= 0.0 else -1.0
+		# Its chain's length: a little over the distance at rest.
+		var eye_at: Vector2 = rest * _cuff_eye_local(r, seg, a["lside"])
+		a["rest_len"] = maxf(24.0, _eye(a, eye_at).distance_to(eye_at)) * SLACK
 		var line := Line2D.new()
 		line.texture = _link_texture()
 		line.texture_mode = Line2D.LINE_TEXTURE_TILE
@@ -194,6 +209,8 @@ func setup(map, tents) -> bool:
 	for a in anchors:
 		if _EndGame.is_anchor_broken(a["id"]):
 			a["broken"] = true
+	for a in anchors:
+		_make_cuff(a)
 	if _Story.has_user_arg("chains") and not Network.is_client():
 		_dev_chains = clampi(int(_Story.user_arg("chains", "0")), 0, anchors.size())
 	_check_seen(true)
@@ -239,6 +256,8 @@ func _on_broken(a: Dictionary) -> void:
 	a["broken"] = true
 	a["snap_t"] = 0.0
 	_pending.erase(a["id"])
+	if a.get("cuff") != null:
+		a["cuff"].set_open(true)
 	if not a["seen"]:
 		_show(a)
 	_burst(a)
@@ -298,6 +317,8 @@ func _burst(a: Dictionary) -> void:
 func _show(a: Dictionary) -> void:
 	a["seen"] = true
 	a["line"].visible = true
+	if a.get("cuff") != null:
+		a["cuff"].visible = true
 
 
 # --- every frame -------------------------------------------------------------------
@@ -356,6 +377,7 @@ func _process(delta: float) -> void:
 			continue
 		any = true
 		_update_line(a, b)
+		_tick_cuff(a)
 		draw_count += 1
 	if any or _drawn:
 		queue_redraw()
@@ -485,11 +507,22 @@ func _in_view(a: Dictionary, grow: float) -> bool:
 func _attach(a: Dictionary) -> Vector2:
 	var r = _tents.rigs[a["tentacle"]]
 	var body = r.pad if a["seg"] >= r.count else r.segments[a["seg"] - 1]
-	var tr: Transform2D = body.global_transform
-	var local: Vector2 = tr.affine_inverse() * a["centre"]
-	var hw: float = (r.pad_width if body == r.pad else body.width) * 0.5
-	var x: float = r.pad_height * 0.35 if body == r.pad else 0.0
-	return tr * Vector2(x, signf(local.y) * hw * 0.6)
+	return body.global_transform * _cuff_eye_local(r, a["seg"], a.get("lside", 1.0))
+
+
+# The shackle round segment `seg` (the tip's dome past the last): its middle
+# along the body, and the flesh's half width there, in the body's space.
+static func _cuff_at(r, seg: int) -> Vector2:
+	if seg >= r.count:
+		return Vector2(r.pad_height * 0.3, minf(r.pad_width, r.width1 + 4.0) * 0.5)
+	var body = r.segments[seg - 1]
+	return Vector2(0.0, body.width * 0.5)
+
+
+# The shackle's eye, where the chain is tied: just off the flesh on side `lside`.
+static func _cuff_eye_local(r, seg: int, lside: float) -> Vector2:
+	var c: Vector2 = _cuff_at(r, seg)
+	return Vector2(c.x, lside * (c.y + CUFF_EYE_OUT))
 
 
 func _eye(a: Dictionary, toward: Vector2) -> Vector2:
@@ -663,6 +696,132 @@ func _draw_glow() -> void:
 			var u: float = a["snap_t"] / 0.6
 			_glow.draw_circle(c, 10.0 + 60.0 * u, Color(SPARK, 0.9 * (1.0 - u) * (1.0 - u)))
 			_glow.draw_arc(c, 18.0 + 150.0 * u, 0.0, TAU, 48, Color(SEAL_LIGHT, 0.8 * (1.0 - u)), 4.0 * (1.0 - u) + 1.0)
+
+
+# --- the shackles (#371) ---------------------------------------------------------------
+
+func _make_cuff(a: Dictionary) -> void:
+	var r = _tents.rigs[a["tentacle"]]
+	var body = r.pad if a["seg"] >= r.count else r.segments[a["seg"] - 1]
+	var c := _Cuff.new()
+	c.name = "Shackle%d" % a["id"]
+	var at: Vector2 = _cuff_at(r, a["seg"])
+	c.position = Vector2(at.x, 0.0)
+	c.hw = at.y
+	c.lside = a.get("lside", 1.0)
+	c.phase = a["phase"]
+	c.rig = r
+	c.open = a["broken"]
+	c.visible = a["seen"]
+	body.add_child(c)
+	a["cuff"] = c
+
+
+# While its anchor is on a view: the runes' glow, and the iron's heat when it
+# dips under the lava (a redraw only when that changes).
+func _tick_cuff(a: Dictionary) -> void:
+	var c = a.get("cuff")
+	if c == null or not is_instance_valid(c):
+		return
+	c.refresh(_t, exp(-a["hit_t"] * 6.0))
+
+
+# An iron band round the tentacle where a chain is bound: the flesh bulges
+# either side of it, rivets, seal runes that glow while the anchor stands, an
+# eye on the anchor's side that the chain runs to. Broken, it springs open (a
+# gap in the band, its loose end bent out) and goes dark. Under the lava the
+# iron glows red hot. Drawn in the segment's space (x along the tentacle).
+class _Cuff extends Node2D:
+	var hw: float = 12.0
+	var lside: float = 1.0
+	var phase: float = 0.0
+	var rig = null
+	var open: bool = false
+	var hot: bool = false
+	var _glow: Node2D
+
+	func _ready() -> void:
+		var mat := CanvasItemMaterial.new()
+		mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = mat
+		_glow = Node2D.new()
+		_glow.name = "Runes"
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_glow.material = add
+		_glow.draw.connect(_draw_runes)
+		add_child(_glow)
+		_glow.visible = not open
+		refresh(0.0, 0.0)
+
+	func set_open(on: bool) -> void:
+		if on == open:
+			return
+		open = on
+		if _glow != null:
+			_glow.visible = not open
+		queue_redraw()
+
+	func refresh(t: float, flare: float) -> void:
+		var h: bool = rig != null and rig.lava_y != INF and global_position.y > rig.lava_y + 2.0
+		if h != hot:
+			hot = h
+			queue_redraw()
+		if _glow != null and not open:
+			_glow.modulate.a = clampf(0.45 + 0.35 * sin(t * 2.2 + phase) + 0.6 * flare, 0.0, 1.0)
+
+	func _draw() -> void:
+		var w: float = CUFF_W * 0.5
+		var iron: Color = HOT_IRON if hot else (IRON.darkened(0.25) if open else IRON)
+		var lit: Color = HOT_LIT if hot else (IRON_LIT.darkened(0.3) if open else IRON_LIT)
+		var top: float = -(hw + 1.5)
+		var bot: float = hw + 1.5
+		# The flesh pinched by the band: a bulge each side of it, both edges.
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var c := Vector2(sx * (w + 2.0), sy * (hw - 0.5))
+				draw_circle(c, 3.0, FLESH_EDGE)
+				draw_circle(c, 2.0, FLESH_PINCH)
+		# The band, in two pieces when open: a gap on the far side from the eye.
+		var gap0: float = -lside * hw * 0.55
+		var gap1: float = -lside * hw * 0.15
+		var spans: Array = [[top, bot]]
+		if open:
+			spans = [[-99.0, minf(gap0, gap1)], [maxf(gap0, gap1), 99.0]]
+		for sp in spans:
+			var y0: float = maxf(top, sp[0])
+			var y1: float = minf(bot, sp[1])
+			if y1 - y0 < 1.0:
+				continue
+			# Sprung open: the loose end (the far side's) bends out a little.
+			var bend: float = 0.0
+			if open and (y0 + y1) * 0.5 * lside < 0.0:
+				bend = 2.0
+			var r := Rect2(Vector2(-w + bend, y0), Vector2(w * 2.0, y1 - y0))
+			draw_rect(r.grow(1.0), OUTLINE)
+			draw_rect(r, iron)
+			draw_rect(Rect2(r.position, Vector2(r.size.x, 1.0)), lit)
+			draw_rect(Rect2(Vector2(r.end.x - 2.0, r.position.y), Vector2(1.0, r.size.y)), lit)
+			# Rivets.
+			var y: float = y0 + 3.0
+			while y < y1 - 2.0:
+				draw_rect(Rect2(Vector2(-0.5 + bend, y), Vector2(1.0, 1.0)), OUTLINE)
+				y += 6.0
+		# The eye on the anchor's side.
+		var e := Vector2(0.0, lside * (hw + CUFF_EYE_OUT))
+		draw_circle(e, 4.0, OUTLINE)
+		draw_circle(e, 3.0, iron)
+		draw_arc(e, 2.5, PI * 1.1, PI * 1.8, 6, lit, 1.0)
+		draw_circle(e, 1.5, OUTLINE)
+
+	func _draw_runes() -> void:
+		var w: float = CUFF_W * 0.5
+		var n: int = maxi(2, int(hw / 6.0))
+		for i in n:
+			var y: float = lerpf(-hw + 3.0, hw - 3.0, (float(i) + 0.5) / float(n))
+			_glow.draw_rect(Rect2(Vector2(-w + 1.0, y - 1.0), Vector2(w * 2.0 - 3.0, 2.0)), Color(SEAL, 0.9))
+			_glow.draw_rect(Rect2(Vector2(-0.5, y - 0.5), Vector2(1.0, 1.0)), Color(SEAL_LIGHT, 1.0))
 
 
 static func _link_texture() -> ImageTexture:

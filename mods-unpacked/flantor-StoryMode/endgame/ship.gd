@@ -1,17 +1,19 @@
 extends Node2D
 
 # The ship (#368, End game 2.0 map #363): a Halcyon Minerals pickup vessel.
-# Values in data/ship.gd, placeholder art in endgame/ship_art.gd (#371 makes
-# the real art).
+# Values in data/ship.gd, its art in endgame/ship_art.gd; the coil is the
+# horror's own skin (map/tentacle_skin.gd, #371).
 #
 #   In the ocean (before the last chain): background art. A third tentacle,
 #   much bigger than the two climbable ones, comes up out of the deep lava
 #   over the chamber's middle and is coiled twice round the ship, holding it
 #   up out of the lava with its tip curled over the bridge. It sways slowly.
 #   Nothing collides with it. Under the lava it soaks like the climbable
-#   tentacles (endgame/ship_ocean.gdshader) and fades into the deep; above it,
-#   a lava haze puts it behind them. Hidden until the player has seen the
-#   ocean round it; drawn only while a view shows it.
+#   tentacles and fades into the deep; above it, a lava haze puts it behind
+#   them. The ship is baked once into a texture (endgame/ship_ocean.gdshader
+#   soaks it); the coil round it is live tentacle skin, in runs behind and in
+#   front of the hull, swelling and watching like the others. Hidden until the
+#   player has seen the ocean round it; drawn only while a view shows it.
 #
 #   At the last chain (EndGame.when_free): the last-chain cutscene (#367,
 #   endgame/last_chain.gd) takes the ship over and sets it down by the dome.
@@ -77,6 +79,8 @@ const Sfx = preload("res://mods-unpacked/flantor-StoryMode/boss/sfx.gd")
 static var _Sfx = Sfx  # calls go through this: lazy_preload makes const-preload calls slow
 const StoryNet = preload("res://mods-unpacked/flantor-StoryMode/net/story_net.gd")
 static var _StoryNet = StoryNet  # calls go through this: lazy_preload makes const-preload calls slow
+const TentSkin = preload("res://mods-unpacked/flantor-StoryMode/map/tentacle_skin.gd")
+static var _TentSkin = TentSkin  # calls go through this: lazy_preload makes const-preload calls slow
 const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
 
 const NAME := "StoryShip"
@@ -85,11 +89,13 @@ const SHADER := "res://mods-unpacked/flantor-StoryMode/endgame/ship_ocean.gdshad
 const AWAKE_KEY := "team1.story.awake"   # beats/awakening.gd AWAKE
 const SEEN_EVERY := 0.5
 const VIEW_EVERY := 0.2
-# The coil's colours: the climbable tentacles' (map/tentacle_rig.gd), a step darker.
-const COIL_DARK := Color(0.11, 0.05, 0.19)
-const COIL_BODY := Color(0.29, 0.13, 0.45)
-const COIL_LIGHT := Color(0.45, 0.26, 0.64)
-const COIL_SUCKER := Color(0.66, 0.50, 0.80)
+# The coil's path is sampled about every this many px (ship space).
+const COIL_STEP := 8.0
+# Its skin: the climbable tentacles' (map/tentacle_skin.gd), pushed back a
+# little into the lava's haze, and its swells longer and slower: it's bigger.
+const COIL_DEPTH := 0.55
+const COIL_SWELL_LEN := 260.0
+const COIL_SWELL_PX := 2.0
 
 signal landed(live: bool)
 signal lifted_off(player_id: String)
@@ -121,8 +127,13 @@ var _ocean_sprite: Sprite2D = null
 var _baking: bool = false
 var _body_tex: Dictionary = {}     # "clean" / "scorched" -> the ship's body, baked
 var _body_baking: Dictionary = {}
-var _tip_lines: Array = []
-var _tip_w := PackedFloat32Array()
+var _coil: Array = []              # the coil's skins (map/tentacle_skin.gd), behind and in front
+var _tip = null                    # its free tip's skin (live)
+var _tip_s0: float = 0.0
+var _tip_ghost: Vector2 = Vector2.ZERO
+var _tip_ghost_w: float = 0.0
+var _coil_lava_y: float = INF
+var _coil_alpha: float = 1.0
 var _probe: Array = []
 var _seen_acc: float = 0.0
 var _view_acc: float = 0.0
@@ -277,8 +288,45 @@ func _build_ocean() -> void:
 	_holder.position = -ShipData.SWAY_PIVOT
 	_holder.rotation = ShipData.OCEAN_TILT
 	ocean.add_child(_holder)
-	# The coil and the ship it holds never change shape: baked into one texture
-	# the first time it is seen (_bake_ocean), drawn in one go.
+	# The coil: tentacle skin, its runs behind the hull first, then the ship,
+	# then the runs in front of it and the free tip.
+	var pieces: Array = _ShipArt.coil_pieces(COIL_STEP)
+	var s0: float = 0.0
+	var starts: Array = []
+	for p in pieces:
+		starts.append(s0)
+		var pts: PackedVector2Array = p["pts"]
+		for i in range(1, pts.size()):
+			s0 += pts[i].distance_to(pts[i - 1])
+	_tip_s0 = s0
+	# Each run carries its neighbours' joints next to the shared one as ghosts,
+	# so the runs meet without a seam.
+	var runs: Array = []
+	for i in pieces.size():
+		var pts := PackedVector2Array(pieces[i]["pts"])
+		var ws := PackedFloat32Array(pieces[i]["widths"])
+		var st: float = starts[i]
+		var g := Vector2i.ZERO
+		if i > 0:
+			var pp: PackedVector2Array = pieces[i - 1]["pts"]
+			var pw: PackedFloat32Array = pieces[i - 1]["widths"]
+			st -= pp[pp.size() - 2].distance_to(pts[0])
+			pts.insert(0, pp[pp.size() - 2])
+			ws.insert(0, pw[pw.size() - 2])
+			g.x = 1
+		var nxt: Vector2 = pieces[i + 1]["pts"][1] if i + 1 < pieces.size() else ShipArt.TIP[1]
+		var nw: float = float(pieces[i + 1]["widths"][1]) if i + 1 < pieces.size() else _ShipArt.width_at(float(ShipArt.TIP_SHARE[1]))
+		pts.append(nxt)
+		ws.append(nw)
+		g.y = 1
+		runs.append({"pts": pts, "widths": ws, "front": pieces[i]["front"], "s0": st, "ghosts": g})
+	_tip_ghost = pieces.back()["pts"][pieces.back()["pts"].size() - 2]
+	_tip_ghost_w = float(pieces.back()["widths"][pieces.back()["widths"].size() - 2]) * 0.5
+	for i in runs.size():
+		if not runs[i]["front"]:
+			_holder.add_child(_coil_skin(runs[i], i))
+	# The ship it holds never changes shape: baked into a texture the first
+	# time it is seen (_bake_ocean), drawn in one go.
 	_ocean_sprite = Sprite2D.new()
 	_ocean_sprite.name = "Baked"
 	_ocean_sprite.centered = false
@@ -289,47 +337,83 @@ func _build_ocean() -> void:
 	_ocean_ship = Node2D.new()
 	_ocean_ship.name = "HeldShip"
 	_holder.add_child(_ocean_ship)
-	# The free tip, waving: drawn live.
-	var tip := {"pts": PackedVector2Array(ShipArt.TIP), "widths": _tip_widths(), "front": false}
-	_tip_lines = _coil_lines(tip, true)
-	for l in _tip_lines:
-		_holder.add_child(l)
+	for i in runs.size():
+		if runs[i]["front"]:
+			_holder.add_child(_coil_skin(runs[i], i))
+	# The free tip, curling: its points move every frame.
+	_tip = _coil_skin({}, pieces.size())
+	_holder.add_child(_tip)
+	_curl_tip()
 
 
-# Bakes the coil (behind the ship, the ship, in front of it) into one texture.
-func _bake_ocean(with_ship: bool = true) -> void:
-	if _baking or (_ocean_sprite.texture != null and with_ship):
+# One run of the coil: a skin along its points (ship space), `s0` px along
+# the whole tentacle at its first point.
+func _coil_skin(p: Dictionary, i: int):
+	var sk = _TentSkin.new()
+	sk.name = "Coil%d" % i
+	if not p.is_empty():
+		var hws := PackedFloat32Array()
+		for w in p["widths"]:
+			hws.append(float(w) * 0.5)
+		sk.set_path(p["pts"], hws, p["s0"], p["ghosts"])
+	sk.set_cull(Rect2(-260, -160, 520, 600))
+	sk.set_param("soak_px", ShipData.SOAK_PX)
+	sk.set_param("fade_from", ShipData.FADE_FROM)
+	sk.set_param("fade_to", ShipData.FADE_TO)
+	sk.set_param("depth", COIL_DEPTH)
+	sk.set_param("depth_tint", ShipData.DEPTH_TINT)
+	sk.set_param("swell_len", COIL_SWELL_LEN)
+	sk.set_param("swell_px", COIL_SWELL_PX)
+	sk.set_param("swell_speed", 0.7)
+	sk.set_param("seed", 4.2)
+	sk.set_param("sucker_side", -1.0)
+	_coil.append(sk)
+	return sk
+
+
+# The free tip's points now: it curls on the ship's clock.
+func _curl_tip() -> void:
+	var ctrl: Array = []
+	for i in ShipArt.TIP.size():
+		var p: Vector2 = ShipArt.TIP[i]
+		var k: float = float(i) / float(ShipArt.TIP.size() - 1)
+		p += Vector2(sin(_t * 0.8 + float(i) * 0.9), cos(_t * 0.6 + float(i) * 1.1)) * (k * k * 6.0)
+		ctrl.append(p)
+	var sp: Array = _ShipArt.spline(ctrl, 5.0)
+	var pts: PackedVector2Array = sp[0]
+	var ts: PackedFloat32Array = sp[1]
+	var hws := PackedFloat32Array()
+	for t in ts:
+		var ci: int = clampi(int(floor(t)), 0, ShipArt.TIP_SHARE.size() - 1)
+		var cj: int = mini(ci + 1, ShipArt.TIP_SHARE.size() - 1)
+		hws.append(_ShipArt.width_at(lerpf(float(ShipArt.TIP_SHARE[ci]), float(ShipArt.TIP_SHARE[cj]), t - float(ci))) * 0.5)
+	var c: Array = _TentSkin.capped(pts, hws)
+	var tp: PackedVector2Array = c[0]
+	var tw: PackedFloat32Array = c[1]
+	tp.insert(0, _tip_ghost)
+	tw.insert(0, _tip_ghost_w)
+	_tip.set_path(tp, tw, _tip_s0 - _tip_ghost.distance_to(pts[0]), Vector2i(1, 0))
+
+
+# Bakes the held ship (with the hot-rim marker the ocean's shader uses) into
+# a texture; the coil round it is live skin.
+func _bake_ocean() -> void:
+	if _baking or _ocean_sprite.texture != null:
 		return
 	_baking = true
-	var pieces: Array = _ShipArt.coil_pieces(6.0)
-	var nodes: Array = []
 	var box := ShipArt.BODY_RECT.grow(4.0)
-	for p in pieces:
-		var ws: PackedFloat32Array = p["widths"]
-		var i: int = 0
-		for q: Vector2 in p["pts"]:
-			var r: float = ws[i] * 0.5 + 4.0
-			box = box.expand(q + Vector2(r, r)).expand(q - Vector2(r, r))
-			i += 1
 	box = Rect2(box.position.floor(), box.size.ceil())
-	for p in pieces:
-		if not p["front"]:
-			nodes.append_array(_coil_lines(p, false))
-	if with_ship:
-		var held := Node2D.new()
-		held.draw.connect(func(): _ShipArt.draw_ship(held, 0.15, 0.0, false, true, true))
-		nodes.append(held)
-	for p in pieces:
-		if p["front"]:
-			nodes.append_array(_coil_lines(p, false))
-	var tex: ImageTexture = await _bake(box, nodes)
+	var held := Node2D.new()
+	held.draw.connect(func(): _ShipArt.draw_ship(held, 0.15, 0.0, false, true, true))
+	var tex: ImageTexture = await _bake(box, [held])
 	_baking = false
 	if tex == null or not is_instance_valid(_ocean_sprite):
 		return
 	_ocean_sprite.texture = tex
 	_ocean_sprite.offset = box.position
-	_ocean_sprite.visible = true
-	events.append({"what": "baked", "ship": with_ship, "size": [tex.get_width(), tex.get_height()]})
+	# Taken over meanwhile (#367): the ship is the carrier's now.
+	_ocean_sprite.visible = not _taken
+	events.append({"what": "baked", "ship": true, "size": [tex.get_width(), tex.get_height()]})
 
 
 # Draws `nodes` (ship space) into a texture of `box` once, off screen.
@@ -372,57 +456,6 @@ func _body_texture(scorched: bool) -> void:
 		if _hull != null and _hull.scorched == scorched:
 			_hull.body_tex = tex
 			_hull.queue_redraw()
-
-
-# One run of the coil: a hot-rim marker, an outline, the body and a light
-# stripe, each a Line2D with the run's taper; suckers along a front run.
-# `live`: drawn in the ocean (the tip; the ocean's shader), else for the bake.
-func _coil_lines(p: Dictionary, live: bool) -> Array:
-	var pts: PackedVector2Array = p["pts"]
-	var ws: PackedFloat32Array = p["widths"]
-	var wmax: float = 1.0
-	for w in ws:
-		wmax = maxf(wmax, w)
-	var curve := Curve.new()
-	var total: float = 0.0
-	var acc := PackedFloat32Array([0.0])
-	for i in range(1, pts.size()):
-		total += pts[i].distance_to(pts[i - 1])
-		acc.append(total)
-	for i in pts.size():
-		curve.add_point(Vector2(acc[i] / maxf(total, 1.0), ws[i] / wmax))
-	var lines: Array = []
-	for layer in [["rim", ShipArt.RIM_KEY, 5.0], ["edge", COIL_DARK, 3.0], ["body", COIL_BODY, 0.0], ["light", COIL_LIGHT, -1.0]]:
-		var l := Line2D.new()
-		l.name = "Coil_" + str(layer[0])
-		l.points = pts if layer[0] != "light" else _side(pts, ws, -0.24)
-		l.width = wmax + float(layer[2]) if layer[0] != "light" else wmax * 0.2
-		l.width_curve = curve
-		l.default_color = layer[1]
-		l.joint_mode = Line2D.LINE_JOINT_ROUND
-		l.begin_cap_mode = Line2D.LINE_CAP_ROUND
-		l.end_cap_mode = Line2D.LINE_CAP_ROUND
-		l.round_precision = 4
-		l.antialiased = false
-		l.use_parent_material = live
-		lines.append(l)
-	if p["front"]:
-		var s := _Suckers.new()
-		s.pts = pts
-		s.widths = ws
-		s.use_parent_material = live
-		lines.append(s)
-	return lines
-
-
-static func _side(pts: PackedVector2Array, ws: PackedFloat32Array, share: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for i in pts.size():
-		var a: Vector2 = pts[maxi(i - 1, 0)]
-		var b: Vector2 = pts[mini(i + 1, pts.size() - 1)]
-		var n: Vector2 = (b - a).normalized().orthogonal()
-		out.append(pts[i] + n * ws[i] * share)
-	return out
 
 
 func _build_carrier() -> void:
@@ -557,9 +590,8 @@ func take_over() -> void:
 		return
 	_taken = true
 	_want_land = 0
-	# The coil without the ship: baked again (two frames); hidden till then.
+	# The coil without the ship: the ship's bake goes.
 	_ocean_sprite.visible = false
-	_bake_ocean(false)
 	mode = "carried"
 	_clip.clip_contents = false
 	carrier.visible = true
@@ -803,26 +835,18 @@ func _process_ocean(delta: float) -> void:
 			release_ocean(false)
 			return
 	_mat.set_shader_parameter("fade_all", fade)
+	var ly: float = to_global(Vector2(0, _lava_y)).y
+	if ly != _coil_lava_y or fade != _coil_alpha:
+		_coil_lava_y = ly
+		_coil_alpha = fade
+		for sk in _coil:
+			sk.set_param("lava_y", ly)
+			sk.set_param("alpha", fade)
 	_holder.position = -ShipData.SWAY_PIVOT + Vector2(0, bob + sink)
 	var sq: float = 1.0 + 0.015 * sin(_t * ShipData.SQUEEZE_SPEED)
 	_holder.scale = Vector2(1.0, sq)
 	# The tip curls.
-	var pts := PackedVector2Array()
-	for i in ShipArt.TIP.size():
-		var p: Vector2 = ShipArt.TIP[i]
-		var k: float = float(i) / float(ShipArt.TIP.size() - 1)
-		p += Vector2(sin(_t * 0.8 + float(i) * 0.9), cos(_t * 0.6 + float(i) * 1.1)) * (k * k * 6.0)
-		pts.append(p)
-	for l in _tip_lines:
-		if l is Line2D:
-			l.points = pts if l.name != "Coil_light" else _side(pts, _tip_widths(), -0.24)
-
-
-func _tip_widths() -> PackedFloat32Array:
-	if _tip_w.is_empty():
-		for s in ShipArt.TIP_SHARE:
-			_tip_w.append(_ShipArt.width_at(float(s)))
-	return _tip_w
+	_curl_tip()
 
 
 func _process_rise(delta: float) -> void:
@@ -1341,23 +1365,3 @@ class _Fx extends Node2D:
 			var door: Vector2 = to_local(ship.carrier.to_global(ShipArt.DOOR))
 			var p: Vector2 = ship.hatch_at.lerp(door, u) + Vector2(0, 3)
 			draw_rect(Rect2(p + Vector2(-3, -9), Vector2(6, 12)), Color(0.05, 0.06, 0.09, 0.9))
-
-
-# Suckers down one side of a front run of the coil.
-class _Suckers extends Node2D:
-	var pts: PackedVector2Array
-	var widths: PackedFloat32Array
-
-	func _draw() -> void:
-		var acc: float = 0.0
-		for i in range(1, pts.size()):
-			acc += pts[i].distance_to(pts[i - 1])
-			if acc < 11.0:
-				continue
-			acc = 0.0
-			var n: Vector2 = (pts[i] - pts[i - 1]).normalized().orthogonal()
-			var w: float = widths[i]
-			var p: Vector2 = pts[i] + n * w * 0.28
-			var r: float = maxf(1.5, w * 0.09)
-			draw_circle(p, r, COIL_SUCKER)
-			draw_circle(p, r * 0.5, COIL_DARK)
