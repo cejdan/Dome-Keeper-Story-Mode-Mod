@@ -26,6 +26,10 @@ const SWAY_SPEED := 0.45
 # The lava pockets pulse and the lava falls run.
 const PULSE := 0.32
 const FALL_SPEED := 16.0        # px a second
+# Still since #400 (the user found the moving background distracting): the
+# sway, the pulse and the falls are pinned at this time on their clock, so
+# they keep the look of that moment. A value < 0 animates them again.
+const CLOCK := 0.0
 
 # --- where it is drawn -------------------------------------------------------------
 # From the texture's top (ART_BT px over the ocean's ceiling bottom: only seen

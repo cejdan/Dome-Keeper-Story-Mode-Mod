@@ -5,11 +5,12 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t347_meter.gd"
 # coiled round a Halcyon pickup vessel over the chamber's middle, between the
 # two climbable tentacles. Checks: one ship, held in the ocean before the last
 # chain; hidden until the ocean round it has been seen; nothing of it
-# collides; it fits the ocean (between the walls, under the ceiling); it sways
-# slowly (measured over 12 s); the climbable tentacles and the anchors draw in
-# front of it. Shots: the coil from a few spots, a burst of the sway. Then
-# the frame meter (#347): the ship on screen vs the same spot with it hidden,
-# twice each; far from the ocean it draws nothing.
+# collides; it fits the ocean (between the walls, under the ceiling); it
+# holds still far back (#400; measured over 12 s); the climbable tentacles
+# and the anchors draw in front of it. Shots: the coil from a few spots, a
+# burst of it held still. Then the frame meter (#347): the ship on screen vs
+# the same spot with it hidden, twice each; far from the ocean it draws
+# nothing.
 
 const Ship = preload("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
 static var _Ship = Ship  # calls go through this: lazy_preload makes const-preload calls slow
@@ -95,14 +96,14 @@ func run(h) -> void:
 		ys.append(g.origin.y)
 	var rmin: float = rots.min()
 	var rmax: float = rots.max()
-	h.note("sway over 12 s", {"angle_deg": [rad_to_deg(rmin), rad_to_deg(rmax)], "y": [ys.min(), ys.max()]})
-	# Far back (#391) it drifts in whole pixels instead of turning (crisp).
+	h.note("far ship over 12 s", {"angle_deg": [rad_to_deg(rmin), rad_to_deg(rmax)], "y": [ys.min(), ys.max()]})
+	# Far back it holds still (#400; before it drifted in whole pixels, #391).
 	var xs: Array = []
 	for i in 24:
 		await h.wait(0.25)
 		xs.append(ship.ocean.position.x)
-	h.check("it sways slowly (a few px, no jumps, never turned far back)", rmax - rmin < 0.001 and ys.max() - ys.min() >= 1.0 and ys.max() - ys.min() < 10.0 and xs.max() - xs.min() >= 1.0, [rmax - rmin, ys.max() - ys.min(), xs.max() - xs.min()])
-	await h.burst("sway", 8, 15)
+	h.check("it holds still far back (#400: not turned, not moved)", rmax - rmin < 0.001 and ys.max() == ys.min() and xs.max() == xs.min(), [rmax - rmin, ys.max() - ys.min(), xs.max() - xs.min()])
+	await h.burst("still", 8, 15)
 	# From the left tentacle's tip, as a climber sees it.
 	if tents != null and tents.rigs.size() > 0:
 		var a: Vector2 = tents.rigs[0].pad_top_now()

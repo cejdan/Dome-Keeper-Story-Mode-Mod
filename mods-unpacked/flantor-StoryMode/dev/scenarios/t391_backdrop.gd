@@ -6,6 +6,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t347_meter.gd"
 #   chained_wide      the ocean's air band, wide: the backdrop between the two
 #                     chained tentacles, the far ship in its coil
 #   far_ship_close    the far ship close up
+#   still_diff        #400: two frames 4 s apart over it, changed pixels red
 #   keeper_foreground a keeper on a tentacle's tip in front of it
 #   parallax_*        the same spot with the view moved left and right
 #   forward_*         the cutscene: the far coil brings the ship forward out
@@ -14,7 +15,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t347_meter.gd"
 #   maze_*            the drained ocean with the maze up
 # Checks: the backdrop is built and fades in once the band is seen; the far
 # ship is behind the lava, between the backdrop's layers, small, inside the
-# band; nothing of it collides; the cutscene still sets the ship down at the
+# band; nothing of it collides; it and the backdrop hold still (#400: the
+# ship's position, and a pixel diff over them 4 s apart); the cutscene still sets the ship down at the
 # dome (taken, handed over at full size, landed live); the backdrop dims with
 # the maze up. Frame meter: the ocean with the backdrop and the far ship on
 # screen vs the same spot with both hidden, three times each.
@@ -124,7 +126,7 @@ func run(h) -> void:
 	h.check("small, inside the air band, over the far sea's horizon", is_equal_approx(ship._k, ShipData.FAR_SCALE) and fin.y > bd.band_top + 2.0 and belly.y < bd.horizon_y and nose.x - tail.x < 100.0,
 		{"k": ship._k, "band_top": bd.band_top, "fin": fin, "belly": belly, "horizon": bd.horizon_y, "length": nose.x - tail.x})
 	await h.shot("chained_wide")
-	# Close on the far ship; its sway (whole-pixel drifts).
+	# Close on the far ship: it and the backdrop hold still (#400).
 	hold_cam(h, far + Vector2(0, 8), z0 * 2.4)
 	await h.wait(1.0)
 	await h.shot("far_ship_close")
@@ -134,9 +136,10 @@ func run(h) -> void:
 		await h.wait(0.25)
 		xs.append(ship.ocean.position.x)
 		ys.append(ship.ocean.position.y)
-	h.note("far sway over 6 s (px)", {"x": [xs.min(), xs.max()], "y": [ys.min(), ys.max()]})
-	h.check("it drifts a little, in whole pixels", (xs.max() - xs.min() > 0.0 or ys.max() - ys.min() > 0.0) and xs.max() - xs.min() < 8.0, [xs.max() - xs.min(), ys.max() - ys.min()])
-	await h.burst("far_sway", 6, 20)
+	h.note("far ship over 6 s (px)", {"x": [xs.min(), xs.max()], "y": [ys.min(), ys.max()]})
+	h.check("#400: the far ship holds still", xs.max() == xs.min() and ys.max() == ys.min(), [xs.max() - xs.min(), ys.max() - ys.min()])
+	await still_check(h, far)
+	await h.burst("far_still", 6, 20)
 	# A keeper on the left tentacle's tip, in front of it all.
 	var tip: Vector2 = tents.rigs[0].pad_top_now()
 	k.teleport(tip + Vector2(0, -14))
@@ -242,6 +245,47 @@ func run(h) -> void:
 		await h.wait(1.0)
 		await h.shot("maze_band")
 	free_cam()
+
+
+# #400: two frames 4 s apart over the far ship and the backdrop round it,
+# from the air band's top down to 16 px over the near lava: no pixel may
+# change. The lava is foreground and moves: its embers pop up to 14 px off
+# the surface, and its flickering light over it (lava_field's glow passes)
+# is hidden for the two frames. The changed pixels go red in a diff image.
+func still_check(h, far: Vector2) -> void:
+	var rects: Array = _Story.view_rects()
+	var view: Rect2 = rects[0]
+	var world := Rect2(Vector2(far.x - 140.0, bd.band_top + 2.0), Vector2(280.0, bd.lava_y - 16.0 - bd.band_top - 2.0)).intersection(view)
+	var glows: Array = [_lava._og, _lava._glow].filter(func(x): return x != null and x.visible)
+	for g in glows:
+		g.visible = false
+	await h.frames(2)
+	await RenderingServer.frame_post_draw
+	var a: Image = h.get_viewport().get_texture().get_image()
+	await h.wait(4.0)
+	await RenderingServer.frame_post_draw
+	var b: Image = h.get_viewport().get_texture().get_image()
+	for g in glows:
+		g.visible = true
+	var sz := Vector2(a.get_size())
+	var p0: Vector2 = (world.position - view.position) / view.size * sz
+	var p1: Vector2 = (world.end - view.position) / view.size * sz
+	var r := Rect2i(Vector2i(p0.ceil()), Vector2i((p1 - p0).floor()))
+	r = r.intersection(Rect2i(Vector2i.ZERO, a.get_size()))
+	var diff: Image = b.get_region(r)
+	var changed: int = 0
+	for y in r.size.y:
+		for x in r.size.x:
+			var ca: Color = a.get_pixel(r.position.x + x, r.position.y + y)
+			var cb: Color = b.get_pixel(r.position.x + x, r.position.y + y)
+			if absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b) > 0.01:
+				changed += 1
+				diff.set_pixel(x, y, Color(1, 0, 0))
+	diff.save_png(h.out_dir.path_join("%03d_still_diff.png" % h.shot_index))
+	h.shot_index += 1
+	var n: int = r.size.x * r.size.y
+	h.note("#400 still region", {"world": world, "px": r, "changed": changed, "of": n})
+	h.check("#400: the backdrop and the far ship don't change in 4 s", n > 10000 and changed == 0, [changed, n])
 
 
 class _Hold extends Node:

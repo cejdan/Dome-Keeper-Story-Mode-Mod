@@ -114,6 +114,7 @@ func _layer(n: String, shader: Shader, which: int, z: int, origin: Vector2, far:
 	mat.set_shader_parameter("sway_speed", BD.SWAY_SPEED)
 	mat.set_shader_parameter("pulse", BD.PULSE)
 	mat.set_shader_parameter("fall_speed", BD.FALL_SPEED)
+	mat.set_shader_parameter("clock", BD.CLOCK)
 	_mats.append(mat)
 	var r := _Rect.new()
 	r.name = n
