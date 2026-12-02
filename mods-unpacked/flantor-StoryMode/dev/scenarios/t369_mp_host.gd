@@ -63,7 +63,7 @@ func run(h) -> void:
 		if kk != k:
 			client_pid = kk.playerId
 	h.check("host: the client's keeper died in the lava: too late, for everyone", ended and Level.mode.too_late_shown == ["lava"] and _RisingLava.events.is_empty() == false, [Level.mode.too_late_shown, client_pid])
-	var screen: bool = await h.until(func(): return Level.stage.endingPanel != null, 40.0)
+	var screen: bool = await h.until(func(): return Level.stage.endingPanel != null, 70.0)
 	await h.wait(2.0)
 	await h.shot("host_end_screen")
 	h.check("host: the run is lost; the end screen", screen and GameWorld.lost and Level.mode.end_screens == 1, [GameWorld.lost, Level.mode.end_screens])

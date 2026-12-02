@@ -422,15 +422,17 @@ func _breach():
 	return b
 
 
-# Every peer (the too-late ending after a suit death, endings/ending_director.gd):
-# the lava breaks through at the surface for the ending's look. The run is
-# already lost, so no beat or window follows (surface_breach.gd waits on it).
+# Every peer (the endings' scene, endings/ending_director.gd: the flee #433, the
+# too-late after a suit death #434): the lava breaks through at the surface for
+# the ending's look. The run is already over, so no beat or window follows
+# (surface_breach.gd waits on it).
 func breach_show() -> void:
 	if _breach() != null:
 		_breach_node.begin(true)
 
 
-# Every peer (Storymode's too-late moment, "surface"): the lava takes the ship.
+# Every peer (the too-late ending's scene, #434, whichever way it was lost): the
+# lava takes the ship.
 func breach_wreck() -> void:
 	if _breach() != null:
 		_breach_node.wreck()

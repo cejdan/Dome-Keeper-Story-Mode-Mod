@@ -76,10 +76,13 @@ const WASH_ALPHA := 0.10           # the violet light over the whole scene, at m
 # --- the endings' scene (endings/ending_director.gd) ----------------------------------
 # The cameras go to the dome first (WATCH_*: close enough to see the ship and
 # the breakthrough), WATCH_S for the pan; the breakthrough runs BREAK_WAIT_S
-# before the next step.
+# before the next step; in the too-late ending (#434) the wreck runs
+# WRECK_WAIT_S before the horror (the halves are sinking as the tentacles
+# come up out of the lava; data/surface_breach.gd WRECK_S is 5.2).
 const WATCH_DX := -70.0
 const WATCH_UP := 90.0
 const WATCH_W := 760.0
 const WATCH_H := 428.0
 const WATCH_S := 1.6
 const BREAK_WAIT_S := 2.3
+const WRECK_WAIT_S := 3.9

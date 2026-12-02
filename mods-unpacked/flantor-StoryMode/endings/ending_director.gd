@@ -77,35 +77,48 @@ func play_fallen() -> void:
 	_step("end_screen")
 
 
-# Too late (#369): the rising lava took the run. Its card; after a suit death
-# (not "surface", which ends at the surface already) every camera then goes up
-# to the dome, where the lava breaks through, for a few seconds; then the
-# horror's last lines (beat too_late_thanks, the doom thanks without the thank
-# you), then the end screen. Online the host leads; clients get each step.
-func play_too_late(cause: String) -> void:
+# Too late (#369): the rising lava took the run. One ending whichever way
+# (#434: a suit death during the rise, or nobody boarded in the surface
+# breach's window; `cause` only says which): every camera goes to the dome;
+# the lava breaks through there (unless it already had: the window ran out),
+# then takes the ship (the #403 wreck); the horror bursts out
+# (endings/horror_rises.gd); its last lines (beat too_late_thanks, the doom
+# thanks without the thank you); the card; the end screen. Online the host
+# leads; clients get each step.
+func play_too_late(_cause: String) -> void:
 	playing = "too_late"
-	_step("cards")
-	await _cards(Endings.TOO_LATE_SURFACE_CARDS if cause == "surface" else Endings.TOO_LATE_DEATH_CARDS, "doom")
-	if cause != "surface":
-		_step("surface")
-		_scene("shot")
+	_step("surface")
+	_scene("watch")
+	await get_tree().create_timer(HR.WATCH_S + 0.3).timeout
+	if not _breach_through():
+		_step("breach")
 		_scene("breach")
-		await get_tree().create_timer(load(Story.MOD_DIR + "data/rising_lava.gd").DEATH_SURFACE_S).timeout
+		await get_tree().create_timer(HR.BREAK_WAIT_S).timeout
+	_step("wreck")
+	_scene("wreck")
+	await get_tree().create_timer(HR.WRECK_WAIT_S).timeout
+	_step("horror")
+	_scene("horror")
+	await get_tree().create_timer(HR.SCENE_S).timeout
 	_step("thanks")
 	var beats = _StoryBeats.instance()
 	if beats != null:
 		await beats.play_now("too_late_thanks")
+	_step("cards")
+	await _cards(Endings.TOO_LATE_CARDS, "doom")
 	_step("end_screen")
 
 
 # --- the scene at the surface ------------------------------------------------------------
 #
-# The endings' surface scene (#424, #433), one step at a time on every peer:
-# the host plays each step here and sends it to the clients.
-#   "shot"    every local camera goes up to the dome (endings/surface_shot.gd)
-#   "watch"   the same, framed to take in the ship and the ground round the dome
+# The endings' surface scene (#433 flee, #434 too late), one step at a time on
+# every peer: the host plays each step here and sends it to the clients.
+#   "watch"   every local camera goes up to the dome (endings/surface_shot.gd),
+#             framed to take in the ship and the ground round the dome
 #   "breach"  the lava breaks through round the dome (RisingLava.breach_show(),
 #             its look only: no beat or boarding window in an ending)
+#   "wreck"   the lava takes the ship (RisingLava.breach_wreck(); the ground
+#             shows broken at once if it wasn't here yet)
 #   "horror"  the tentacles and the great eye burst out (endings/horror_rises.gd)
 #             and every camera pulls back to show them
 # Steps shown on this instance, in order (playtests).
@@ -133,8 +146,6 @@ func _net_scene(s: String) -> void:
 func _scene_here(s: String) -> void:
 	scene_steps.append(s)
 	match s:
-		"shot":
-			_shot()
 		"watch":
 			var shot = _shot()
 			if shot != null:
@@ -143,6 +154,10 @@ func _scene_here(s: String) -> void:
 			var rise = load(Story.MOD_DIR + "endgame/rising_lava.gd").find()
 			if rise != null:
 				rise.breach_show()
+		"wreck":
+			var rise = load(Story.MOD_DIR + "endgame/rising_lava.gd").find()
+			if rise != null:
+				rise.breach_wreck()
 		"horror":
 			load(Story.MOD_DIR + "endings/horror_rises.gd").show_here()
 			var shot = _shot()

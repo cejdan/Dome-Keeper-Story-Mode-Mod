@@ -82,6 +82,19 @@ func run(h) -> void:
 	h.check("client: no recall (it stayed in the lava)", lava.recalls == 0, lava.recalls)
 	await h.wait(0.6)
 	await h.shot("client_too_late")
+	# #434: the host's too-late scene plays here: up to the dome, the lava
+	# breaks through and takes the ship, the horror bursts out.
+	var ed = Level.mode.get_node_or_null("StoryEndings")
+	var Ship = load("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
+	await h.until(func(): return ed.scene_steps.has("wreck"), 20.0)
+	await h.wait(2.4)
+	await h.shot("client_ship_eaten")
+	var HorrorRises = load("res://mods-unpacked/flantor-StoryMode/endings/horror_rises.gd")
+	var risen: bool = await h.until(func(): return HorrorRises.events.any(func(e): return e["what"] == "eye_open"), 20.0)
+	await h.wait(1.0)
+	await h.shot("client_horror_risen")
+	var ship = Ship.find()
+	h.check("client: the host's scene plays here (watch, breach, wreck, horror); the ship wrecked", risen and ed.scene_steps == ["watch", "breach", "wreck", "horror"] and ship != null and ship.mode in ["wreck", "wrecked"], [ed.scene_steps, ship.mode if ship != null else null])
 	var screen: bool = await h.until(func(): return Level.stage.endingPanel != null, 60.0)
 	await h.wait(2.0)
 	var panel = Level.stage.endingPanel

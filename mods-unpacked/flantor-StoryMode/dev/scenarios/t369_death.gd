@@ -5,17 +5,18 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenarios/t369_rise.gd"
 # the rise starts a few rows under the keeper, who stays in the shaft. The
 # lava closes over it; with its suit near full heat it gives out: the keeper
 # is not sent home (it stays where it died), the "too late" moment plays (the
-# keeper sinks away into the lava), the [DRAFT] card, the end screen
-# ("[DRAFT] Too Late"), the run lost. Before that a gas death would be the
-# same: `ends_run()` is checked for it.
-
-const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
+# keeper sinks away into the lava), then the too-late ending's one scene
+# (#434, the same as t406_breach's: the cameras to the dome, the lava breaks
+# through and takes the ship, the horror bursts out, too_late_thanks, the
+# card, the end screen "Too Late"), the run lost. Before that a gas death would
+# be the same: `ends_run()` is checked for it.
 
 
 func run(h) -> void:
 	if not await setup(h):
 		return
 	var k = h.keeper()
+	unmute_too_late_thanks()
 	await dig_clean(h, Vector2i(3, 100), Vector2i(4, ceiling))
 	await place(h, k, Vector2i(3, 120))
 	h.check("before the rise, a death would still be a recall", not _RisingLava.ends_run(), _RisingLava.state())
@@ -34,22 +35,5 @@ func run(h) -> void:
 	await h.wait(0.5)
 	await h.burst("sinking_away", 6, 8)
 	h.check("the too-late moment plays (lava)", Level.mode.too_late_shown == ["lava"], Level.mode.too_late_shown)
-	var ed = Level.mode.get_node_or_null("StoryEndings")
-	await h.until(func(): return ed.playing == "too_late" and ed.last_step == "cards", 15.0)
-	var seen: Array = []
-	var t_end: float = h.now() + 30.0
-	while h.now() < t_end and ed.last_step == "cards":
-		var box = h.beat_box()
-		if box != null and box.get("cards") != null and box.current_card() != "" and not seen.has(box.current_card()):
-			await h.wait(1.2)
-			seen.append(box.current_card())
-			await h.shot("card_%d" % seen.size())
-		await h.wait(0.2)
-	h.check("the card shows", seen == Endings.TOO_LATE_DEATH_CARDS, seen)
-	await h.until(func(): return Level.stage.endingPanel != null, 20.0)
-	await h.wait(3.0)
-	var panel = Level.stage.endingPanel
-	await h.shot("too_late_end_screen")
-	h.check("the end screen reads \"%s\"" % Endings.TOO_LATE_TITLE, panel != null and panel.titleLabel.text == Endings.TOO_LATE_TITLE, panel.titleLabel.text if panel != null else "")
-	h.check("the run is recorded as lost, not won", GameWorld.lost and not GameWorld.won)
-	h.check("one end screen", Level.mode.end_screens == 1, Level.mode.end_screens)
+	# #434: the one too-late scene (the same as when the breach's window runs out, t406_breach).
+	await too_late_scene(h, k, false)

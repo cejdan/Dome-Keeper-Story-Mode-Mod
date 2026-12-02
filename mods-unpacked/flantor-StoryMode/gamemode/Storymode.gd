@@ -418,9 +418,10 @@ func keeper_lost() -> void:
 # or a keeper died in the suit before anyone entered the lair (`cause` "lava"
 # or "gas", `pid` that keeper). The run ends in failure for everyone: play
 # stops, the moment plays on every instance (the lost keeper sinks into the
-# lava; the surface shakes and roars), a [DRAFT] card, the end screen. The host
-# decides (a client's keeper asks through StoryNet.too_late). Returns whether
-# it started.
+# lava; the window's end shakes and roars), then one ending for both (#434,
+# endings/ending_director.gd play_too_late: the lava takes the ship, the horror
+# bursts out, its last lines, the card, the end screen). The host decides (a
+# client's keeper asks through StoryNet.too_late). Returns whether it started.
 func too_late(cause: String, pid: String = "") -> bool:
 	if not multiplayer.is_server() or not _can_end():
 		return false
@@ -453,17 +454,14 @@ var too_late_shown: Array = []
 
 
 # The moment, on this instance: the lost keeper glows and sinks away into the
-# lava; at the surface, the lava takes the ship (#403, endgame/surface_breach.gd).
+# lava; at the window's end, a roar and a jolt. The lava takes the ship in the
+# ending's scene after it, the same either way (#434, ending_director.gd).
 func _too_late_fx(cause: String, pid: String) -> void:
 	too_late_shown.append(cause)
 	var Sfx = load(Story.MOD_DIR + "boss/sfx.gd")
 	if cause == "surface":
-		var rise = load(Story.MOD_DIR + "endgame/rising_lava.gd").find()
-		if rise != null:
-			rise.breach_wreck()
-		else:
-			InputSystem.shake(22.0, 1.8, 12.0)
-			Sfx.play("roar", -1.0, 0.55)
+		InputSystem.shake(22.0, 0.8, 12.0)
+		Sfx.play("roar", -1.0, 0.55)
 		return
 	InputSystem.shake(12.0, 0.8, 14.0)
 	Sfx.play("keeper_down", -4.0, 0.8)

@@ -18,16 +18,17 @@ extends Node2D
 #           eruptions come faster; over the last part the ship trembles on its
 #           legs and the tremor grows. No HUD timer: the ground says it.
 #   wreck   nobody boarded: the host ends the run (Storymode.too_late
-#           "surface"); its moment, on every peer, is the wreck: the ground
-#           under the ship gives way into a lava pool, the ship tilts, burns,
-#           breaks in two in an explosion and sinks (ship.wreck()); fire and
-#           smoke after. The cards follow (data/rising_lava.gd SURFACE_HOLD_S).
+#           "surface"). The too-late ending's scene (#434, the same after a
+#           suit death; endings/ending_director.gd) has, on every peer, the
+#           wreck: the ground under the ship gives way into a lava pool, the
+#           ship tilts, burns, breaks in two in an explosion and sinks
+#           (ship.wreck()); fire and smoke after. Then the horror bursts out.
 #
 # The host decides: it plays the beat (StoryBeats.play_now, for the team
 # online), opens the window and ends it (RisingLava breach_window() /
 # breach_lost(), Data team1.story.floodstate "breach" -> "window" ->
 # "surfaced", sent with StoryNet.flood_state). Clients follow those states;
-# the wreck comes to them with the too-late moment (Storymode._net_too_late).
+# the wreck comes to them as a step of the ending's scene (ending_director._net_scene).
 # A keeper who boards in the window ends the run for everyone (the ship's
 # co-op rules), and the window stops.
 #
@@ -277,7 +278,8 @@ func _close_window(why: String) -> void:
 	window_closed.emit(why)
 
 
-# Every peer (Storymode's too-late moment for "surface"): the lava takes the ship.
+# Every peer (the too-late ending's scene, #434): the lava takes the ship. Not
+# yet broken through (a load): the ground is broken at once, nothing heaves.
 func wreck() -> void:
 	if phase == "wreck":
 		return

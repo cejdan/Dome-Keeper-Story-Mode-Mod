@@ -458,12 +458,9 @@ Then, the teeth.
 
 ## Too late
 
-The rising lava's loss (#369, `data/endings.gd` TOO_LATE_*): after the last chain a suit death no longer recalls the keeper to the dome, and when the lava reaches the surface and nobody boards the ship in the few seconds after the warning (#406), the lava takes the ship (#403) and the run ends. After the card the horror speaks (story beat too_late_thanks); after a suit death the cameras first go up to the surface, where the lava breaks through.
+The rising lava's loss (#369, `data/endings.gd` TOO_LATE_*): after the last chain a suit death no longer recalls the keeper to the dome, and when the lava reaches the surface and nobody boards the ship in the few seconds after the warning (#406), the run ends too. Both are one ending (#434): the cameras go up to the dome, the lava breaks through and takes the ship (#403), the tentacles and the great eye burst out of the ground, the horror speaks (story beat too_late_thanks), then the card and the end screen. (The suit death's own card, "The rising lava overheated your suit. No one saved you this time.", was retired with it.)
 
-### too_late_death
-The rising lava overheated your suit. No one saved you this time.
-
-### too_late_surface
+### too_late
 The volcano erupted and took the ship and the dome with it.
 
 ## End screen titles
