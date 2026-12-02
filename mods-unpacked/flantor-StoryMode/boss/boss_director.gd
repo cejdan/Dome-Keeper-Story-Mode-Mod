@@ -422,6 +422,9 @@ func _chase_done() -> void:
 		# Where the tentacles stopped, for the clients' copies.
 		if not Network.is_offline_mode():
 			_to_clients(_net_chase.bind(chase.net_state()))
+		# They give up and pull back down the trail, then are gone (#399; each
+		# client's copy does the same from the state change).
+		chase.retreat()
 	_set_state("finale")
 	_start_finale()
 
@@ -725,7 +728,7 @@ func _client_process(delta: float) -> void:
 			music.chase(1.0 - chase.my_gap() / 260.0)
 		"finale":
 			if chase != null and is_instance_valid(chase):
-				chase.running = false
+				chase.retreat()
 			if not _ensure_layer():
 				return
 			if finale == null or not is_instance_valid(finale):

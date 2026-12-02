@@ -20,6 +20,11 @@ extends Node2D
 # keeper out of the dome costs the team a heart. Online the host runs the
 # chase; a client's copy is a `puppet` that draws the host's trail and tips
 # (net_state() -> net_apply(), sent by the director).
+#
+# When the team is home (the final dome battle, #399) the tentacles give up:
+# retreat() pulls every tip back down the trail, faster and faster, fading,
+# then the node hides and stops for good. Every peer runs its own retreat from
+# the state change; a load or late join in the finale never builds a chase.
 
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 static var _Story = Story  # calls go through this: lazy_preload makes const-preload calls slow
@@ -55,6 +60,8 @@ var _rumble: float = 0.0
 var _switch_t: float = 0.0
 var held: bool = false       # #370: waiting for the maze's beat and reveal
 var cuts: int = 0            # detours cut out of the trail (playtests)
+var leaving: float = -1.0    # #399: seconds into the retreat (-1: not leaving)
+var gone: bool = false       # #399: retreated: hidden, nothing runs
 
 # Online (#230).
 var puppet: bool = false     # a client's copy: draws what the host sends
@@ -200,7 +207,12 @@ func _retarget(k) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if GameWorld.paused or not running:
+	if GameWorld.paused or gone:
+		return
+	if leaving >= 0.0:
+		_leave_step(delta)
+		return
+	if not running:
 		return
 	time += delta
 	if puppet:
@@ -332,6 +344,69 @@ func _feel(delta: float) -> void:
 			_Sfx.play("burrow", -14.0 + 8.0 * (1.0 - g / 120.0), 0.8)
 
 
+# ---------------------------------------------------------------- the retreat (#399)
+
+const LEAVE_S := 1.8          # seconds from the turn to gone
+const LEAVE_SPEED := 160.0    # px/s back down the trail at the start ...
+const LEAVE_ACCEL := 520.0    # ... gaining this each second
+const LEAVE_FADE := 0.6       # the last seconds fade out
+
+
+# The team is home: the tentacles pull back the way they came and are gone.
+# Idempotent; the chase stops hunting at once (no touches, no rumble). Off
+# every local view there is nothing to watch: gone at once.
+func retreat() -> void:
+	running = false
+	if leaving >= 0.0 or gone:
+		return
+	leaving = 0.0
+	wait = 0.0
+	recoil = 0.0
+	# Nothing to pull back (still in the wreck, or off any view): just gone.
+	if float(heads[0]) <= 2.0 or not _on_a_view():
+		_gone()
+		return
+	_Sfx.play("burrow", -6.0, 0.8)
+
+
+func _on_a_view() -> bool:
+	for k in _Story.local_keepers():
+		var r: Rect2 = _Story.view_rect(k.playerId, 40.0)
+		if not r.has_area():
+			continue
+		var view := Rect2(to_local(r.position), r.size)
+		for i in heads.size():
+			var h: float = float(heads[i])
+			var d: float = maxf(0.0, h - BODY)
+			while h > 2.0 and d <= h:
+				if view.has_point(point_at(d)):
+					return true
+				d += 40.0
+	return false
+
+
+func _leave_step(delta: float) -> void:
+	time += delta
+	leaving += delta
+	var back: float = (LEAVE_SPEED + LEAVE_ACCEL * leaving) * delta
+	for i in heads.size():
+		heads[i] = float(heads[i]) - back
+	modulate.a = clampf((LEAVE_S - leaving) / LEAVE_FADE, 0.0, 1.0)
+	if leaving >= LEAVE_S or heads.all(func(x): return float(x) <= 2.0):
+		_gone()
+		return
+	queue_redraw()
+
+
+func _gone() -> void:
+	gone = true
+	leaving = maxf(leaving, 0.0)
+	visible = false
+	set_physics_process(false)
+	queue_redraw()
+	ModLoaderLog.info("Chase: the tentacles are gone", "flantor-StoryMode")
+
+
 # ---------------------------------------------------------------- online (#230)
 
 # The host's chase for clients: the clocks, the tips, the target, and the
@@ -353,7 +428,7 @@ func resend() -> void:
 # A puppet takes the host's chase. False when the trail part does not fit on
 # what this copy has (it missed some): the director asks for all of it again.
 func net_apply(d: Array) -> bool:
-	if not puppet or d.size() < 12:
+	if not puppet or d.size() < 12 or leaving >= 0.0 or gone:
 		return true
 	var base: int = int(d[8])
 	if base > trail.size():
@@ -446,7 +521,8 @@ var _marks: Dictionary = {}   # playerId -> Node2D, with 2+ local keepers
 func _draw_warning() -> void:
 	var locals: Array = _Story.local_keepers()
 	if locals.size() <= 1 or Level.viewports == null:
-		_draw_warning_on(self, _Story.local_keeper())
+		if leaving < 0.0:
+			_draw_warning_on(self, _Story.local_keeper())
 		return
 	for k in locals:
 		var m: Node2D = _mark_for(k)
@@ -473,7 +549,7 @@ func _mark_for(k) -> Node2D:
 # The mark for keeper `k`'s view, drawn on `ci` (this node or a child at its
 # origin, so both share its space).
 func _draw_warning_on(ci: CanvasItem, k) -> void:
-	if not _ok(k) or float(heads[0]) <= 2.0:
+	if not _ok(k) or float(heads[0]) <= 2.0 or leaving >= 0.0 or gone:
 		return
 	var r: Rect2 = _Story.view_rect(k.playerId, -10.0)
 	if not r.has_area():
