@@ -78,9 +78,12 @@ func run(h) -> void:
 	var tents = Level.map.get_node_or_null("StoryOceanTentacles")
 	var anch = Level.map.get_node_or_null("StoryChainAnchors")
 	var lava = Level.map.get_node_or_null("StoryLavaField")
-	h.check("drawn over the lava, under the climbable tentacles and the anchors", ship.z_index == 7 and lava != null and ship.get_index() > lava.get_index()
+	# Since #391 the held ship is far back in the deep-cave backdrop: behind the
+	# lava and everything else, between the backdrop's layers (absolute z).
+	var BD = load("res://mods-unpacked/flantor-StoryMode/data/cave_backdrop.gd")
+	h.check("drawn far back: behind the lava (and so behind the climbable tentacles and the anchors)", not ship.ocean.z_as_relative and ship.ocean.z_index == BD.Z_SHIP and lava != null and BD.Z_SHIP < lava.z_index
 		and (tents == null or tents.get_index() > ship.get_index()) and (anch == null or anch.get_index() > ship.get_index()),
-		{"ship": [ship.z_index, ship.get_index()], "lava": [lava.z_index, lava.get_index()] if lava != null else null, "tents": tents.get_index() if tents != null else null, "anchors": anch.get_index() if anch != null else null})
+		{"ocean z": [ship.ocean.z_index, ship.ocean.z_as_relative], "lava": [lava.z_index, lava.get_index()] if lava != null else null, "tents": tents.get_index() if tents != null else null, "anchors": anch.get_index() if anch != null else null})
 	await h.shot("coil_held_ship")
 	# The sway: 12 s of the ship's angle and height.
 	var rots: Array = []
@@ -93,7 +96,12 @@ func run(h) -> void:
 	var rmin: float = rots.min()
 	var rmax: float = rots.max()
 	h.note("sway over 12 s", {"angle_deg": [rad_to_deg(rmin), rad_to_deg(rmax)], "y": [ys.min(), ys.max()]})
-	h.check("it sways slowly (a few degrees, a few px, no jumps)", rmax - rmin > 0.01 and rmax - rmin < 0.12 and ys.max() - ys.min() > 1.5 and ys.max() - ys.min() < 30.0, [rmax - rmin, ys.max() - ys.min()])
+	# Far back (#391) it drifts in whole pixels instead of turning (crisp).
+	var xs: Array = []
+	for i in 24:
+		await h.wait(0.25)
+		xs.append(ship.ocean.position.x)
+	h.check("it sways slowly (a few px, no jumps, never turned far back)", rmax - rmin < 0.001 and ys.max() - ys.min() >= 1.0 and ys.max() - ys.min() < 10.0 and xs.max() - xs.min() >= 1.0, [rmax - rmin, ys.max() - ys.min(), xs.max() - xs.min()])
 	await h.burst("sway", 8, 15)
 	# From the left tentacle's tip, as a climber sees it.
 	if tents != null and tents.rigs.size() > 0:

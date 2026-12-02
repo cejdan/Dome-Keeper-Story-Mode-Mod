@@ -4,16 +4,21 @@ extends Node2D
 # Values in data/ship.gd, its art in endgame/ship_art.gd; the coil is the
 # horror's own skin (map/tentacle_skin.gd, #371).
 #
-#   In the ocean (before the last chain): background art. A third tentacle,
-#   much bigger than the two climbable ones, comes up out of the deep lava
-#   over the chamber's middle and is coiled twice round the ship, holding it
-#   up out of the lava with its tip curled over the bridge. It sways slowly.
-#   Nothing collides with it. Under the lava it soaks like the climbable
-#   tentacles and fades into the deep; above it, a lava haze puts it behind
-#   them. The ship is baked once into a texture (endgame/ship_ocean.gdshader
-#   soaks it); the coil round it is live tentacle skin, in runs behind and in
-#   front of the hull, swelling and watching like the others. Hidden until the
+#   In the ocean (before the last chain): far back, in the deep-cave backdrop
+#   (#391, endgame/cave_backdrop.gd), small (ShipData.FAR_SCALE) and hazy,
+#   behind the lava and the play area, between the backdrop's back and front
+#   layers: a giant tentacle rises out of the far lava sea over the chamber's
+#   middle and is coiled twice round the ship, holding it up with its tip
+#   curled over the bridge. It sways slowly. Nothing collides with it, and
+#   nothing of it is in the foreground. The ship is baked once into a texture
+#   at that size (ShipArt.draw_far; endgame/ship_ocean.gdshader hazes it and
+#   sinks it into the far sea); the coil round it is live tentacle skin at the
+#   same size, in runs behind and in front of the hull. Hidden until the
 #   player has seen the ocean round it; drawn only while a view shows it.
+#
+#   At the last chain the cutscene takes it over (take_over()): the far coil
+#   brings the ship forward out of the backdrop, growing to full size, over
+#   the near lava (FORWARD_S), and then drags it under (release_ocean).
 #
 #   At the last chain (EndGame.when_free): the last-chain cutscene (#367,
 #   endgame/last_chain.gd) takes the ship over and sets it down by the dome.
@@ -82,6 +87,7 @@ static var _StoryNet = StoryNet  # calls go through this: lazy_preload makes con
 const TentSkin = preload("res://mods-unpacked/flantor-StoryMode/map/tentacle_skin.gd")
 static var _TentSkin = TentSkin  # calls go through this: lazy_preload makes const-preload calls slow
 const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
+const BD = preload("res://mods-unpacked/flantor-StoryMode/data/cave_backdrop.gd")
 
 const NAME := "StoryShip"
 const T := 24.0
@@ -110,7 +116,9 @@ static var events: Array = []
 var mode: String = "ocean"
 var ocean: Node2D = null          # the coil and the ship it holds (sways)
 var carrier: Node2D = null        # the ship anywhere but the ocean (#367 moves it)
-var ocean_home: Vector2           # the held ship's centre at rest (this node's space)
+var ocean_home: Vector2           # over the near lava: where the cutscene brings it forward to (this node's space)
+var far_home: Vector2             # the held ship's centre at rest, far back in the backdrop (#391)
+var far_scale: float = ShipData.FAR_SCALE   # its size there; 1 once brought forward
 var spot: Vector2                 # its centre standing at the dome (this node's space)
 var hatch_at: Vector2             # the hatch in the dome's glass (this node's space)
 var seen: bool = false
@@ -123,7 +131,16 @@ var _map = null
 var _lava_y: float = 0.0
 var _holder: Node2D = null        # inside `ocean`: ship space, tilted, bobbing
 var _ocean_ship: Node2D = null    # where the held ship is (in the bake)
-var _ocean_sprite: Sprite2D = null
+var _ocean_sprite: Sprite2D = null  # the ship at full size (brought forward)
+var _far_sprite: Sprite2D = null    # the ship at FAR_SCALE (far back, #391)
+var _runs: Array = []               # the coil's runs at full size (ship space)
+var _horizon_y: float = 0.0         # the far sea's horizon (this node's space)
+var _k: float = ShipData.FAR_SCALE  # the size it is drawn at now
+var _tip_acc: float = 0.0
+var _handed: bool = false          # the ship has left the coil for the carrier
+var _fwd_t: float = -1.0            # seconds into being brought forward (-1: not)
+var _fwd: float = 0.0               # 0 far back .. 1 forward over the near lava
+var _depth_k: float = -1.0          # the _fwd the depth looks were last set for
 var _baking: bool = false
 var _body_tex: Dictionary = {}     # "clean" / "scorched" -> the ship's body, baked
 var _body_baking: Dictionary = {}
@@ -251,6 +268,9 @@ func setup(map) -> bool:
 	_lava_y = map.getTilePos(Vector2(0, top)).y - T * 0.5
 	var x_mid: float = map.getTilePos(Vector2(ch.position.x, top)).x - T * 0.5 + float(ch.size.x) * T * 0.5
 	ocean_home = Vector2(x_mid, _lava_y - ShipData.OCEAN_LIFT_PX)
+	var band_top: float = map.getTilePos(Vector2(0, int(om["ceiling"]))).y + T * 0.5
+	far_home = Vector2(x_mid, band_top + ShipData.FAR_Y)
+	_horizon_y = band_top - BD.ART_BT + BD.ART_HZ
 	_build_ocean()
 	_build_carrier()
 	_build_dome_parts()
@@ -270,22 +290,15 @@ func setup(map) -> bool:
 func _build_ocean() -> void:
 	ocean = Node2D.new()
 	ocean.name = "Ocean"
-	ocean.position = ocean_home + ShipData.SWAY_PIVOT
 	_mat = ShaderMaterial.new()
 	_mat.shader = load(SHADER)
 	_mat.set_shader_parameter("lava_y", 0.0)
-	_mat.set_shader_parameter("soak_px", ShipData.SOAK_PX)
-	_mat.set_shader_parameter("fade_from", ShipData.FADE_FROM)
-	_mat.set_shader_parameter("fade_to", ShipData.FADE_TO)
-	_mat.set_shader_parameter("depth_tint", ShipData.DEPTH_TINT)
-	_mat.set_shader_parameter("depth_mix", ShipData.DEPTH_MIX)
 	ocean.material = _mat
 	ocean.visible = false
 	add_child(ocean)
 	_holder = Node2D.new()
 	_holder.name = "Holder"
 	_holder.use_parent_material = true
-	_holder.position = -ShipData.SWAY_PIVOT
 	_holder.rotation = ShipData.OCEAN_TILT
 	ocean.add_child(_holder)
 	# The coil: tentacle skin, its runs behind the hull first, then the ship,
@@ -301,7 +314,7 @@ func _build_ocean() -> void:
 	_tip_s0 = s0
 	# Each run carries its neighbours' joints next to the shared one as ghosts,
 	# so the runs meet without a seam.
-	var runs: Array = []
+	_runs = []
 	for i in pieces.size():
 		var pts := PackedVector2Array(pieces[i]["pts"])
 		var ws := PackedFloat32Array(pieces[i]["widths"])
@@ -319,49 +332,109 @@ func _build_ocean() -> void:
 		pts.append(nxt)
 		ws.append(nw)
 		g.y = 1
-		runs.append({"pts": pts, "widths": ws, "front": pieces[i]["front"], "s0": st, "ghosts": g})
+		var hws := PackedFloat32Array()
+		for w in ws:
+			hws.append(float(w) * 0.5)
+		_runs.append({"pts": pts, "hws": hws, "front": pieces[i]["front"], "s0": st, "ghosts": g})
 	_tip_ghost = pieces.back()["pts"][pieces.back()["pts"].size() - 2]
 	_tip_ghost_w = float(pieces.back()["widths"][pieces.back()["widths"].size() - 2]) * 0.5
-	for i in runs.size():
-		if not runs[i]["front"]:
-			_holder.add_child(_coil_skin(runs[i], i))
-	# The ship it holds never changes shape: baked into a texture the first
-	# time it is seen (_bake_ocean), drawn in one go.
+	for i in _runs.size():
+		if not _runs[i]["front"]:
+			_holder.add_child(_coil_skin(i))
+	# The ship it holds never changes shape: baked into textures the first
+	# time it is seen (_bake_ocean), drawn in one go. Far back it is its own
+	# small drawing (crisp at that size); brought forward, the full one, scaled.
+	_far_sprite = Sprite2D.new()
+	_far_sprite.name = "BakedFar"
+	_far_sprite.centered = false
+	_far_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_far_sprite.use_parent_material = true
+	_far_sprite.rotation = -ShipData.OCEAN_TILT
+	_holder.add_child(_far_sprite)
+	# Where the held ship is, scaled to its size now (the full bake rides in it).
+	_ocean_ship = Node2D.new()
+	_ocean_ship.name = "HeldShip"
+	_ocean_ship.use_parent_material = true
+	_holder.add_child(_ocean_ship)
 	_ocean_sprite = Sprite2D.new()
 	_ocean_sprite.name = "Baked"
 	_ocean_sprite.centered = false
 	_ocean_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ocean_sprite.use_parent_material = true
-	_holder.add_child(_ocean_sprite)
-	# Where the held ship is (no drawing of its own: it is in the bake).
-	_ocean_ship = Node2D.new()
-	_ocean_ship.name = "HeldShip"
-	_holder.add_child(_ocean_ship)
-	for i in runs.size():
-		if runs[i]["front"]:
-			_holder.add_child(_coil_skin(runs[i], i))
+	_ocean_sprite.visible = false
+	_ocean_ship.add_child(_ocean_sprite)
+	for i in _runs.size():
+		if _runs[i]["front"]:
+			_holder.add_child(_coil_skin(i))
 	# The free tip, curling: its points move every frame.
-	_tip = _coil_skin({}, pieces.size())
+	_tip = _coil_skin(-1)
 	_holder.add_child(_tip)
+	_set_far(true)
+	_apply_k(ShipData.FAR_SCALE)
+
+
+# Far back (#391): drawn between the backdrop's layers, behind the lava; else
+# over the lava with the ocean's other tentacles.
+func _set_far(far: bool) -> void:
+	ocean.z_as_relative = not far
+	ocean.z_index = BD.Z_SHIP if far else 0
+	_far_sprite.visible = far
+	_ocean_sprite.visible = not far and not _taken_out()
+
+
+# The coil and the ship drawn `k` of their size: the coil's joints and widths
+# scaled (its skin stays 1 px crisp at any size), the full bake scaled.
+func _apply_k(k: float) -> void:
+	_k = k
+	var tr := Transform2D().scaled(Vector2(k, k))
+	for sk in _coil:
+		var i: int = int(sk.get_meta("run", -1))
+		if i < 0:
+			continue
+		var r: Dictionary = _runs[i]
+		var hws := PackedFloat32Array(r["hws"])
+		for j in hws.size():
+			hws[j] *= k
+		sk.set_path(tr * PackedVector2Array(r["pts"]), hws, float(r["s0"]) * k, r["ghosts"])
+		sk.set_param("swell_len", COIL_SWELL_LEN * k)
+		sk.set_param("swell_px", COIL_SWELL_PX * maxf(k, 0.5))
+	_tip.set_param("swell_len", COIL_SWELL_LEN * k)
+	_ocean_ship.scale = Vector2(k, k)
 	_curl_tip()
 
 
-# One run of the coil: a skin along its points (ship space), `s0` px along
-# the whole tentacle at its first point.
-func _coil_skin(p: Dictionary, i: int):
+# The look by depth, 0 far back (hazed, sinking into the far sea at the
+# horizon) .. 1 brought forward (the #368 look over the near lava).
+func _apply_depth(f: float) -> void:
+	_depth_k = f
+	var ly: float = to_global(Vector2(0, lerpf(_horizon_y, _lava_y, f))).y
+	var fade_from: float = lerpf(0.0, ShipData.FADE_FROM, f)
+	var fade_to: float = lerpf(ShipData.FAR_FADE_PX, ShipData.FADE_TO, f)
+	var soak: float = lerpf(ShipData.FAR_FADE_PX * 0.6, ShipData.SOAK_PX, f)
+	_mat.set_shader_parameter("lava_y", ly)
+	_mat.set_shader_parameter("soak_px", soak)
+	_mat.set_shader_parameter("fade_from", fade_from)
+	_mat.set_shader_parameter("fade_to", fade_to)
+	_mat.set_shader_parameter("depth_tint", ShipData.FAR_TINT.lerp(ShipData.DEPTH_TINT, f))
+	_mat.set_shader_parameter("depth_mix", lerpf(ShipData.FAR_MIX, ShipData.DEPTH_MIX, f))
+	_coil_lava_y = ly
+	for sk in _coil:
+		sk.set_param("lava_y", ly)
+		sk.set_param("soak_px", soak)
+		sk.set_param("fade_from", fade_from)
+		sk.set_param("fade_to", fade_to)
+		sk.set_param("depth", lerpf(ShipData.FAR_SKIN_DEPTH, COIL_DEPTH, f))
+		sk.set_param("depth_tint", ShipData.FAR_SKIN_TINT.lerp(ShipData.DEPTH_TINT, f))
+		sk.set_param("tone", lerpf(ShipData.FAR_SKIN_TONE, 0.0, f))
+
+
+# One run of the coil (its index in _runs; -1 the free tip). Its path is set
+# by _apply_k / _curl_tip.
+func _coil_skin(i: int):
 	var sk = _TentSkin.new()
-	sk.name = "Coil%d" % i
-	if not p.is_empty():
-		var hws := PackedFloat32Array()
-		for w in p["widths"]:
-			hws.append(float(w) * 0.5)
-		sk.set_path(p["pts"], hws, p["s0"], p["ghosts"])
+	sk.name = "Coil%d" % (i if i >= 0 else _runs.size())
+	sk.set_meta("run", i)
 	sk.set_cull(Rect2(-260, -160, 520, 600))
-	sk.set_param("soak_px", ShipData.SOAK_PX)
-	sk.set_param("fade_from", ShipData.FADE_FROM)
-	sk.set_param("fade_to", ShipData.FADE_TO)
-	sk.set_param("depth", COIL_DEPTH)
-	sk.set_param("depth_tint", ShipData.DEPTH_TINT)
 	sk.set_param("swell_len", COIL_SWELL_LEN)
 	sk.set_param("swell_px", COIL_SWELL_PX)
 	sk.set_param("swell_speed", 0.7)
@@ -390,30 +463,49 @@ func _curl_tip() -> void:
 	var c: Array = _TentSkin.capped(pts, hws)
 	var tp: PackedVector2Array = c[0]
 	var tw: PackedFloat32Array = c[1]
+	var s0: float = _tip_s0 - _tip_ghost.distance_to(pts[0])
 	tp.insert(0, _tip_ghost)
 	tw.insert(0, _tip_ghost_w)
-	_tip.set_path(tp, tw, _tip_s0 - _tip_ghost.distance_to(pts[0]), Vector2i(1, 0))
+	for j in tw.size():
+		tw[j] *= _k
+	_tip.set_path(Transform2D().scaled(Vector2(_k, _k)) * tp, tw, s0 * _k, Vector2i(1, 0))
 
 
 # Bakes the held ship (with the hot-rim marker the ocean's shader uses) into
-# a texture; the coil round it is live skin.
+# textures: small for far back (#391), full size for being brought forward.
+# The coil round it is live skin.
 func _bake_ocean() -> void:
 	if _baking or _ocean_sprite.texture != null:
 		return
 	_baking = true
+	var k: float = ShipData.FAR_SCALE
+	# Drawn already tilted (and the sprite turned back), so far back it shows
+	# pixel for pixel, never resampled.
+	var fbox := Rect2(ShipArt.BODY_RECT.position * k, ShipArt.BODY_RECT.size * k).grow(8.0)
+	fbox = Rect2(fbox.position.floor(), fbox.size.ceil() + Vector2.ONE)
+	var far := Node2D.new()
+	far.draw.connect(func():
+		far.draw_set_transform(Vector2.ZERO, ShipData.OCEAN_TILT, Vector2.ONE)
+		_ShipArt.draw_far(far, k, true))
+	var ftex: ImageTexture = await _bake(fbox, [far])
 	var box := ShipArt.BODY_RECT.grow(4.0)
 	box = Rect2(box.position.floor(), box.size.ceil())
 	var held := Node2D.new()
 	held.draw.connect(func(): _ShipArt.draw_ship(held, 0.15, 0.0, false, true, true))
 	var tex: ImageTexture = await _bake(box, [held])
 	_baking = false
-	if tex == null or not is_instance_valid(_ocean_sprite):
+	if tex == null or ftex == null or not is_instance_valid(_ocean_sprite):
 		return
+	_far_sprite.texture = ftex
+	_far_sprite.offset = fbox.position
 	_ocean_sprite.texture = tex
 	_ocean_sprite.offset = box.position
-	# Taken over meanwhile (#367): the ship is the carrier's now.
-	_ocean_sprite.visible = not _taken
-	events.append({"what": "baked", "ship": true, "size": [tex.get_width(), tex.get_height()]})
+	events.append({"what": "baked", "ship": true, "size": [tex.get_width(), tex.get_height()], "far": [ftex.get_width(), ftex.get_height()]})
+
+
+# The ship has gone from the coil to the carrier (#367 moves it).
+func _taken_out() -> bool:
+	return _taken and carrier != null and carrier.visible
 
 
 # Draws `nodes` (ship space) into a texture of `box` once, off screen.
@@ -582,31 +674,62 @@ func _start_placeholder() -> void:
 
 
 # #367: the cutscene moves the ship itself. Call it in the same frame as the
-# last chain (from an EndGame.when_free(live) callback). The ship leaves the
-# coil and shows as `carrier` where it hung; the coil keeps hold of nothing
-# until release_ocean().
+# last chain (from an EndGame.when_free(live) callback). The far coil brings
+# the ship forward out of the backdrop (#391), growing to full size over the
+# near lava, in ShipData.FORWARD_S (forward_done() once there); it still
+# holds it. release_ocean() hands the ship to `carrier` where it is and lets
+# the coil go.
 func take_over() -> void:
 	if mode == "dome" or mode == "lifting" or mode == "gone":
 		return
 	_taken = true
 	_want_land = 0
-	# The coil without the ship: the ship's bake goes.
-	_ocean_sprite.visible = false
 	mode = "carried"
 	_clip.clip_contents = false
-	carrier.visible = true
-	carrier.global_position = _ocean_ship.global_position
-	carrier.rotation = _ocean_ship.global_rotation
+	carrier.visible = false
 	set_legs(0.15)
 	set_scorched(true)
 	_lights_on = false
 	_hull.lights = false
 	_hull.queue_redraw()
+	# Out of the backdrop: drawn over the lava now, the full bake growing.
+	_fwd_t = 0.0
+	_fwd = 0.0
+	if seen and _ocean_sprite.texture != null:
+		ocean.visible = true
+	_set_far(false)
 	events.append({"what": "taken"})
 
 
+# Brought forward out of the backdrop (or never taken).
+func forward_done() -> bool:
+	return _fwd_t < 0.0 or _fwd_t >= ShipData.FORWARD_S
+
+
+# Where the cutscene brings the ship forward to (global): its centre there.
+func forward_to() -> Vector2:
+	return to_global(ocean_home + ShipData.FORWARD_TO)
+
+
+# The ship goes from the coil to the carrier, where it is now.
+func _hand_to_carrier() -> void:
+	if _handed:
+		return
+	_handed = true
+	_ocean_sprite.visible = false
+	_far_sprite.visible = false
+	carrier.visible = true
+	carrier.global_position = _ocean_ship.global_position
+	carrier.rotation = _ocean_ship.global_rotation
+	carrier.scale = Vector2(_k, _k)
+	events.append({"what": "handed", "k": snappedf(_k, 0.01)})
+
+
 # The coil lets go: it sinks into the deep lava (animated) or just goes.
+# Taken over (#367): the ship goes to the carrier first.
 func release_ocean(animated: bool) -> void:
+	if _taken and mode == "carried":
+		_hand_to_carrier()
 	if ocean == null or not ocean.visible and not animated:
 		if ocean != null:
 			ocean.visible = false
@@ -639,6 +762,7 @@ func place_at_dome(animated: bool) -> void:
 	carrier.visible = true
 	carrier.position = spot
 	carrier.rotation = 0.0
+	carrier.scale = Vector2.ONE
 	set_scorched(false)
 	_lights_on = true
 	_hull.lights = true
@@ -713,6 +837,7 @@ func _land(live: bool) -> void:
 	_clip.position = Vector2.ZERO
 	carrier.position = spot
 	carrier.rotation = 0.0
+	carrier.scale = Vector2.ONE
 	set_legs(1.0)
 	mode = "dome"
 	_rise_t = -1.0
@@ -801,7 +926,7 @@ func _process_ocean(delta: float) -> void:
 	_view_acc += delta
 	if _view_acc >= VIEW_EVERY:
 		_view_acc = 0.0
-		var r := Rect2(to_global(ocean_home) - Vector2(220, 140), Vector2(440, 520))
+		var r := Rect2(to_global(ocean_home) - Vector2(220, 200), Vector2(440, 580))
 		on_view = false
 		for v: Rect2 in _Story.view_rects(T):
 			if v.intersects(r):
@@ -812,17 +937,24 @@ func _process_ocean(delta: float) -> void:
 	var show: bool = seen and on_view and _ocean_sprite.texture != null and (mode != "sinking" or _sink_t >= 0.0)
 	if ocean.visible != show and mode != "carried":
 		ocean.visible = show
+	# Brought forward out of the backdrop (#391): it grows and swings down
+	# over the near lava, and the far haze comes off it.
+	if _fwd_t >= 0.0 and _fwd_t < ShipData.FORWARD_S:
+		_fwd_t = minf(_fwd_t + delta, ShipData.FORWARD_S)
+		var u: float = _fwd_t / ShipData.FORWARD_S
+		_fwd = u * u * (3.0 - 2.0 * u)
+		_apply_k(lerpf(ShipData.FAR_SCALE, 1.0, _fwd))
 	if not ocean.visible:
 		if _sink_t >= 0.0:
 			_sink_t += delta
 			if _sink_t >= ShipData.OCEAN_SINK_S:
 				release_ocean(false)
 		return
-	_mat.set_shader_parameter("lava_y", to_global(Vector2(0, _lava_y)).y)
+	if _depth_k != _fwd:
+		_apply_depth(_fwd)
 	# The sway round the deep pivot, a slow bob, the grip's squeeze.
 	var sway: float = sin(_t * ShipData.SWAY_SPEED) * ShipData.SWAY_ANGLE + sin(_t * ShipData.SWAY_SPEED * 2.3 + 1.1) * ShipData.SWAY_ANGLE * 0.3
 	var bob: float = sin(_t * ShipData.BOB_SPEED) * ShipData.BOB_PX
-	ocean.rotation = sway
 	var sink: float = 0.0
 	var fade: float = 1.0
 	if _sink_t >= 0.0:
@@ -830,23 +962,38 @@ func _process_ocean(delta: float) -> void:
 		var u: float = clampf(_sink_t / ShipData.OCEAN_SINK_S, 0.0, 1.0)
 		sink = 300.0 * u * u
 		fade = 1.0 - smoothstep(0.55, 1.0, u)
-		ocean.rotation += sin(_sink_t * 9.0) * 0.01 * (1.0 - u)
+		sway += sin(_sink_t * 9.0) * 0.01 * (1.0 - u)
 		if _sink_t >= ShipData.OCEAN_SINK_S:
 			release_ocean(false)
 			return
-	_mat.set_shader_parameter("fade_all", fade)
-	var ly: float = to_global(Vector2(0, _lava_y)).y
-	if ly != _coil_lava_y or fade != _coil_alpha:
-		_coil_lava_y = ly
+	if fade != _coil_alpha:
+		_mat.set_shader_parameter("fade_all", fade)
 		_coil_alpha = fade
 		for sk in _coil:
-			sk.set_param("lava_y", ly)
 			sk.set_param("alpha", fade)
-	_holder.position = -ShipData.SWAY_PIVOT + Vector2(0, bob + sink)
-	var sq: float = 1.0 + 0.015 * sin(_t * ShipData.SQUEEZE_SPEED)
-	_holder.scale = Vector2(1.0, sq)
-	# The tip curls.
-	_curl_tip()
+	var pivot: Vector2 = ShipData.SWAY_PIVOT * _k
+	if _fwd <= 0.0 and _sink_t < 0.0:
+		# Far back: the sway and the bob as whole-pixel drifts, never turned,
+		# so the small bake stays pixel for pixel (#391).
+		ocean.rotation = 0.0
+		ocean.position = far_home + Vector2(round(sway * pivot.y), round(bob * _k))
+		_holder.position = Vector2.ZERO
+		_holder.scale = Vector2.ONE
+		_holder.rotation = ShipData.OCEAN_TILT
+	else:
+		var arc: float = -sin(_fwd * PI) * ShipData.FORWARD_ARC_PX
+		var home: Vector2 = far_home.lerp(ocean_home + ShipData.FORWARD_TO, _fwd) + Vector2(0, arc)
+		ocean.rotation = sway * _fwd
+		ocean.position = home + pivot
+		_holder.position = -pivot + Vector2(0, bob * _k + sink)
+		_holder.rotation = lerpf(ShipData.OCEAN_TILT, ShipData.FORWARD_TILT, _fwd) + sin(_fwd * PI * 2.0) * 0.06
+		var sq: float = 1.0 + 0.015 * sin(_t * ShipData.SQUEEZE_SPEED) * _fwd
+		_holder.scale = Vector2(1.0, sq)
+	# The tip curls (far back, where it moves a pixel or two, 10 times a second).
+	_tip_acc += delta
+	if _fwd > 0.0 or _sink_t >= 0.0 or _tip_acc >= 0.1:
+		_tip_acc = 0.0
+		_curl_tip()
 
 
 func _process_rise(delta: float) -> void:

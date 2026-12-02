@@ -253,6 +253,50 @@ static func _scorch(ci: CanvasItem) -> void:
 	ci.draw_polyline(crack, ShipData.OUTLINE, 1.0)
 
 
+# --------------------------------------------------------------- far back (#391)
+
+static func _sc(poly: Array, k: float) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	for v: Vector2 in poly:
+		p.append(v * k)
+	return p
+
+
+# The same ship drawn small, `k` of its size, for the deep-cave backdrop
+# (#391): the same parts and colours, but a 1 px outline at that size and only
+# the details that still read there: the Halcyon stripe, the bridge's dark
+# windows, the company sun on the fin as a dot, a burn or two. Legs folded,
+# the nose shut. `rim`: the ocean shader's hot-rim marker under it all.
+static func draw_far(ci: CanvasItem, k: float, rim: bool) -> void:
+	var parts: Array = PARTS + [VISOR]
+	if rim:
+		for p in parts:
+			_fill(ci, Geometry2D.offset_polygon(_sc(p, k), 1.5, Geometry2D.JOIN_MITER), RIM_KEY)
+	for p in parts:
+		_fill(ci, Geometry2D.offset_polygon(_sc(p, k), 1.0, Geometry2D.JOIN_MITER), ShipData.OUTLINE)
+	ci.draw_colored_polygon(_sc(FIN, k), ShipData.HULL_MID)
+	for p in [NOZ_TOP, NOZ_BOT, POD]:
+		ci.draw_colored_polygon(_sc(p, k), ShipData.HULL_DARK)
+	for p in [ENG_TOP, ENG_BOT]:
+		ci.draw_colored_polygon(_sc(p, k), ShipData.HULL_MID)
+	ci.draw_colored_polygon(_sc(HULL, k), ShipData.HULL_MID)
+	ci.draw_colored_polygon(_sc(VISOR, k), ShipData.HULL)
+	ci.draw_colored_polygon(_sc(BRIDGE, k), ShipData.HULL)
+	# The lit top of the hull and the dark belly, a row each.
+	var top_poly: Array = Geometry2D.intersect_polygons(_sc(HULL, k), PackedVector2Array([Vector2(-200, -40) * k, Vector2(200, -40) * k, Vector2(200, -19) * k, Vector2(-200, -19) * k]))
+	_fill(ci, top_poly, ShipData.HULL)
+	var belly: Array = Geometry2D.intersect_polygons(_sc(HULL, k), PackedVector2Array([Vector2(-200, 11) * k, Vector2(200, 11) * k, Vector2(200, 40) * k, Vector2(-200, 40) * k]))
+	_fill(ci, belly, ShipData.HULL_DARK)
+	# Halcyon's stripe, nose to tail.
+	ci.draw_rect(Rect2((Vector2(-114, 1) * k).floor(), Vector2(round(232 * k), 2.0)), ShipData.BRAND)
+	# The bridge's glass, dark; the sun on the fin.
+	ci.draw_rect(Rect2(Vector2(45, -39) * k, Vector2(28 * k, 1.0)), ShipData.GLASS_DARK)
+	ci.draw_rect(Rect2((Vector2(-113, -44) * k).floor(), Vector2(1, 1)), ShipData.BRAND)
+	# A burn or two.
+	ci.draw_rect(Rect2((Vector2(-62, 10) * k).floor(), Vector2(4, 1)), Color(0.08, 0.05, 0.06, 0.6))
+	ci.draw_rect(Rect2((Vector2(8, 12) * k).floor(), Vector2(5, 1)), Color(0.08, 0.05, 0.06, 0.6))
+
+
 # A blinking light's glow (drawn by the lights overlay).
 static func draw_lights(ci: CanvasItem, blink: bool, beacon: float) -> void:
 	ci.draw_rect(Rect2(NAV_TOP - Vector2(1, 1), Vector2(3, 3)), ShipData.NAV_RED if blink else ShipData.NAV_RED.darkened(0.6))

@@ -5,9 +5,11 @@ extends RefCounted
 # for the user to review (#367 PR, "Design calls made"). Seconds are play-frozen
 # seconds (the cutscene runs while play is held); pixels are the world's.
 
-# --- the ocean: the coil drags the ship under ----------------------------------------
-const HOLD_S := 1.5               # on the ocean before the camera rises
-const RELEASE_AT := 0.35          # into the hold: the coil (and the ship in it) starts to sink
+# --- the ocean: the coil brings the ship forward and drags it under -------------------
+# The far coil brings the ship forward out of the backdrop first (#391,
+# data/ship.gd FORWARD_S); RELEASE_AT is never before that is over.
+const HOLD_S := 3.0               # on the ocean before the camera rises
+const RELEASE_AT := 1.75          # into the hold: the coil (and the ship in it) starts to sink
 const OCEAN_LEAN := 0.45          # how far each camera leans from its keeper toward the ship
 const OCEAN_LEAN_RANGE := 1100.0  # px: a keeper farther from the ship than this doesn't lean
 

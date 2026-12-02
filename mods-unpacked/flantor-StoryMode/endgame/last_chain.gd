@@ -6,9 +6,11 @@ extends Node2D
 # When the last chain breaks (EndGame.when_free, live):
 #   hold     play freezes (the beats' own pause: keepers, monsters, waves, lava
 #            and gas all stop, nothing takes damage). Every local camera leans
-#            toward the ship in the ocean; the coil that holds it lets go of
-#            the ocean and drags it down under the lava (Ship.take_over(),
-#            release_ocean(true): the coil sinks, the ship sinks with it).
+#            toward the ship in the ocean; the giant coil far back in the
+#            backdrop (#391) brings it forward out of the dark, growing to full
+#            size over the near lava (Ship.take_over()), then drags it down
+#            under the lava (release_ocean(true): the coil sinks, the ship
+#            sinks with it).
 #   rise     every local camera eases up from the ocean to the dome, pulling
 #            back halfway; something huge climbs through the rock with it
 #            (violet light in the cracks, a glow, dust) and the ground rumbles.
@@ -229,9 +231,11 @@ func _start() -> void:
 	live = true
 	_ship = _Ship.find()
 	if _ship != null:
+		# The far coil brings the ship forward out of the backdrop (#391);
+		# the sink starts from wherever the ship is once it lets go.
 		_ship.take_over()
-		_sink_from = _ship.carrier.global_position
-		_sink_rot = _ship.carrier.rotation
+		_sink_from = _ship.forward_to()
+		_sink_rot = 0.0
 		_burrow_from = _sink_from + Vector2(0, 260)
 	else:
 		_burrow_from = Vector2.ZERO
@@ -409,8 +413,10 @@ func _tick(delta: float) -> void:
 		return
 	match step:
 		"hold":
-			if t >= Cut.RELEASE_AT and _sink_t < 0.0 and _ship != null:
+			if t >= Cut.RELEASE_AT and _sink_t < 0.0 and _ship != null and _ship.forward_done():
 				_ship.release_ocean(true)
+				_sink_from = _ship.carrier.global_position
+				_sink_rot = _ship.carrier.rotation
 				_sink_t = 0.0
 				_Sfx.play("burrow", -3.0, 0.7)
 			_sink_ship(delta)
@@ -520,6 +526,7 @@ func _place(at: Vector2, rot: float) -> void:
 	if _ship == null:
 		return
 	_ship.carrier.visible = true
+	_ship.carrier.scale = Vector2.ONE
 	_ship.carrier.global_position = at
 	_ship.carrier.rotation = rot
 
