@@ -5,36 +5,53 @@ extends "res://content/map/chamber/gadget/GadgetChamber.gd"
 # of the gadget tile id in B2, B4 and B6; the Map extension hands this scene
 # out for that id in Story Mode. Using it gives the keeper the translator,
 # already carried.
-
 #
-# Art by a community artist (#476): the chamber's own sheet, vanilla's 22-frame
-# layout with the translator drawn in from the opening on, and the translator
-# that sits in the open chamber (it lines up with the sheet's last frame).
-# Variants and how to swap them: art/tools/apply_contrib_art.py.
+# Art by a community artist (#476): each chamber wears one of eight designs
+# (data/translator_art.gd deals them out, a different one per chamber), its own
+# sheet in vanilla's 22-frame layout with the translator drawn in, and that
+# translator sitting in the open chamber (it lines up with the sheet's last
+# frame).
 
-const Assets = preload("res://mods-unpacked/flantor-StoryMode/util/assets.gd")
-static var _Assets = Assets  # calls go through this: lazy_preload makes const-preload calls slow
+const TranslatorArt = preload("res://mods-unpacked/flantor-StoryMode/data/translator_art.gd")
+static var _TranslatorArt = TranslatorArt  # calls go through this: lazy_preload makes const-preload calls slow
 
-const SHEET := "res://mods-unpacked/flantor-StoryMode/art/items/translator_chamber_sheet.png"
+# Vanilla's frames with every region read from a design's sheet, per design.
+static var _frames: Dictionary = {}
 
-# Vanilla's frames with every region read from our sheet; built once.
-static var _frames: SpriteFrames = null
+var design: String = ""
 
 
 func _ready():
 	super._ready()
-	var frames: SpriteFrames = _translator_frames($Sprite2D.sprite_frames)
-	if frames != null:
-		$Sprite2D.sprite_frames = frames
-	var tex: Texture2D = _Assets.tex("res://mods-unpacked/flantor-StoryMode/art/items/translator.png")
-	if tex != null:
-		$SocketedGizmo.texture = tex
+	# `coord` is set by place() (or a load) once the chamber is in the map.
+	_apply_design.call_deferred()
 
 
-static func _translator_frames(vanilla: SpriteFrames) -> SpriteFrames:
-	if _frames != null:
-		return _frames
-	var sheet: Texture2D = _Assets.tex(SHEET)
+func _apply_design() -> void:
+	if not is_inside_tree():
+		return
+	design = _TranslatorArt.design_at(Vector2i(coord))
+	var spr: AnimatedSprite2D = $Sprite2D
+	var frames: SpriteFrames = _design_frames(design, spr.sprite_frames)
+	if frames != null and frames != spr.sprite_frames:
+		var anim: StringName = spr.animation
+		var frame: int = spr.frame
+		var playing: bool = spr.is_playing()
+		spr.sprite_frames = frames
+		spr.animation = anim
+		spr.frame = frame
+		if playing:
+			spr.play(anim)
+	var gizmo: Sprite2D = get_node_or_null("SocketedGizmo")
+	var tex: Texture2D = _TranslatorArt.icon(design)
+	if gizmo != null and tex != null:
+		gizmo.texture = tex
+
+
+static func _design_frames(d: String, vanilla: SpriteFrames) -> SpriteFrames:
+	if _frames.has(d):
+		return _frames[d]
+	var sheet: Texture2D = _TranslatorArt.sheet(d)
 	if sheet == null or vanilla == null:
 		return null
 	var out: = SpriteFrames.new()
@@ -51,5 +68,5 @@ static func _translator_frames(vanilla: SpriteFrames) -> SpriteFrames:
 			at.atlas = sheet
 			at.region = src.region
 			out.add_frame(anim, at, vanilla.get_frame_duration(anim, i))
-	_frames = out
-	return _frames
+	_frames[d] = out
+	return out
