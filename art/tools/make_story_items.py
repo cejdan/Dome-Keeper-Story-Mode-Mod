@@ -1,11 +1,12 @@
 """Story item sprites (#93 translators, #94 miner bones), palette-encoded.
 
 Writes into mods-unpacked/flantor-StoryMode/art/items/:
-  translator.png      18 x 18  the monsters' translator: a carved bone-stone horn
-                               with a red rune-eye (drop and chamber socket)
-  minerbones.png      10 x 10  a miner's skull with a cracked visor lamp (drop)
   datalog_icon.png    14 x 14  the log box's corner icon (a cracked suit pad)
 plus art/preview/story_items.png in real colors at 8x.
+
+The translator and the miner bones drawn here are the first placeholders, kept
+for the preview only: the mod's translator, chamber and bones art now comes from
+a community artist (#476), put in by art/tools/apply_contrib_art.py.
 
 Colors are mod-owned palette cells in row 0 (empty in all 24 vanilla
 palettes); util/palette.gd fills them at runtime. They are listed in
@@ -211,8 +212,7 @@ def main():
     sprites = {"translator": TRANSLATOR, "minerbones": BONES, "datalog_icon": DATALOG}
     for name, rows in sprites.items():
         assert all(len(r) == len(rows[0]) for r in rows), name
-        draw(rows, enc).save(os.path.join(OUT, name + ".png"))
-    tile_sheet(enc).save(os.path.join(OUT, "sheet_minerbones.png"))
+    draw(DATALOG, enc).save(os.path.join(OUT, "datalog_icon.png"))
     tile_sheet(real).crop((0, 5 * 24, 5 * 24, 6 * 24)).resize((5 * 24 * 6, 24 * 6), Image.NEAREST).save(
         os.path.join(mm.ROOT, "art", "preview", "minerbones_tiles.png"))
     s = 8
@@ -223,7 +223,7 @@ def main():
         sheet.alpha_composite(big, (x, s))
         x += (len(rows[0]) + 2) * s
     sheet.save(os.path.join(mm.ROOT, "art", "preview", "story_items.png"))
-    print("wrote", ", ".join(sprites))
+    print("wrote datalog_icon; previewed", ", ".join(sprites))
 
 
 if __name__ == "__main__":
