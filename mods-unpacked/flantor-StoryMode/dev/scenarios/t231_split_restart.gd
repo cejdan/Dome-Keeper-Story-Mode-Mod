@@ -28,8 +28,9 @@ static func start_split(h, keepers: Array = ["keeper1", "keeper1"]) -> bool:
 	GameWorld.figuredOutMovementInLoadout = true
 	if not h.check("keyboard joined", await h.join_device(0)):
 		return false
-	if not h.check("gamepad joined", await h.join_device(1)):
-		return false
+	for i in range(1, maxi(2, keepers.size())):
+		if not h.check("gamepad joined" if i == 1 else "gamepad %d joined" % i, await h.join_device(i)):
+			return false
 	await h.wait(1.0)
 	Level.stage.gameModeSelected("storymode")
 	await h.wait(1.5)
@@ -54,4 +55,4 @@ static func start_split(h, keepers: Array = ["keeper1", "keeper1"]) -> bool:
 	h.mute_beats()
 	h.disable_waves()
 	await h.wait(2.0)
-	return h.check("two local keepers", h.local_keepers().size() == 2, h.local_keepers().map(func(k): return [k.playerId, k.deviceId]))
+	return h.check("two local keepers" if keepers.size() < 3 else "%d local keepers" % keepers.size(), h.local_keepers().size() == maxi(2, keepers.size()), h.local_keepers().map(func(k): return [k.playerId, k.deviceId]))

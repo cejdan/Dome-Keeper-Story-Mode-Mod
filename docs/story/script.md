@@ -158,6 +158,13 @@ Simply dive in and break the chains.
 ---
 > You're not sure if knowing what they say brings you comfort, or dread.
 
+### communicator_ready (tier 3)
+> You set the three machines side by side, and they start to hum the same note.
+---
+> With enough money for parts, you could wire them together. Loud enough for the whole surface to hear.
+---
+> Loud enough to answer.
+
 ### chain_1 (tier 3)
 Yes...
 ---
@@ -465,6 +472,109 @@ The rising lava's loss (#369, `data/endings.gd` TOO_LATE_*): after the last chai
 ### too_late
 The volcano erupted and took the ship and the dome with it.
 
+## Build Communicator
+
+ALL DRAFT (#478): written by the builder, waiting for the user's rewrite. The secret ending (`data/pact.gd`): the third translator puts Build Communicator in the shop; buying it plays the pact. The keeper's lines are blue, the creatures' red (they arrive in runes and turn to English). The shop's name and description are the user's own. With two players or more every keeper is there and `pact_team`'s lines take the place of the ones they echo; the rest read the same (its last line is the user's).
+
+### pact_call
+Keeper: Stop. Please. I can hear you.
+Keeper: I've been hearing you this whole time. I just didn't understand.
+Keeper: I don't want to fight anymore. Can we talk?
+
+### pact_parley_a
+Creature: You speak like a hatchling. Badly.
+Creature: But you speak.
+Creature: Every day we begged you, digger. Every day you answered with the light that burns.
+Keeper: I know. I'm so sorry.
+
+### pact_no_chains
+Creature: Something sleeps under your feet. Every stone you take, it turns over in its bed.
+
+### pact_one_chain
+Creature: Something sleeps under your feet. Ten chains held it. You have broken one.
+
+### pact_chains
+Creature: Something sleeps under your feet. Ten chains held it. You have broken {n}.
+
+### pact_parley_b
+Creature: Stop digging. That is all we ever asked.
+Keeper: If I stop, the company leaves me here. For good.
+Creature: Yes.
+Creature: Stay.
+
+### pact_parley_c
+Keeper: I'll never dig again. I promise.
+Creature: Then come, small digger. No digger has ever seen what we will show you.
+
+### pact_flight
+Keeper: Where are we going?
+Creature: Up.
+Keeper: I never once looked up.
+Creature: Home.
+
+### pact_gate
+Keeper: What does the sign say?
+Creature: It is very old. It says: hello, digger.
+
+### pact_market
+Creature: Eat the blue one. Do not eat the red one.
+Keeper: What does the red one do?
+Creature: You would float for days.
+
+### pact_wall
+Creature: The first of us sang the great eye to sleep. Then they bound it. Ten chains.
+Creature: These were the diggers who came before you. We kept what we could.
+Keeper: There's an empty place.
+Creature: It was yours.
+
+### pact_nest
+Keeper: One of the little ones is following me.
+Creature: It has decided. You do not get a say.
+
+### pact_well
+Creature: Chains are not enough. Every night we sing it back to sleep. All of us, everywhere.
+Creature: Tonight, you begin.
+Keeper: I can't sing.
+Creature: You talked to the whole world through three broken machines.
+Creature: Sing.
+
+### pact_later
+Several Months Later
+
+### pact_company
+HALCYON MINERALS  /  RELAY 07
+KEEPER STATUS: NO SIGNAL
+ASSET WRITTEN OFF AS A LOSS
+REPLACEMENT KEEPER DISPATCHED
+
+### pact_home
+Creature: Another light is falling.
+Keeper: The company. They've sent someone new.
+Creature: It will dig. They always dig.
+Creature: We must stop it, before the sleeper hears.
+Keeper: Let me talk to them first. Maybe they'll listen.
+Creature: You did not.
+Keeper: Not at first. And if they don't either, I'll fight beside you.
+Creature: Then we go together, small digger.
+
+### pact_team
+Stop. Please. We can hear you.
+We've been hearing you this whole time. We just didn't understand.
+We don't want to fight anymore. Can we talk?
+You speak like hatchlings. Badly.
+Every day we begged you, diggers. Every day you answered with the light that burns.
+We know. We're so sorry.
+If we stop, the company leaves us here. For good.
+We'll never dig again. We promise.
+Then come, small diggers. No digger has ever seen what we will show you.
+We never once looked up.
+One of the little ones is following us.
+We can't sing.
+ASSETS WRITTEN OFF AS A LOSS
+Let us talk to them first. Maybe they'll listen.
+Not at first. And if they don't either, we'll fight beside you.
+Let us go together, small keepers.
+
 ## End screen titles
 
 Doom title: You Saved Yourself
@@ -478,3 +588,6 @@ Fallen subtitle: You woke it. Nobody was left to stop it.
 
 Too late title: Too Late
 Too late subtitle: Your ship was right there waiting.
+
+Pact title: You Stayed
+Pact subtitle: Someone new is digging. Maybe this one will learn to listen.

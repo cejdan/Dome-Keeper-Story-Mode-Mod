@@ -12,6 +12,8 @@ static var _PleaData = PleaData  # calls go through this: lazy_preload makes con
 const LogData = preload("res://mods-unpacked/flantor-StoryMode/data/logs.gd")
 const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
 
+const Pact = preload("res://mods-unpacked/flantor-StoryMode/data/pact.gd")
+
 const SCRIPT := "res://docs/story/script.md"
 # Beats whose script section has another name.
 const BEAT_SECTION := {"doom_thanks": "horror_thanks"}
@@ -160,6 +162,7 @@ func run(h) -> void:
 	var keys: Dictionary = s.get("keys", {})
 	var titles: Dictionary = {"Doom title": Endings.DOOM_TITLE, "Doom subtitle": Endings.DOOM_SUBTITLE, "Saved title": Endings.SAVED_TITLE, "Saved subtitle": Endings.SAVED_SUBTITLE,
 		"Fallen title": BossText.FALLEN_TITLE, "Fallen subtitle": BossText.FALLEN_SUBTITLE,
+		"Pact title": Pact.TITLE, "Pact subtitle": Pact.SUBTITLE,
 		"Too late title": Endings.TOO_LATE_TITLE, "Too late subtitle": Endings.TOO_LATE_SUBTITLE}
 	bad = []
 	for k: String in titles:
@@ -180,6 +183,25 @@ func run(h) -> void:
 	h.check("the too-late card matches too_late (one section, both causes)", _diff(late_md.get("too_late", {}).get("lines", []), Endings.TOO_LATE_CARDS).is_empty() and late_md.size() == 1, [late_md.keys(), late_md.get("too_late", {}), Endings.TOO_LATE_CARDS])
 	all_lines.append_array(Endings.TOO_LATE_CARDS)
 
+	# Build Communicator (#478): drafts until the user writes them.
+	var pact_md: Dictionary = s.get("Build Communicator", {})
+	var secs: Dictionary = {"pact_call": Pact.CALL, "pact_parley_a": Pact.PARLEY_A, "pact_no_chains": Pact.PARLEY_NO_CHAINS, "pact_one_chain": Pact.PARLEY_ONE_CHAIN, "pact_chains": Pact.PARLEY_CHAINS,
+		"pact_parley_b": Pact.PARLEY_B, "pact_parley_c": Pact.PARLEY_C, "pact_flight": Pact.FLIGHT_LINES.map(func(l): return [l[1], l[2]]), "pact_home": Pact.HOME_A}
+	for p: Dictionary in Pact.PLACES:
+		secs["pact_" + p["id"]] = p["lines"]
+	var plain: Dictionary = {"pact_company": Pact.COMPANY_LINES, "pact_later": [Pact.LATER], "pact_team": Pact.TEAM_LINES.values()}
+	var one: Array = Pact.COMPANY_LINES.duplicate()
+	for id: String in secs:
+		one.append_array(secs[id].map(func(l): return l[1]))
+	h.check("each team line stands in for a line of one player's", Pact.TEAM_LINES.keys().all(func(l): return l in one), Pact.TEAM_LINES.keys().filter(func(l): return not l in one))
+	for id: String in secs:
+		plain[id] = secs[id].map(func(l): return "%s: %s" % [{"keeper": "Keeper", "creature": "Creature"}[l[0]], l[1]])
+	bad = []
+	for id: String in plain:
+		if not _diff(pact_md.get(id, {}).get("lines", []), plain[id]).is_empty():
+			bad.append({id: _diff(pact_md.get(id, {}).get("lines", []), plain[id])})
+	h.check("the pact's %d sections match the script, none extra" % plain.size(), bad.is_empty() and pact_md.size() == plain.size(), [bad, pact_md.keys()])
+
 	# No placeholder text anywhere in the story data. A line marked "[DRAFT] "
 	# (#368) is a builder's stand-in the user is to replace: listed, not failed;
 	# a narrator's line ("> ", #137) may carry it after its marker (#406).
@@ -190,4 +212,4 @@ func run(h) -> void:
 	h.check("no placeholder text in %d story lines (%d marked drafts)" % [all_lines.size(), drafts.size()], odd.is_empty(), odd)
 	# The parser itself found the whole script (guards against a check that
 	# passes because it read nothing).
-	h.check("the script parse found 20 story beats, 2 doom sections, 4 plea stages, 10 logs (8 miners', the keeper's welcome and the evacuation refusal)", beats_md.size() == 20 and doom_md.size() == 2 and pleas_md.size() == 4 and logs_md.size() == 10, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})
+	h.check("the script parse found 21 story beats, 2 doom sections, 4 plea stages, 10 logs (8 miners', the keeper's welcome and the evacuation refusal)", beats_md.size() == 21 and doom_md.size() == 2 and pleas_md.size() == 4 and logs_md.size() == 10, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})

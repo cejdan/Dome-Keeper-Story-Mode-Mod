@@ -17,6 +17,8 @@ var _story_money_listening := false
 # Call for Evacuation (#303): bought here, the shop closes so the company's
 # reply opens at once (the shop pauses the game, and a story beat waits for it).
 const EVACUATE_ID := "storyevacuate"
+# Build Communicator (#478) starts the pact's ending: the shop closes too.
+const CLOSING_IDS: Array = [EVACUATE_ID, "storycommunicator"]
 
 
 func _ready():
@@ -44,7 +46,7 @@ func _ready():
 # (the host's own buys, or a client's once the host says yes), whether the
 # panel was bought by key or by mouse.
 func _story_on_bought(id: String, team: String, player: String) -> void:
-	if id != teamId + "." + EVACUATE_ID or team != teamId or player != playerId or not isIn:
+	if not (id.trim_prefix(teamId + ".") in CLOSING_IDS) or team != teamId or player != playerId or not isIn:
 		return
 	for c: Dictionary in get_incoming_connections():
 		var from = c["signal"].get_object()

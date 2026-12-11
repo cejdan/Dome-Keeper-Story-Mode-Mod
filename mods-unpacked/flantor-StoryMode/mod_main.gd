@@ -64,6 +64,9 @@ func _ready():
 		var evac: ImageTexture = ImageTexture.create_from_image(probe.get_image())
 		evac.take_over_path("res://content/icons/storyevacuate.png")
 		_held.append(evac)
+	# Build Communicator (#478): three translators wired to one mast
+	# (art/tools/make_communicator_icon.py).
+	_Assets.provide(Story.MOD_DIR + "art/icons/storycommunicator.png", "res://content/icons/storycommunicator.png")
 	# Heat Shielding I-IV: the carry (suit) icon pushed hotter along palette
 	# row 12, as a placeholder until art exists.
 	var suit: Texture2D = load("res://content/icons/jetpackstrength1.png")

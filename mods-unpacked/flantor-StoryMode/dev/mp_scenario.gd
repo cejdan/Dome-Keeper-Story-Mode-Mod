@@ -40,15 +40,19 @@ func host_start(h, players: int = 2, mode: String = "storymode", dome: String = 
 		for i in Level.loadout.keepers.size():
 			keepers.append("keeper1")
 	if not keepers.is_empty():
+		# (by player: the list's order can change as keepers are swapped)
 		var i: int = 0
+		var want: Dictionary = {}
 		for lk in Level.loadout.keepers.duplicate():
-			if i < keepers.size() and lk.keeperId != keepers[i]:
-				stage.changeKeeper(lk.playerId, keepers[i] + "-skin0")
+			if i < keepers.size():
+				want[lk.playerId] = keepers[i]
+				if lk.keeperId != keepers[i]:
+					stage.changeKeeper(lk.playerId, keepers[i] + "-skin0")
 			i += 1
 		var swapped: bool = await h.until(func():
-			for j in mini(keepers.size(), Level.loadout.keepers.size()):
-				var lk2 = Level.loadout.keepers[j]
-				if lk2.keeperId != keepers[j] or lk2.keeper == null or lk2.keeper.techId != keepers[j]:
+			for lk2 in Level.loadout.keepers:
+				var id: String = want.get(lk2.playerId, lk2.keeperId)
+				if lk2.keeperId != id or lk2.keeper == null or lk2.keeper.techId != id:
 					return false
 			return true, 20.0)
 		h.check("keepers picked: %s" % str(keepers), swapped, Level.loadout.keepers.map(func(lk): return [lk.playerId, lk.keeperId]))

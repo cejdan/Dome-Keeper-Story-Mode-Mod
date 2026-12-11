@@ -212,6 +212,26 @@ _Avoid_: Bad ending, game over
 The ending that follows defeating the horror in the finale: the planet is saved.
 _Avoid_: Good ending, true ending
 
+**Build Communicator**:
+The secret shop item ($20,000) that appears beside Fill Quota once the third translator is in the dome, and goes again when the last chain breaks. Buying it plays the pact ending. Code id `storycommunicator`.
+_Avoid_: Translator upgrade, radio
+
+**Pact ending**:
+The ending that follows Build Communicator (#478): the keeper talks to the creatures, promises never to dig again and goes to live with them. A won run, but nothing is solved: months later the company sends another keeper, whose dome lands on the same mine. It is the parley, the journey, then the landing. Every player's keeper is in it; player one (online: the host) **leads** it, walking, singing and skipping for everyone.
+_Avoid_: Peace ending, true ending
+
+**Parley**:
+The pact's first part, at the dome: the keeper calls over the dome in blue, one creature (the **emissary**, a stag) walks out of the dark and answers in red, and the keeper, inside the dome all the while, promises to stop.
+_Avoid_: Negotiation, dialogue scene
+
+**City**:
+The creatures' hidden home under the great tree, over the clouds, walked through in the pact's journey.
+_Avoid_: Village, alien base
+
+**Long Song**:
+The song the creatures sing every night to keep the horror asleep. The keeper starts it at the city's well; the whole planet joins.
+_Avoid_: Lullaby, ritual
+
 **Fallen ending**:
 The ending when the keepers run out of hearts during the boss sequence: the horror is awake and the planet is lost.
 _Avoid_: Death, game over (that is the dome falling)

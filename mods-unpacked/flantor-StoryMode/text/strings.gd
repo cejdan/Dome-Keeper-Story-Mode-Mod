@@ -26,6 +26,8 @@ const EN := {
 	"upgrades.storyevacuate.desc": "Escape with your life intact. Use only in dire circumstances.",
 	"upgrades.storyretirerich.title": "Fill Quota",
 	"upgrades.storyretirerich.desc": "Fulfill your assigned mineral quota for your dig. Ends the run as a win.",
+	"upgrades.storycommunicator.title": "Build Communicator",
+	"upgrades.storycommunicator.desc": "Tell the creatures you will stop mining. You're not sure what will happen, or how you'll make it home.",
 	"upgrades.storynewgadget1.title": "New Gadget I",
 	"upgrades.storynewgadget2.title": "New Gadget II",
 	"upgrades.storynewgadget3.title": "New Gadget III",
