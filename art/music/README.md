@@ -30,3 +30,12 @@ python art/music/score.py siege requiem unravel toll # finale candidates, to art
 Each cue is seeded by its name, so rendering one cue never changes another, and the same command gives the same file. (The committed fight and chase files were rendered before per-cue seeds: rendering them again gives the same music with slightly different humanising dice.)
 
 The master step gives all layers of a cue one shared gain (so their balance holds), aiming at the game's own battle music loudness (about 0.2 RMS for the full mix); band balance was matched to the vanilla final-wave music. In the game, `boss_music.gd` plays all of it `GAIN_DB` (3 dB) above that, because the boss fights are busier with sound than a wave (the user found the music a touch quiet against them, 2026-11-15); change the in-game level there, not in the files, which already peak near full scale. Levels, balance and seams are checked by measurement and spectrogram; the user listens and decides.
+
+## The pact (#478)
+
+`pact_score.py` writes the pact ending's music with the same instruments: `music/pact_<cue>.ogg` (`call`, `flight`, `city`, `well`, the city's `answer1` to `answer4`, `song`, `orbit`, `home`, and the one-note samples `note` and `chime`). One tune runs through it all: the sixteen notes the player sings at the well (`data/pact.gd` TUNE). The scenes keep time by the music (the city's reveal at 46.67 s of `flight`, the bars of `song`), so a changed tempo or length needs the timings at the end of `data/pact.gd` changed with it.
+
+```
+../tools/music-venv/Scripts/python.exe art/music/pact_score.py          # every cue
+../tools/music-venv/Scripts/python.exe art/music/pact_score.py song     # one
+```

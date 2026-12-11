@@ -37,6 +37,8 @@ func init() -> void:
 	add_child(load(Story.MOD_DIR + "hud/heat_talk.gd").new())
 	# The boss sequence: Velle's chamber fight and what follows (#160).
 	add_child(load(Story.MOD_DIR + "boss/boss_director.gd").new())
+	# Build Communicator: the secret ending the translators open (#478).
+	add_child(load(Story.MOD_DIR + "pact/pact_director.gd").new())
 	Data.listen(self, "team1.dome.health")
 	# upgradeAdded is the host's one signal for every purchase, a client's too (#229).
 	GameWorld.upgradeAdded.connect(_on_upgrade_added)
@@ -86,6 +88,7 @@ func afterInitialized() -> void:
 		Data.listen(self, "team1.inventory." + m)
 	# Translators installed at the dome (#93).
 	Data.listen(self, "team1.inventory.translator")
+	get_node("StoryPact").resume()
 	if OS.has_feature("editor") and _Story.has_user_arg("horror-defeated"):
 		_dev_horror_defeated()
 
@@ -112,6 +115,23 @@ const RETIRE_ENTRY := "storyretirerich"
 const WIN_ROOT := "storywin"
 # Call for Evacuation (#303): free, refused. Halcyon's reply opens; nothing else.
 const EVACUATE_ENTRY := "storyevacuate"
+# Build Communicator (#478): on offer once three translators are in the dome.
+const COMMUNICATOR_ENTRY := "storycommunicator"
+
+
+# The keeper at the shop (the first in the dome, if the purchase came from a
+# teammate's game, which the host isn't told).
+func _buyer() -> String:
+	var dome = Level.getDome("team1")
+	var best: String = ""
+	var near: float = INF
+	for k in Keepers.getAll():
+		if is_instance_valid(k) and dome != null:
+			var d: float = k.global_position.distance_to(dome.global_position)
+			if d < near:
+				near = d
+				best = k.playerId
+	return best
 
 
 # The shop's Suit Blaster entry is a stand-in: buying it grants the real gadget
@@ -129,6 +149,12 @@ func _on_upgrade_added(id: String, teamId: String) -> void:
 		return
 	if id == teamId + "." + EVACUATE_ENTRY:
 		_StoryBeats.fire(load(Story.MOD_DIR + "data/logs.gd").EVACUATION)
+		return
+	if id == teamId + "." + COMMUNICATOR_ENTRY:
+		# The run ends as a win, the creatures' way (#478, pact/pact_director.gd).
+		# A load adds its bought upgrades again: resume() sees to those.
+		if not SaveGame.currentLoadingSavegame:
+			get_node("StoryPact").begin(_buyer())
 		return
 	if not id.begins_with("player") or not id.ends_with("." + KeeperUpgrades.BLASTER_ENTRY):
 		return
@@ -342,10 +368,13 @@ func _stop_play() -> void:
 # Vanilla Relic Hunt's win, with the end screen retitled for the ending played.
 # Online, every player's instance runs it (the host's call).
 @rpc("authority", "call_remote", "reliable")
-func _end_won(title: String, subtitle: String) -> void:
-	_to_clients(_end_won.bind(title, subtitle))
+func _end_won(title: String, subtitle: String, win_music: bool = true) -> void:
+	_to_clients(_end_won.bind(title, subtitle, win_music))
 	GameWorld.handleGameWon()
 	Audio.stopBattleMusic()
+	if not win_music:
+		# The pact (#478) plays its own song out; vanilla's music follows it.
+		get_node("StoryPact").run_over()
 	# Vanilla's win music (#398). Audio.startEnding only plays from a silent
 	# music player: with a track on it fades that and calls itself again
 	# with a delay, and from then on it only ever reschedules. Since #368 the
@@ -354,9 +383,10 @@ func _end_won(title: String, subtitle: String) -> void:
 	if player != null and player.playing:
 		Audio.stopMusic(0.0, 2.0)
 	await get_tree().create_timer(2.5).timeout
-	if player != null and player.playing:
-		player.stop()
-	Audio.startEnding()
+	if win_music:
+		if player != null and player.playing:
+			player.stop()
+		Audio.startEnding()
 	await get_tree().create_timer(4.0).timeout
 	var popup = load("res://content/gamemode/relichunt/RunFinishedPopup.tscn").instantiate()
 	popup.init(multiplayer.is_server())
