@@ -4,7 +4,7 @@
   globe     512 x 256    the planet, unwrapped (seamless in x), with its cities
   halcyon   the company's beacon, a small satellite
   pod       the next digger's dome pod
-  home_*    the same dome, years later, at first light"""
+  home_*    the village, months later: a house of the old dome's glass"""
 import sys
 import numpy as np
 from scipy import ndimage as nd
@@ -171,11 +171,17 @@ def globe():
     yy, xx = np.mgrid[0:H, 0:W]
     n = fbm(H, W, 46, 84, rng, 6, wrap=True)
     n2 = fbm(H, W, 14, 26, rng, 4, wrap=True)
-    sea = n < 0.5
-    C.paint(sea, np.clip(0.2 + (n - 0.3) * 2.0 + (n2 - 0.5) * 0.3, 0, 1), ramp("1e244f", "2b3266", "3b3f7c", "48669e"), 0.9)
+    sea0 = n < 0.5
+    # the caps: one clean edge each, open sea all round them, so no land sticks
+    # out of the ice
+    lon = np.arange(W) / W * 2 * np.pi
+    edge = 106 + 3.0 * np.sin(lon * 3 + 0.6) + 2.0 * np.sin(lon * 7 + 2.1) + 1.2 * np.sin(lon * 13 + 4.0)
+    lat = np.abs(yy - 128)
+    ice = lat > edge
+    sea = sea0 | (lat > edge - 15 + (n2 - 0.5) * 10)
+    C.paint(sea, np.clip(0.2 + (np.minimum(n, 0.5) - 0.3) * 2.0 + (n2 - 0.5) * 0.3, 0, 1), ramp("1e244f", "2b3266", "3b3f7c", "48669e"), 0.9)
     C.paint(~sea, np.clip((n - 0.5) * 3.2 + (n2 - 0.5) * 0.9 + 0.3, 0, 1), ramp("3b2061", "58254b", "8c3f67", "b45a60", "e2929d", "f7c9b0"), 0.9)
     C.rgb[~sea & (nd.binary_dilation(sea))] = hexc("e8914d")
-    ice = (np.abs(yy - 128) > 108 + (n2 - 0.5) * 30)
     C.paint(ice, np.clip(0.6 + (n2 - 0.5), 0, 1), ramp("8c5a9a", "bfb0dc", "eef0ff"), 0.9)
     # cities: clusters, joined by threads of road
     cities = []
@@ -183,8 +189,9 @@ def globe():
     while len(cities) < 150 and t < 9000:
         t += 1
         x, y = rng.integers(0, W), rng.integers(30, H - 30)
-        if not sea[y, x]:
+        if not sea0[y, x]:
             cities.append((x, y))
+    cities = [(x, y) for x, y in cities if not sea[y, x]]
     c0 = (256, 120)
     def wh(x, y):
         dx = min(abs(x - c0[0]), W - abs(x - c0[0]))
@@ -330,11 +337,22 @@ def home():
         G.line((cx + a[0], GROUND_Y + a[1]), (cx + b[0], GROUND_Y + b[1]), "#c8d6a4")
     G.light(cx - 14, GROUND_Y - 15, 0.1, 0.0, w=9, h=9, halo=34, power=0.8)
     G.li[GROUND_Y - 15:GROUND_Y - 6, cx - 10] = 0.45
-    # the laser, bent, a nest on it
-    for j in range(20):
-        G.rect(cx - 3 + j * 0.35, GROUND_Y - 62 - j, 5, 1, "#7a5568" if j < 16 else "#b4786a")
-    for j in range(5):
-        G.rect(cx - 8 + j, GROUND_Y - 80 - j + 4, 20 - j * 2 if j < 2 else 18, 1, ["#5e3038", "#86483f", "#5e3038", "#b45a40", "#86483f"][j])
+    # no laser any more: a chimney, a shingled cap and a porch, as their own houses have
+    for j in range(17):
+        G.rect(cx + 22, GROUND_Y - 76 + j, 8, 1, ["#5e3038", "#86483f", "#86483f", "#5e3038"][j % 4])
+        G.rect(cx + 27, GROUND_Y - 76 + j, 3, 1, "#b96e64")
+    G.rect(cx + 20, GROUND_Y - 78, 12, 3, "#4a2a3a")
+    for j in range(11):
+        w = 9 + j * 3.1
+        for x in range(int(-w), int(w)):
+            edge = (x + (j // 3) * 3) % 6 == 0 or j % 3 == 2
+            c = "#3d2030" if edge else ["#5e3038", "#86483f", "#b45a40", "#e8914d"][min(3, max(0, int((x / w + 1) * 1.9)))]
+            G.px(cx - 2 + x, GROUND_Y - 68 + j, c)
+    G.rect(cx - 5, GROUND_Y - 71, 6, 3, "#5e3038")
+    G.rect(cx - r - 14, GROUND_Y - 5, r * 2 + 28, 3, "#86483f")
+    G.rect(cx - r - 14, GROUND_Y - 5, r * 2 + 28, 1, "#f0ab80")
+    for x in range(cx - r - 12, cx + r + 14, 13):
+        G.rect(x, GROUND_Y - 2, 2, 6, "#5e3038")
     # vines over the glass, flowers on them
     for k in range(17):
         a = rng.uniform(-2.9, -0.25)
@@ -353,10 +371,12 @@ def home():
                 G.rect(xv - 1, yv - 1, 3, 3, c)
                 G.px(xv, yv, "#e8914d")
     strands(G, rng, tips, 150, 22, 92, lambda x, y: rng.random(), hue=lambda x, y: rng.choice([0.0, 0.1]), col="#4f8254", col2="#7aa85e", beads=10, halo=4, power=0.7, ground=lambda x: GROUND_Y - 4)
-    # a gourd house where the shop's crates were, smoke from its chimney
+    # the neighbours' gourd houses
     import walk
     house(G, np.random.default_rng(3), 318, GROUND_Y + 1, 31, 29, 0.2, 0.0, side=1, stilts=5)
     house(G, np.random.default_rng(6), 236, GROUND_Y + 1, 22, 21, 0.3, 0.1, side=-1, stilts=5)
+    house(G, np.random.default_rng(9), 690, GROUND_Y + 1, 27, 26, 0.4, 0.1, side=-1, stilts=5)
+    house(G, np.random.default_rng(12), 790, GROUND_Y + 1, 33, 31, 0.5, 0.0, side=1, stilts=5)
     for _ in range(1500):
         x = rng.uniform(0, W)
         grass(G, x, line[int(x)] + rng.uniform(0, 5), rng.uniform(3, 10), rng.normal(0, 2.5), rng.uniform(0, 2.4))

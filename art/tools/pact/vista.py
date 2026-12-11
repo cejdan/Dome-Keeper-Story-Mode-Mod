@@ -9,6 +9,11 @@ from parts import *
 W, H = 960, 620
 WATER = 505            # where the lake starts
 TX = 500               # the great willow's middle
+# Houses left of those first drawn: a little air between them (the user's call,
+# twice). The dropped ones are still dealt (DEALT, onto a spare canvas), so the
+# rest of the picture stays where it was.
+DEALT = 0.83
+KEEP = 0.66
 
 
 def wake(x, y):
@@ -125,7 +130,7 @@ def tree(rng):
         if i % 4 == 0:
             C.rect(x - 2, y - 5, 5, 7, "#160f22")
             C.light(x - 1, y - 4, wake(x, y), 0.0, w=3, h=5, halo=9)
-        elif i % 2 == 0:
+        elif i % 4 == 2 and i % 3 != 0:
             C.light(x, y, wake(x, y), 0.12, halo=4, power=0.8)
     return C, F, tips
 
@@ -168,6 +173,16 @@ def bridge(C, rng, a, b, sag, when):
             lantern(C, x, y + 5, when(x, y), 0.0, cord=3, size=1, halo=7)
 
 
+def thin_out(spots, keep, gap):
+    """Drops the most crowded until `keep` (0..1) of them are left; `gap(a, b)`
+    is how far apart two stand. The picture reads better with air between."""
+    spots = list(spots)
+    for _ in range(int(round(len(spots) * (1 - keep)))):
+        near = [sum(sorted(gap(a, b) for j, b in enumerate(spots) if j != i)[:2]) for i, a in enumerate(spots)]
+        spots.pop(int(np.argmin(near)))
+    return spots
+
+
 def hung_houses(C, rng, tips, n, lo, hi, size, when):
     """Pod houses on long cords under the great limbs."""
     thick = [t for t in tips if 2.0 < t[2] < 9 and lo < t[1] < hi and abs(t[0] - TX) > 62 and np.hypot(t[0] - MOON_AT[0], t[1] - MOON_AT[1]) > MOON_R]
@@ -181,9 +196,14 @@ def hung_houses(C, rng, tips, n, lo, hi, size, when):
         r = rng.uniform(*size)
         if y > WATER - 95 or any(abs(x - u[0]) < (r + u[2]) * 1.5 and abs(y - u[1]) < (r + u[2]) * 2.2 for u in used):
             continue
-        used.append((x, y, r))
+        used.append((x, y, r, L, t[1]))
+    gap = lambda a, b: np.hypot(a[0] - b[0], a[1] - b[1])
+    left = thin_out(used, KEEP, gap)
+    real, spare = C, Canvas(W, H)
+    for x, y, r, L, ty in thin_out(used, DEALT, gap):
+        C = real if (x, y, r, L, ty) in left else spare
         for i in range(int(L)):
-            C.px(x, t[1] + i, "#3e2133")
+            C.px(x, ty + i, "#3e2133")
         pod(C, rng, x, y + r, r, r * rng.uniform(1.0, 1.35), when(x, y), rng.choice([0, 0, 0, 0.12, 0.45, 0.8]), halo=12)
         # its little landing, and a lamp under it
         C.rect(x - r * 0.9, y + r * 2.2, r * 1.8, 1, "#5e3038")
@@ -209,9 +229,11 @@ def city(rng, F, gtips):
     rim = G.mask & ~nd.shift(G.mask, (0, -1), order=0) & (yy < 470)
     C.rgb[rim] = hexc("58305f")
     strands(C, rng, curtains(rng, tips, 12, 24), 170, 22, 78, wake, hue=lambda x, y: 0.72 if x < TX else 0.55, col="#1f1638", col2="#33214c", beads=9, halo=3, ground=lambda x: WATER - 14, power=0.8)
+    real, spare = C, Canvas(W, H)
     # ring platforms with rails and pods up the lesser trees
     for x, r, top in [(232, 17, 318), (742, 19, 300), (842, 13, 356), (140, 12, 372)]:
-        for y in np.arange(WATER - 46, top + 8, -34):
+        for lv, y in enumerate(np.arange(WATER - 46, top + 8, -34)):
+            C = spare if lv == {232: 2, 742: 3, 842: 1, 140: 2}[x] else real
             w = r * rng.uniform(1.9, 2.7)
             C.rect(x - w, y, w * 2, 2, "#5e3038")
             C.rect(x - w, y + 2, w * 2, 2, "#1a1028")
@@ -223,6 +245,7 @@ def city(rng, F, gtips):
                     pod(C, rng, x + s * w * 0.95, y - 5 - 5, rng.uniform(5, 7.5), rng.uniform(6, 8), wake(x, y), rng.choice([0, 0, 0.15, 0.5]), halo=9)
                 lantern(C, x + s * (w + 2) - 1, y + 7, wake(x, y), 0.0, cord=5, size=1, halo=7)
             C.light(x - 1, y - 12, wake(x, y), 0.0, w=3, h=5, halo=8)
+    C = real
     # balconies round the great trunk, hung houses, bridges between the trees
     for y, w in [(WATER - 104, 74), (WATER - 138, 66), (WATER - 172, 60)]:
         C.rect(TX - w, y, w * 2, 2, "#86483f")
@@ -233,7 +256,7 @@ def city(rng, F, gtips):
         for k in range(5):
             xk = TX - w * 0.86 + k * w * 0.43
             if abs(xk - TX) > 8:
-                pod(C, rng, xk, y - 7, rng.uniform(5, 8), rng.uniform(6, 9), wake(xk, y), rng.choice([0, 0, 0.15, 0.45]), halo=10)
+                pod(C if (k, y) not in ((3, WATER - 104), (0, WATER - 138), (4, WATER - 172)) else spare, rng, xk, y - 7, rng.uniform(5, 8), rng.uniform(6, 9), wake(xk, y), rng.choice([0, 0, 0.15, 0.45]), halo=10)
         for s in (-1, -0.5, 0.5, 1):
             lantern(C, TX + s * w, y + 10, wake(TX, y), 0.0, cord=6, size=2, halo=9)
         C.rect(TX - 4, y - 12, 8, 12, "#160f22")
@@ -261,8 +284,12 @@ def city(rng, F, gtips):
             x = TX + rng.normal(0, 190) if rng.random() < 0.7 else rng.uniform(90, 880)
             if 50 < x < W - 50:
                 spots.append((row, x, dy, size * rng.uniform(0.7, 1.35)))
+    gap = lambda a, b: abs(a[1] - b[1]) / (a[3] + b[3]) + abs(a[0] - b[0]) * 0.8
+    left = thin_out(spots, KEEP, gap)
+    spots = thin_out(spots, DEALT, gap)
     spots.sort(key=lambda q: (q[0], rng.random()))
     for row, x, dy, size in spots:
+        C = real if (row, x, dy, size) in left else spare
         g = line[int(x)] + 1 + max(0, dy) * 0.9
         if g > WATER - 1:
             g = WATER - 1
@@ -272,8 +299,9 @@ def city(rng, F, gtips):
             for sx in (-0.5, 0.5):
                 C.line((x + sx * size, y + size * 0.6), (x + sx * size * 1.3, g), "#1a1028")
         pod(C, rng, x, y, size, size * rng.uniform(0.95, 1.25), wake(x, y), rng.choice([0, 0, 0, 0.1, 0.22, 0.5]), halo=10)
+    C = real
     # string lights between things
-    for _ in range(26):
+    for _ in range(21):
         x0 = rng.uniform(170, 780)
         x1 = x0 + rng.uniform(36, 90)
         y0 = line[int(x0)] - rng.uniform(16, 56)

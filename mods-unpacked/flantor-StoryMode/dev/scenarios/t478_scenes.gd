@@ -1,7 +1,9 @@
 extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 478: the pact's journey on its own, scene by scene, to look at:
-# `-Extra "--from=flight|city|song|orbit|home --until=<scene> --every=<s>"`.
+# `-Extra "--from=flight|city|song|orbit|home|fall --until=<scene> --every=<s>"`,
+# `--fine=<a>-<b>` for a shot every 0.2 s between those seconds of a scene.
+# (`--pactcast=keeper1,keeper3,...`: with these keepers, up to eight).
 # Walks and sings by real input where a scene wants it. No checks but that
 # the scenes end and nothing errors; t478_pact plays the whole ending.
 
@@ -24,10 +26,10 @@ func run(h) -> void:
 	Level.stage.add_child(music)
 	var jn = load(Story.MOD_DIR + "pact/journey.gd").new()
 	jn.music = music
-	jn.keeper = Story.local_keeper()
+	jn.cast = Level.mode.get_node("StoryPact").cast_now()
 	Level.stage.add_child(jn)
 	var inp = load(Story.MOD_DIR + "pact/pact_input.gd").new()
-	inp.deviceId = jn.keeper.deviceId
+	inp.deviceId = Story.local_keeper().deviceId
 	inp.globalInput = true
 	inp.integrate(Level.stage)
 	inp.tapped.connect(jn.tapped)
@@ -56,7 +58,8 @@ func run(h) -> void:
 		if jn.scene_name == "city" and jn.scene.wants_tap() and int(Time.get_ticks_msec() / 300) % 2 == 0:
 			await h.press("ui_select")
 		if jn.scene != null and jn.scene.t >= next:
-			next += every
+			var fine: PackedStringArray = Story.user_arg("fine", "0-0").split("-")
+			next = jn.scene.t + (0.2 if jn.scene.t >= float(fine[0]) and jn.scene.t < float(fine[1]) else every)
 			await h.shot("%s_%05.1f" % [jn.scene_name, jn.scene.t])
 		if (Time.get_ticks_msec() - begun) > 600000:
 			break

@@ -1,11 +1,14 @@
 extends "res://mods-unpacked/flantor-StoryMode/pact/pact_scene.gd"
 
 # The walk through the city (#478) and the song's first lines at the well. The
-# player walks (left, right); the stag keeps beside them and talks at each
-# place (Pact.PLACES). Lamps brighten where the keeper is, the bells sound as
-# they brush past, the creatures of the waves live here. At the nest a tick
-# hatches and follows. At the well the player sings: a key press is the next
-# note, the city answers each line (music/pact_answer<n>.ogg).
+# leading player walks (left, right), every other player's keeper behind them;
+# the stag keeps beside them and talks at each
+# place (Pact.PLACES). Lamps brighten where the keeper is; each bell sounds as
+# the keeper passes it, the big ones deep, the small ones high (music/
+# pact_bell<n>.ogg); the creatures of the waves live here. At the nest a tick
+# hatches and follows; they speak of it once it has for a bit. At the well the leader sings: a key press is the next
+# note, the city and every keeper answer each line (music/pact_answer<n>.ogg).
+# Online the other games take the walk and the notes from the leader's.
 
 const Assets = preload("res://mods-unpacked/flantor-StoryMode/util/assets.gd")
 static var _Assets = Assets  # calls go through this: lazy_preload makes const-preload calls slow
@@ -15,10 +18,12 @@ static var _Runes = Runes  # calls go through this: lazy_preload makes const-pre
 const GY := 292.0
 const W := 3300.0
 const WELL := 2850.0
+const NEST := 2172.0                 # the egg
+const FOLLOWS_S := 1.7               # the little one trots behind this long before they speak of it
 const SPEED := 84.0
 const BELLS := 720.0
 const BELL_X: Array = [-150, -100, -52, 0, 50, 100, 148]
-const BELL_NOTE: Array = [0, 2, 4, 7, 9, 12, 14]
+const BELLS_DB := -8.0               # the walk's music steps back for them
 const IDLE_WALK_S := 16.0            # nobody at the keys: the keeper wanders on
 
 var far
@@ -28,7 +33,9 @@ var front
 var world: Node2D
 var back_folk: Node2D
 var folk: Node2D
-var keeper
+var team: Array = []                 # every player's keeper, the leader first
+var tx: Array = []                   # where each of them is
+var apart: float = 17.0
 var stag
 var tick_ = null
 var kx: float = 34.0
@@ -41,6 +48,8 @@ var idle: float = 0.0
 var walked: float = 0.0
 var bells: Array = []                # {"x", "swing", "vel", "last"}
 var bell_node: Node2D
+var _hush: bool = false
+var _bell_x: float = 34.0            # the keeper, last frame
 var crowd: Array = []
 var air: Motes
 var fx: Node2D
@@ -51,11 +60,16 @@ var phrase: int = 0
 var note_i: int = 0
 var since_note: float = 0.0
 var answer_t: float = -1.0
+var _answer_at: float = -1.0         # into the city's answer, and its next note
+var _answer_i: int = 0
+var sung: Array = []                 # [who, rune] for every note (playtests)
 var ring: float = -1.0
 var lift: float = 0.0                # how bright the song has made the place
 var petal_t: float = 0.0
 var flower: float = -1.0
 var hatch: float = -1.0
+var follows: float = 0.0
+var until: Dictionary = {}           # place -> how far they go before its words are done
 
 
 func start() -> void:
@@ -95,8 +109,11 @@ func start() -> void:
 	stag.light(Color("0a0816"), Color("2d1b4b"), Color("e8914d"), Vector2(1, -1))
 	stag.carry(Color("ffb45c"), Vector2(-8, -74))
 	folk.add_child(stag)
-	keeper = _Puppet.of(j.keeper)
-	folk.add_child(keeper)
+	team = troupe(folk)
+	apart = 17.0 if team.size() <= 4 else 14.0
+	for i in team.size():
+		tx.append(kx - i * apart)
+		team[i].shine(glow_at(Vector2(48, 48), Color(1.0, 0.74, 0.46), 0.34))
 	air = motes(world, 420)
 	fx = _Fx.new()
 	fx.s = self
@@ -193,7 +210,7 @@ func _limit() -> float:
 	var lim: float = WELL - 74.0
 	for p: Dictionary in Pact.PLACES:
 		if said.has(p["id"]) and not said[p["id"]]:
-			lim = minf(lim, float(p["x"]) + 96.0)
+			lim = minf(lim, until[p["id"]])
 	return lim
 
 
@@ -209,16 +226,29 @@ func _walk(delta: float) -> void:
 		j.hint = Pact.WALK_HINT
 	else:
 		j.hint = ""
-	kv = move_toward(kv, d * SPEED, 260.0 * delta)
 	var x0: float = kx
-	kx = clampf(kx + kv * delta, 24.0, _limit())
+	if j.leader:
+		kv = move_toward(kv, d * SPEED, 260.0 * delta)
+		kx = clampf(kx + kv * delta, 24.0, _limit())
+	elif j.led_x >= 0.0:
+		kx = lerpf(kx, j.led_x, 1.0 - exp(-delta * 9.0))
+		if absf(j.led_x - kx) < 0.3:
+			kx = j.led_x
+		kv = lerpf(kv, clampf((kx - x0) / maxf(delta, 0.001), -SPEED, SPEED), 1.0 - exp(-delta * 10.0))
+	var near: bool = kx > BELLS + BELL_X[0] - 40.0 and kx < BELLS + BELL_X[-1] + 60.0
+	if near != _hush:
+		_hush = near
+		j.music.volume(BELLS_DB if near else -1.0, 0.7 if near else 2.5)
 	walked += absf(kx - x0)
 	if kx == x0:
 		kv = 0.0
 	# a place's words, as the keeper comes to it
 	while place < Pact.PLACES.size() and kx > float(Pact.PLACES[place]["x"]) - 58.0:
 		var p: Dictionary = Pact.PLACES[place]
+		if p["id"] == "nest" and follows < FOLLOWS_S:
+			break
 		said[p["id"]] = false
+		until[p["id"]] = maxf(float(p["x"]), kx) + 96.0
 		mark(p["id"])
 		j.say(p["lines"], _mouth)
 		place += 1
@@ -229,7 +259,8 @@ func _walk(delta: float) -> void:
 				mark(id + "_done")
 				if id == "wall":
 					flower = 0.0
-	if said.get("well", false) and kx > WELL - 120.0:
+	if j.leader and said.get("well", false) and kx > WELL - 120.0:
+		j.lead("sing")
 		_begin_song()
 
 
@@ -252,6 +283,13 @@ func _sing(delta: float) -> void:
 	since_note += delta
 	kx = move_toward(kx, WELL - 74.0, 40.0 * delta)
 	kv = 0.0
+	if _answer_at >= 0.0:
+		_answer_at += delta
+		if _answer_at >= _answer_i * Pact.ANSWER_BEAT_S:
+			_together(Pact.TUNE[phrase], _answer_i)
+			_answer_i += 1
+			if _answer_i >= Pact.TUNE[phrase].size():
+				_answer_at = -1.0
 	if answer_t >= 0.0:
 		answer_t += delta
 		if answer_t > 2.6:
@@ -266,7 +304,7 @@ func _sing(delta: float) -> void:
 				j.fade(1.0, 2.3, Color("ffe9b0"))
 				return
 			j.hint = Pact.SING_HINT
-	elif since_note > Pact.NOTE_IDLE_S + (1.4 if note_i == 0 else 0.0):
+	elif j.leader and since_note > Pact.NOTE_IDLE_S + (1.4 if note_i == 0 else 0.0):
 		_note()
 
 
@@ -275,16 +313,32 @@ func tap() -> void:
 		_note()
 
 
+# The leader's moves, on another player's game.
+func follow(what: String, data: Array) -> void:
+	if what == "sing" and mode == "walk":
+		j.clear_lines()
+		_begin_song()
+	elif what == "note":
+		if mode == "walk":
+			_begin_song()
+		phrase = data[0]
+		note_i = data[1]
+		answer_t = -1.0
+		_note()
+
+
 func _note() -> void:
+	j.lead("note", [phrase, note_i])
 	var line: Array = Pact.TUNE[phrase]
 	j.music.note("note", float(line[note_i]), 1.0)
 	mark("note")
-	glyphs.append({"p": Vector2(kx + 6, GY - 30), "t": 0.0, "c": String("stopgohomesmalldig")[(phrase * 4 + note_i) % 18], "v": Vector2(randf_range(8, 16), -34 - float(line[note_i]) * 1.6), "col": Pact.BLUE})
+	glyphs.append({"p": Vector2(kx + 6, GY - 30), "t": 0.0, "c": Pact.NOTE_RUNE[int(line[note_i])], "v": Vector2(randf_range(8, 16), -34 - float(line[note_i]) * 1.6), "col": Pact.BLUE})
 	for i in 7:
 		air.add(Vector2(kx + 4, GY - 24), Vector2(randf_range(-26, 34), randf_range(-60, -20)), randf_range(0.6, 1.4), 1.0, Pact.BLUE)
 	lift = minf(1.0, lift + 0.05)
 	ring = kx / W
 	note_i += 1
+	sung.append(["keeper", Pact.NOTE_RUNE[int(line[note_i - 1])]])
 	since_note = 0.0
 	if note_i >= line.size():
 		j.hint = ""
@@ -297,14 +351,28 @@ func _answer() -> void:
 		return
 	j.music.play_over("answer%d" % (phrase + 1), 0.0)
 	mark("answer%d" % (phrase + 1))
+	_answer_i = 0
+	_answer_at = 0.0
 	lift = minf(1.0, lift + 0.12)
-	for c in crowd:
-		if absf(c.position.x - WELL) < 420.0:
-			c.data["glow"] = 1.0
-			glyphs.append({"p": c.position + Vector2(0, -c.body().size.y if not c.flyer else 0.0), "t": randf_range(-0.6, 0.0), "c": String("heartsongmoon")[randi() % 13], "v": Vector2(randf_range(-6, 6), randf_range(-46, -26)), "col": Pact.RED.lerp(Pact.GOLD, 0.35 + 0.2 * phrase)})
-	stag.data["glow"] = 1.0
 	for i in 22 + phrase * 14:
 		air.add(Vector2(WELL + randf_range(-60, 60), GY - randf_range(0, 14)), Vector2(randf_range(-9, 9), randf_range(-70, -28)), randf_range(1.4, 3.4), [1.0, 2.0].pick_random(), [Color("ffe3a0"), Color("ffcf87"), Color("9fe8f4")].pick_random())
+
+
+# One note of the city's answer: everyone there sings it, the keeper too, and
+# the same rune rises from each of them.
+func _together(line: Array, i: int) -> void:
+	var rune: String = Pact.NOTE_RUNE[int(line[i])]
+	var col: Color = Pact.RED.lerp(Pact.GOLD, 0.35 + 0.2 * phrase)
+	for c in crowd + [stag]:
+		if absf(c.position.x - WELL) > 420.0:
+			continue
+		c.data["glow"] = 1.0
+		var top_: float = c.body().size.y if not c.flyer else 0.0
+		glyphs.append({"p": c.position + Vector2(-5, -top_ - 4.0), "t": 0.0, "c": rune, "v": Vector2(0, -44), "col": col})
+		sung.append(["creature", rune])
+	for p in team:
+		glyphs.append({"p": p.position + Vector2(-5, -p.tall - 8.0), "t": 0.0, "c": rune, "v": Vector2(0, -44), "col": Pact.BLUE})
+		sung.append(["team", rune])
 
 
 func _place(delta: float) -> void:
@@ -316,17 +384,11 @@ func _place(delta: float) -> void:
 	far.scroll_to(cam * 0.12)
 	mid.scroll_to(cam * 0.4)
 	front.scroll_to(cam * 1.5)
-	keeper.position = Vector2(round(kx), GY)
-	keeper.vel = Vector2(kv, 0)
-	if mode != "walk":
-		keeper.look(1.0)
-	elif place > 0 and j.speaking() and absf(kv) < 4.0:
-		keeper.look(stag.position.x - kx)
-	keeper.tick(delta)
+	_team(delta)
 	# the stag keeps beside the keeper, a step ahead
 	var want: float = minf(kx + 60.0, WELL - 16.0 - 100.0 if mode != "walk" else 99999.0)
 	if mode != "walk":
-		want = WELL - 138.0
+		want = WELL - 138.0 if team.size() < 2 else tx[-1] - 46.0
 	var gap: float = want - sx
 	var sv: float = clampf(gap * 2.4, -SPEED * 1.25, SPEED * 1.25) if absf(gap) > 5.0 else 0.0
 	sx += sv * delta
@@ -349,6 +411,24 @@ func _place(delta: float) -> void:
 	main.lights("gold", lift * 0.45)
 	for l in [mid, far]:
 		l.lights("pulse", lift * 0.5 * (0.5 + 0.5 * sin(clock * 2.0)))
+
+
+# The leader, and the others behind in a line: each follows the one ahead, and
+# they make room for each other when they stand.
+func _team(delta: float) -> void:
+	for i in team.size():
+		var x0: float = tx[i]
+		if i == 0:
+			tx[0] = kx
+		else:
+			var gap: float = tx[i - 1] - tx[i]
+			if absf(gap) > apart:
+				tx[i] = tx[i - 1] - signf(gap) * apart
+			elif absf(kv) < 4.0 and absf(gap) < apart - 1.0:
+				tx[i] -= (1.0 if gap >= 0.0 else -1.0) * 26.0 * delta
+		team[i].position = Vector2(round(tx[i]), GY)
+		team[i].vel = Vector2(kv if i == 0 else clampf((tx[i] - x0) / maxf(delta, 0.001), -SPEED, SPEED), 0)
+		team[i].tick(delta)
 
 
 func _fall(c, delta: float) -> float:
@@ -404,7 +484,7 @@ func _folk(delta: float) -> void:
 			c.position.y = c.home.y + sin(clock * 0.8 + c.t0) * 9.0
 			c.speed_scale = 1.0
 	# the egg at the nest
-	if hatch < 0.0 and kx > 2170.0:
+	if hatch < 0.0 and kx > NEST - 84.0:
 		hatch = 0.0
 		mark("hatch")
 	if hatch >= 0.0:
@@ -413,20 +493,23 @@ func _folk(delta: float) -> void:
 			tick_ = _Creature.make("tick", "jump")
 			tick_.light(Color("1a0f22"), Color("4b2936"), Color("ffce99"), Vector2(1, -1))
 			tick_.mat.set_shader_parameter("eye", Color("ffe3a0"))
-			tick_.position = Vector2(2172, GY - 24)
+			tick_.position = Vector2(NEST, GY - 24)
 			folk.add_child(tick_)
 			_Sfx.play("pop", -16.0, 1.6)
 			for i in 14:
-				air.add(Vector2(2172, GY - 26), Vector2(randf_range(-40, 40), randf_range(-60, -10)), randf_range(0.4, 1.1), 2.0, Color("f7dce2"), "petal")
+				air.add(Vector2(NEST, GY - 26), Vector2(randf_range(-40, 40), randf_range(-60, -10)), randf_range(0.4, 1.1), 2.0, Color("f7dce2"), "petal")
 		if tick_ != null:
 			_little(delta)
+			if kx > NEST + 30.0:
+				follows += delta
 
 
 func _little(delta: float) -> void:
-	var want: float = kx - 24.0 * (1.0 if kv >= 0.0 else -1.0)
+	var last: float = tx[-1]
+	var want: float = last - 24.0 * ((1.0 if kv >= 0.0 else -1.0) if tx.size() < 2 else signf(tx[-2] - last))
 	var dx: float = want - tick_.position.x
 	var hop: float = fposmod(clock * 2.3, 1.0)
-	var go: float = clampf(dx * 2.0, -130.0, 130.0) if absf(dx) > 8.0 else 0.0
+	var go: float = clampf(dx * 4.5, -150.0, 150.0) if absf(dx) > 8.0 else 0.0
 	tick_.position.x += go * delta
 	var h: float = sin(hop * PI) * (9.0 if go != 0.0 else 3.0 if fposmod(clock, 4.0) < 1.0 else 0.0)
 	tick_.position.y = round(GY - h)
@@ -437,17 +520,19 @@ func _little(delta: float) -> void:
 func _bells(delta: float) -> void:
 	for i in bells.size():
 		var b: Dictionary = bells[i]
-		for who: Array in [[kx, kv, 1.0], [stag.position.x, 40.0 * stag.facing(), 0.4]]:
-			if absf(who[0] - b["x"]) < 9.0 and absf(who[1]) > 8.0 and clock - b["last"] > 0.9:
-				b["last"] = clock
-				b["vel"] = signf(who[1]) * 5.5
-				if who[2] == 1.0:
-					j.music.note("chime", float(BELL_NOTE[BELL_X.size() - 1 - i]) - 5.0 + 5.0, -3.0)
-					mark("bell")
-					for q in 5:
-						air.add(Vector2(b["x"], GY - 60), Vector2(randf_range(-20, 20), randf_range(-30, 4)), randf_range(0.6, 1.5), 1.0, Color("ffe3a0"))
+		# the stag only brushes it; the keeper rings it
+		if absf(stag.position.x - b["x"]) < 9.0 and clock - b["last"] > 0.9 and absf(b["vel"]) < 1.0:
+			b["vel"] = 2.0 * stag.facing()
+		if (_bell_x - b["x"]) * (kx - b["x"]) <= 0.0 and kx != _bell_x and clock - b["last"] > 0.5:
+			b["last"] = clock
+			b["vel"] = signf(kx - _bell_x) * 5.5
+			j.music.note("bell%d" % i, 0.0, 0.0)
+			mark("bell%d" % i)
+			for q in 8:
+				air.add(Vector2(b["x"], GY - 60), Vector2(randf_range(-24, 24), randf_range(-34, 4)), randf_range(0.6, 1.6), 1.0, Color("ffe3a0"))
 		b["vel"] += (-b["swing"] * 34.0 - b["vel"] * 0.9) * delta
 		b["swing"] += b["vel"] * delta
+	_bell_x = kx
 	bell_node.queue_redraw()
 
 

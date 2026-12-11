@@ -18,7 +18,7 @@ func run(h) -> void:
 	await h.until(func(): return not SaveGame.currentLoadingSavegame and Level.stage != null and Level.stage.keeperInputStarted, 30.0)
 	h.check("the save holds the purchase", GameWorld.boughtUpgrades.has("team1.storycommunicator"))
 	h.check("the ending starts on its own", await h.until(func(): return PactDirector.find().state == "playing", 8.0))
-	var all: Array = ["parley", "flight", "city", "song", "orbit", "home"]
+	var all: Array = ["parley", "flight", "city", "song", "orbit", "home", "fall", "landing"]
 	var r: Dictionary = await Play.play(h, 8.0, all)
 	h.check("from the parley to the end", r["scenes"] == all, r["scenes"])
 	h.check("the end screen", await h.until(func(): return Level.stage.endingPanel != null, 20.0) and Level.stage.endingPanel.titleLabel.text == Pact.TITLE and GameWorld.won)

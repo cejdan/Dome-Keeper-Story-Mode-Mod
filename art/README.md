@@ -43,7 +43,7 @@ The mod loads these PNGs from their bytes at runtime (`util/assets.gd`), so they
 
 ## The pact's pictures (#478)
 
-The pact ending's scenes are painted by code, in real colours (not palette-encoded), into `mods-unpacked/flantor-StoryMode/art/pact/`: `<name>.png` and, for most, `<name>_l.png`, its lights (red: brightness, green: when the lamp wakes as the light spreads, blue: hue, amber to rose to teal), which `pact/shaders/lights.gdshader` draws over it. `art/tools/pact/kit.py` is the brush box (dithered ramps, trees, lamps), `parts.py` the houses and lanterns; `vista.py` paints the city over the lake, `walk.py` the road through it, `flight.py` the clouds, `after.py` the roots and the great eye, the globe, the company's relay and the years after. Each takes an output path for a preview:
+The pact ending's scenes are painted by code, in real colours (not palette-encoded), into `mods-unpacked/flantor-StoryMode/art/pact/`: `<name>.png` and, for most, `<name>_l.png`, its lights (red: brightness, green: when the lamp wakes as the light spreads, blue: hue, amber to rose to teal), which `pact/shaders/lights.gdshader` draws over it. `art/tools/pact/kit.py` is the brush box (dithered ramps, trees, lamps), `parts.py` the houses and lanterns; `vista.py` paints the city over the lake, `walk.py` the road through it, `flight.py` the clouds, `after.py` the roots and the great eye, the globe, the company's relay and the village months later. `vista.py` KEEP is how many of the city's houses are drawn (the user wanted air between them). Each takes an output path for a preview:
 
 ```
 ../tools/art-venv/Scripts/python.exe art/tools/pact/vista.py <preview.png>

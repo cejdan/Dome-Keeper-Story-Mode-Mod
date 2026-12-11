@@ -32,6 +32,11 @@ $script:LogScanAllow = @(
     # Loading a save: vanilla Map.deserialize calls init(true) on a map already
     # initialised, and CentralMarker.init connects keeper_registered again.
     @{ Name = "save load (CentralMarker)"; Pattern = "keeper_registered' is already connected to given callable 'Line2D\(CentralMarker\.gd\)" },
+    # Vanilla Tentacle.gd and Tentacles.gd preload Keeper4.gd, which our extension
+    # has taken over by then: staging's lazy preload says it types it weakly. Any
+    # run with the Beastmaster logs it as its scripts load (t364_climb, before the
+    # scenario begins; a run started from the loadout, after).
+    @{ Name = "lazy preload (Keeper4)"; Pattern = 'Lazy preload: could not statically resolve the class of "res://content/keeper/keeper4/Keeper4\.gd"' },
     # Online host, a player leaving while a teleporter sits in its station:
     # vanilla TeleporterStation.on_keeper_removed reads the unset teleporter.
     @{ Name = "teleporter station"; Pattern = "'teleporting' on a base object of type 'Nil'.*TeleporterStation\.on_keeper_removed" },

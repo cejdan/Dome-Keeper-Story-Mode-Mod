@@ -1,48 +1,56 @@
 extends Node2D
 
-# The keeper in the pact's scenes (#478): the player's own keeper's sprite
-# (skin and all), hovering, never drilling again. `older`: a shawl, flowers
-# and a staff instead of the drill (years later).
+# A keeper in the pact's scenes (#478): a player's own keeper's sprite (skin
+# and all), never drilling again. The node sits at its feet. The flying
+# keepers (Engineer, Assessor, Beastmaster) hover a little over the ground,
+# the Infiltrator stands and runs on it.
 
 const PALETTE_MAT := "res://systems/style/materials/sprite_palette.tres"
+const KINDS: Array = ["keeper1", "keeper2", "keeper3", "keeper4"]
 
+static var _feet: Dictionary = {}        # sprite frames' path -> the feet under the sprite's middle, px
+
+var kind: String = "keeper1"
 var spr: AnimatedSprite2D
-var front: Node2D
-var drill: bool = true
-var older: bool = false
-var hover: float = 1.0
+var flies: bool = true
+var hover: float = 1.0                   # 0: sitting or standing still
 var clock: float = 0.0
 var vel: Vector2 = Vector2.ZERO
-var _look: float = 1.0
+var tall: float = 18.0                   # its top over the node, px
 var _anims: Dictionary = {}
 
 
-static func of(keeper):
+# What a puppet needs of a live keeper, read while the keeper is there.
+static func spec_of(keeper) -> Dictionary:
+	var src = keeper.get("keeper_sprite")
+	if src is AnimatedSprite2D and src.sprite_frames != null:
+		return {"kind": str(keeper.techId), "frames": src.sprite_frames, "mat": src.material, "pid": str(keeper.playerId)}
+	return spec_named(str(keeper.techId))
+
+
+static func spec_named(id: String, color: int = 0) -> Dictionary:
+	var p: String = "res://content/keeper/%s/spriteframes-skin0-color%d.tres" % [id, color]
+	if not ResourceLoader.exists(p):
+		p = "res://content/keeper/keeper1/spriteframes-skin0-color0.tres"
+	return {"kind": id, "frames": load(p), "mat": null, "pid": ""}
+
+
+static func of(spec: Dictionary):
 	var p = load("res://mods-unpacked/flantor-StoryMode/pact/keeper_puppet.gd").new()
-	p._build(keeper)
+	p._build(spec)
 	return p
 
 
-func _build(keeper) -> void:
+func _build(spec: Dictionary) -> void:
+	kind = spec["kind"]
+	clock = randf() * 5.0
 	spr = AnimatedSprite2D.new()
-	var src = null
-	if keeper != null and is_instance_valid(keeper):
-		src = keeper.get_node_or_null("Visuals/Sprite2D")
-		if src == null:
-			src = keeper.get_node_or_null("Sprite2D")
-	if src is AnimatedSprite2D and src.sprite_frames != null:
-		spr.sprite_frames = src.sprite_frames
-		spr.material = src.material
-	if spr.sprite_frames == null:
-		spr.sprite_frames = load("res://content/keeper/keeper1/spriteframes-skin0-color0.tres")
-	if spr.material == null:
-		spr.material = load(PALETTE_MAT)
+	spr.sprite_frames = spec["frames"]
+	spr.material = spec["mat"] if spec["mat"] != null else load(PALETTE_MAT)
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(spr)
-	front = _Front.new()
-	front.p = self
-	add_child(front)
-	for want: Array in [["idle", ["default", "idle", "down"]], ["left", ["left", "move_left", "walk_left", "default"]], ["right", ["right", "move_right", "walk_right", "default"]], ["up", ["up", "default"]]]:
+	flies = not spr.sprite_frames.has_animation("run_left")
+	for want: Array in [["idle", ["default", "idle", "down"]], ["left", ["left", "run_left", "default"]], ["right", ["right", "run_right", "default"]], ["up", ["up", "default", "idle"]]]:
 		for a: String in want[1]:
 			if spr.sprite_frames.has_animation(a):
 				_anims[want[0]] = a
@@ -50,6 +58,33 @@ func _build(keeper) -> void:
 	if _anims.is_empty():
 		_anims["idle"] = spr.sprite_frames.get_animation_names()[0]
 	_play("idle")
+	spr.frame = randi() % maxi(1, spr.sprite_frames.get_frame_count(spr.animation))
+	var r: Rect2 = _drawn()
+	tall = r.size.y + (3.0 if flies else 0.0)
+	_pose()
+
+
+# The drawn part of its first idle frame, from the sprite's middle.
+func _drawn() -> Rect2:
+	var key: String = spr.sprite_frames.resource_path
+	if not _feet.has(key):
+		var tex: Texture2D = spr.sprite_frames.get_frame_texture(_anims["idle"], 0)
+		var img: Image = tex.get_image() if tex != null else null
+		if img != null and img.is_compressed():
+			img.decompress()
+		var r := Rect2(-6, -8, 12, 16)
+		if img != null and img.get_used_rect().size.y > 0:
+			r = Rect2(img.get_used_rect())
+			r.position -= Vector2(img.get_size()) / 2.0
+		_feet[key] = r
+	return _feet[key]
+
+
+# Its suit's own light, for dark places: a soft round glow behind it.
+func shine(glow: ColorRect) -> void:
+	glow.position = Vector2(-glow.size.x / 2.0, -tall / 2.0 - glow.size.y / 2.0).round()
+	add_child(glow)
+	move_child(glow, 0)
 
 
 func _play(what: String) -> void:
@@ -58,69 +93,18 @@ func _play(what: String) -> void:
 		spr.play(a)
 
 
-func look(dir: float) -> void:
-	if dir != 0.0:
-		_look = signf(dir)
-
-
 func tick(delta: float) -> void:
 	clock += delta
 	if absf(vel.x) > 6.0:
-		look(vel.x)
 		_play("right" if vel.x > 0.0 else "left")
-	elif vel.y < -12.0:
+	elif vel.y < -12.0 and flies:
 		_play("up")
 	else:
 		_play("idle")
-	spr.position = Vector2(0, -13 + round(sin(clock * 2.6) * 1.6 * hover))
-	spr.rotation = clampf(vel.x * 0.0016, -0.16, 0.16)
-	queue_redraw()
-	front.queue_redraw()
+	_pose()
 
 
-func _draw() -> void:
-	var c: Vector2 = spr.position
-	if hover > 0.0:
-		# the pack's two small flames
-		for s in [-1, 1]:
-			var f: float = 2.0 + 1.5 * absf(sin(clock * 17.0 + s)) + minf(3.0, vel.length() * 0.02)
-			draw_rect(Rect2(Vector2(c.x + s * 4 - 1, c.y + 8).round(), Vector2(2, round(f))), Color(0.55, 0.85, 1.0, 0.85))
-			draw_rect(Rect2(Vector2(c.x + s * 4 - 2, c.y + 8).round(), Vector2(4, 1)), Color(0.35, 0.6, 1.0, 0.35))
-	if older:
-		_draw_old(c)
-
-
-# Years later: a shawl the creatures wove, a garland, a staff with a lantern
-# (this draws behind the sprite; the shawl's front is _Front's).
-func _draw_old(c: Vector2) -> void:
-	for j in 12:
-		var w: float = 6.0 + j * 0.55
-		var o: float = sin(clock * 1.4 + j * 0.35) * j * 0.14
-		var x: float = c.x - _look * (2.0 + j * 0.28) + o
-		var col := Color("8a3f57") if j < 10 else Color("f0b070")
-		if j in [3, 6]:
-			col = Color("c9727a")
-		draw_rect(Rect2(Vector2(x - w / 2.0, c.y - 3 + j).round(), Vector2(round(w), 1)), col)
-	var sx: float = round(c.x + _look * 9.0)
-	draw_rect(Rect2(sx, c.y - 12, 1, 25), Color("6b3a35"))
-	draw_rect(Rect2(sx if _look > 0.0 else sx - 4, c.y - 12, 5, 1), Color("6b3a35"))
-	var l := Vector2(sx + _look * 4.0 + (0.0 if _look > 0.0 else 0.0), c.y - 10 + round(sin(clock * 2.0) * 0.5))
-	for r: Array in [[6, 0.10], [4, 0.16], [2, 0.3]]:
-		draw_rect(Rect2(l - Vector2(r[0], r[0] - 1), Vector2(r[0] * 2 + 1, r[0] * 2 - 1)), Color(1.0, 0.75, 0.4, r[1]))
-	draw_rect(Rect2(l - Vector2(1, 1), Vector2(3, 4)), Color("ffce80"))
-	draw_rect(Rect2(l, Vector2(1, 2)), Color("fff4d8"))
-
-
-class _Front extends Node2D:
-	var p
-
-	func _draw() -> void:
-		if not p.older:
-			return
-		var c: Vector2 = p.spr.position
-		# flowers round the helmet
-		for i in 5:
-			var a: float = -2.5 + i * 0.47
-			var at: Vector2 = (c + Vector2(cos(a) * 5.0, -3.0 + sin(a) * 5.0)).round()
-			draw_rect(Rect2(at, Vector2(1, 1)), [Color("f7dce2"), Color("ffcf87"), Color("f0a0b8")][i % 3])
-		draw_rect(Rect2(Vector2(c.x - 3, c.y + 1).round(), Vector2(6, 1)), Color("c9727a"))
+func _pose() -> void:
+	var up: float = (3.0 + round(sin(clock * 2.6) * 1.6)) * hover if flies else 0.0
+	spr.position = Vector2(0, -round(_drawn().end.y) - up)
+	spr.rotation = clampf(vel.x * 0.0016, -0.16, 0.16) if flies else 0.0

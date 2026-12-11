@@ -217,11 +217,11 @@ The secret shop item ($20,000) that appears beside Fill Quota once the third tra
 _Avoid_: Translator upgrade, radio
 
 **Pact ending**:
-The ending that follows Build Communicator (#478): the keeper talks to the creatures, lays down the drill for good and lives out their days in the city. A won run, but the company sends another keeper. It is the parley, then the journey.
+The ending that follows Build Communicator (#478): the keeper talks to the creatures, promises never to dig again and goes to live with them. A won run, but nothing is solved: months later the company sends another keeper, whose dome lands on the same mine. It is the parley, the journey, then the landing. Every player's keeper is in it; player one (online: the host) **leads** it, walking, singing and skipping for everyone.
 _Avoid_: Peace ending, true ending
 
 **Parley**:
-The pact's first part, at the dome: the keeper calls over the dome in blue, one creature (the **emissary**, a stag) walks out of the dark and answers in red, and the keeper lays down the drill.
+The pact's first part, at the dome: the keeper calls over the dome in blue, one creature (the **emissary**, a stag) walks out of the dark and answers in red, and the keeper, inside the dome all the while, promises to stop.
 _Avoid_: Negotiation, dialogue scene
 
 **City**:

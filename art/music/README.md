@@ -33,7 +33,7 @@ The master step gives all layers of a cue one shared gain (so their balance hold
 
 ## The pact (#478)
 
-`pact_score.py` writes the pact ending's music with the same instruments: `music/pact_<cue>.ogg` (`call`, `flight`, `city`, `well`, the city's `answer1` to `answer4`, `song`, `orbit`, `home`, and the one-note samples `note` and `chime`). One tune runs through it all: the sixteen notes the player sings at the well (`data/pact.gd` TUNE). The scenes keep time by the music (the city's reveal at 46.67 s of `flight`, the bars of `song`), so a changed tempo or length needs the timings at the end of `data/pact.gd` changed with it.
+`pact_score.py` writes the pact ending's music with the same instruments: `music/pact_<cue>.ogg` (`call`, `flight`, `city`, `well`, the city's `answer1` to `answer4`, `song`, `orbit`, `home`, the one-note samples `note` and `chime`, and the city's seven bells `bell0` to `bell6`, big to small, low to high). One tune runs through it all: the sixteen notes the player sings at the well (`data/pact.gd` TUNE). The scenes keep time by the music (the city's reveal at 46.67 s of `flight`, the bars of `song`), so a changed tempo or length needs the timings at the end of `data/pact.gd` changed with it.
 
 ```
 ../tools/music-venv/Scripts/python.exe art/music/pact_score.py          # every cue

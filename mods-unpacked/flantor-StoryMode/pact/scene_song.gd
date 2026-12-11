@@ -4,7 +4,7 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_scene.gd"
 # Pact.SONG_BAR_S: the keeper's whistle alone over the dark lake (bar 0), the
 # city joins and wakes (4), everything at once, lanterns by the thousand (8),
 # then down with the roots, through the rock, past the chains (16), to the
-# great eye, which listens, and shuts (20).
+# great eye, wide open, which listens, grows heavy and shuts (20).
 
 const Vista = preload("res://mods-unpacked/flantor-StoryMode/pact/vista.gd")
 
@@ -22,6 +22,7 @@ var deep_air: Motes
 var pulse_rect: ColorRect          # the song itself, a light going down
 var head: float = 0.0                # how deep the song has come, 0..1
 var shake: float = 0.0
+var seen: bool = false               # the song has come to the eye
 var _bar: int = -1
 var dark: ColorRect
 
@@ -174,7 +175,7 @@ func _below(delta: float, b: float) -> void:
 	head = lerpf(0.02, 0.90, u)
 	var top: float = clampf(head * DEEP_H - V.y * 0.52, 0.0, DEEP_H - V.y)
 	var s: float = b - float(Pact.SONG_SLEEP_BAR)
-	# it wakes as the song arrives: the cavern shakes, once
+	# it sees the song coming: the cavern shakes, once
 	shake = exp(-maxf(0.0, s + 0.55) * 2.4) * smoothstep(-0.75, -0.5, s) * 5.0
 	deep.position = Vector2(round((V.x - 640.0) / 2.0 + randf_range(-shake, shake)), -round(top + randf_range(-shake, shake)))
 	for l in layers:
@@ -191,16 +192,15 @@ func _below(delta: float, b: float) -> void:
 		# and settles on it like snow
 		deep_air.add(Vector2(320 + randf_range(-190, 190), 1130), Vector2(randf_range(-4, 4), randf_range(16, 30)), randf_range(4, 7), [1.0, 1.0, 2.0].pick_random(), [Color("ffe3a0"), Color("ffcf87"), Color("9fe8f4")].pick_random(), "petal")
 	deep_air.tick(delta)
-	# the eye: shut until the song is near, flies open, looks, grows heavy
-	var f: int = 5
-	if s > -0.62 and s < 0.0:
-		f = [4, 2, 0][clampi(int((s + 0.62) / 0.06), 0, 2)]
-	elif s >= 0.0:
+	# the eye: wide open when the song finds it, then it grows heavy
+	var f: int = 0
+	if s >= 0.0:
 		var keys: Array = [[0.0, 0], [0.75, 1], [0.95, 0], [1.35, 1], [1.7, 2], [1.95, 1], [2.25, 2], [2.6, 3], [2.95, 4], [3.3, 5]]
 		for k: Array in keys:
 			if s >= k[0]:
 				f = k[1]
-	if f == 0 and eye.frame == 5 or (f == 4 and eye.frame == 5 and s < 0.0):
+	if s > -0.6 and not seen:
+		seen = true
 		_Sfx.play("roar", -15.0, 0.45)
 		mark("eye_open")
 	if f == 5 and eye.frame != 5:

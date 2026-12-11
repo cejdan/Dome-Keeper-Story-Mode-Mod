@@ -76,6 +76,8 @@ func _process(_delta: float) -> void:
 		# A second instance on this machine joins the host. Vanilla's client
 		# path shows the loading stage and follows whatever stage the host is in.
 		print("RUNNING IN DEV MODE (Story Mode dev boot: join 127.0.0.1)")
+		if _Story.has_user_arg("splitscreen"):
+			Options.enableSplitScreen = true      # as for the host below (#478)
 		Network.create_enet_client("127.0.0.1", Network.ENET_LISTEN_PORT)
 		return
 	if _Story.has_user_arg("netload"):

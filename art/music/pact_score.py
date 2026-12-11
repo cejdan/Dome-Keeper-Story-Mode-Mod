@@ -14,6 +14,7 @@ Cues (music/pact_*.ogg):
   city    loop   the walk: kalimba, harp, a little drum
   well    loop   under the call and answer at the well
   answer1..4     the city's reply to each line of the song
+  bell0..6       the city's seven bells, big to small: low to high
   note / chime   one whistled note and one bell, D5, pitched by the game
   song    once   the Long Song: solo, city, everything, down through the
                  rock, and to sleep (data/pact.gd SONG_*)
@@ -311,6 +312,19 @@ def samples():
     once(T, "chime", 2.6, 0.08, 0.5, 1.5)
 
 
+BELLS = [50, 57, 59, 62, 64, 66, 69]      # D major, so they ring true over any bar of `city`
+
+
+def bells():
+    for i, m in enumerate(BELLS):
+        T = S.Track(60, 1, ["m"])
+        ring = 5.2 - i * 0.35
+        T.put("m", 0, S.bell(m, 0.55, ring), 0.35)
+        T.put("m", 0, glass(m + 12, 1.1, ring), 0.45)
+        T.put("m", 0, glass(m, 0.9, ring), 0.3)
+        once(T, "bell%d" % i, 2.8, 0.15 - 0.006 * i, 2.6, 2.2)
+
+
 def song():
     """24 bars at 66: 0 solo, 4 the city joins, 8 everything, 16 down through
     the rock, 20 asleep."""
@@ -375,22 +389,28 @@ def song():
 
 
 def orbit():
-    T = S.Track(60, 10, ["m"])
+    T = S.Track(60, 11, ["m"])
     T.put("m", 0, pad([50, 57, 62, 69], 11.0, 0.6, 1800, 2.0, 3.0), 0.7)
     T.put("m", 12, pad([47, 54, 62, 66], 7.5, 0.6, 1800, 1.0, 2.0), 0.7)
-    T.put("m", 20, pad([43, 55, 59, 62], 7.5, 0.6, 1800, 1.0, 2.0), 0.7)
     T.put("m", 0, S.choir([74, 81], 9.0, 0.22, 3.0, 3.0, "oh"), 1.2)
     for i, m in enumerate(sum(TUNE[:2], [])):
         T.put("m", 4 + i * 2, glass(m + 12, 0.5, 5.0), 1.2)
         T.put("m", 4 + i * 2, S.strings_long([m], 1.8, 0.35, 4200, 0.4, 0.8), 0.9)
-    # the company: the old half-step, low, under a machine's tick
-    for b in np.arange(22, 36, 1.0):
+    # the company (its relay drifts in at 20): the warm chords stop, a cold one
+    # comes up from under them, D with the half-step and the tritone in it; the
+    # old half-step climbs in the brass over a slow pulse and a machine's tick
+    T.put("m", 19.2, S.boom(0.55), 0.6)
+    T.put("m", 19.5, pad([38, 39, 45], 17.0, 0.75, 620, 2.5, 4.0), 0.6)
+    T.put("m", 23, pad([50, 56, 63], 15.0, 0.42, 1100, 4.0, 4.0), 0.9)
+    T.put("m", 21, S.choir([62, 63], 17.0, 0.16, 5.0, 4.0, "oh"), 1.3)
+    for b in np.arange(20, 42, 2.0):
+        T.put("m", b, S.sub(26, 1.1, 0.95), 0)
+        T.put("m", b + 0.4, S.sub(26, 0.5, 0.55), 0)
+    for b in np.arange(22, 42, 1.0):
         T.put("m", b, S.tick(0.5, 0.4), 0.3)
-    for b, m in ((24, 38), (26, 39), (28, 38), (30, 33)):
-        T.put("m", b, S.brass([m, m + 12], 1.8, 0.55, 0.25, 0.7, 350, 900), 0.6)
-        T.put("m", b, S.sub(m - 12 if m > 36 else m, 1.8, 1.2), 0)
-    T.put("m", 32, S.choir([50, 57], 5.0, 0.35, 1.0, 3.0, "oh"), 1.0)
-    T.put("m", 32, S.boom(0.7), 0.5)
+    for b, m, d in ((24, 38, 1.8), (26, 39, 1.8), (28, 38, 1.8), (30, 44, 3.0), (34, 39, 1.6), (36, 38, 3.0), (40, 39, 3.0)):
+        T.put("m", b, S.brass([m, m + 12], d, 0.58, 0.25, 0.8, 350, 900), 0.7)
+    T.put("m", 35, S.boom(0.7), 0.5)
     once(T, "orbit", 4.4, 0.12, 4.0, 4.0)
 
 
@@ -423,7 +443,7 @@ def home():
     once(T, "home", 3.6, 0.13, 4.0, 3.5)
 
 
-CUES = {"call": call, "flight": flight, "city": city, "well": well, "answers": answers, "samples": samples, "song": song, "orbit": orbit, "home": home}
+CUES = {"call": call, "flight": flight, "city": city, "well": well, "answers": answers, "samples": samples, "bells": bells, "song": song, "orbit": orbit, "home": home}
 
 if __name__ == "__main__":
     for c in sys.argv[1:] or list(CUES):

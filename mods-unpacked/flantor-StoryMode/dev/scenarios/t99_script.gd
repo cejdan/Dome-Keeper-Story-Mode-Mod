@@ -189,7 +189,11 @@ func run(h) -> void:
 		"pact_parley_b": Pact.PARLEY_B, "pact_parley_c": Pact.PARLEY_C, "pact_flight": Pact.FLIGHT_LINES.map(func(l): return [l[1], l[2]]), "pact_home": Pact.HOME_A}
 	for p: Dictionary in Pact.PLACES:
 		secs["pact_" + p["id"]] = p["lines"]
-	var plain: Dictionary = {"pact_lay_down": [Pact.LAY_DOWN], "pact_company": Pact.COMPANY_LINES, "pact_later": [Pact.LATER], "pact_last_line": [Pact.LAST_LINE]}
+	var plain: Dictionary = {"pact_company": Pact.COMPANY_LINES, "pact_later": [Pact.LATER], "pact_team": Pact.TEAM_LINES.values()}
+	var one: Array = Pact.COMPANY_LINES.duplicate()
+	for id: String in secs:
+		one.append_array(secs[id].map(func(l): return l[1]))
+	h.check("each team line stands in for a line of one player's", Pact.TEAM_LINES.keys().all(func(l): return l in one), Pact.TEAM_LINES.keys().filter(func(l): return not l in one))
 	for id: String in secs:
 		plain[id] = secs[id].map(func(l): return "%s: %s" % [{"keeper": "Keeper", "creature": "Creature"}[l[0]], l[1]])
 	bad = []

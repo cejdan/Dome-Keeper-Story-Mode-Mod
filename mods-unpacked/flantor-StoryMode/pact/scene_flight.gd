@@ -2,7 +2,7 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_scene.gd"
 
 # Over the clouds (#478). The music leads (music/pact_flight.ogg): take-off, the
 # cruise past the giants' crowns with a flock gathering, into the cloud at
-# Pact.FLIGHT_CLOUD_S, out over the city on the hit at FLIGHT_REVEAL_S, its
+# Pact.FLIGHT_CLOUD_S, the last of which goes by, on the city, on the hit at FLIGHT_REVEAL_S, its
 # lights waking from the great tree outward.
 
 const Vista = preload("res://mods-unpacked/flantor-StoryMode/pact/vista.gd")
@@ -18,9 +18,11 @@ var low: Array = []                  # more of the cloud sea, seen only while we
 var high: Node2D                     # everything above the clouds
 var hero: Node2D
 var bolter
-var rider
+var riders: Array = []               # every player's keeper, piled on its back
 var flock: Array = []                # {"c", "from", "spot", "at", "ph", "front"}
 var fog: ColorRect
+var drift: float = 0.0               # how far the cloud has streamed past
+var fog_x: float = 0.0               # where it ends (fog.gdshader `tail`)
 var air: Motes
 var stars: Motes
 var sc: float = 0.0                  # how far we have flown
@@ -57,9 +59,10 @@ func start() -> void:
 	bolter.light(Color("0b0818"), Color("2d1b4b"), Color("e2929d"))
 	hero.add_child(bolter)
 	bolter.carry(Color("ffb45c"), Vector2(30, 0))
-	rider = _Puppet.of(j.keeper)
-	rider.hover = 0.0
-	hero.add_child(rider)
+	riders = troupe(hero)
+	for r in riders:
+		r.hover = 0.0
+		r.shine(glow_at(Vector2(40, 40), Color(1.0, 0.74, 0.46), 0.26))
 	var front_flock := Node2D.new()
 	high.add_child(front_flock)
 	air = motes(high, 300)
@@ -122,6 +125,22 @@ func _say() -> void:
 		_line_i += 1
 
 
+# Along its back (an arch, highest near the front); from four on they stand on
+# each other's shoulders.
+const ROWS: Dictionary = {1: [1], 2: [2], 3: [3], 4: [3, 1], 5: [3, 2], 6: [3, 2, 1], 7: [4, 2, 1], 8: [4, 3, 1]}
+
+
+func _seat(i: int, n: int) -> Vector2:
+	var row: int = 0
+	for c: int in ROWS[clampi(n, 1, 8)]:
+		if i < c:
+			var x: float = (c - 1) * 5.5 - i * 11.0 + (4.0 if n < 3 else -1.0)
+			return Vector2(x, -25.0 + 13.0 * pow((x - 16.0) / 38.0, 2.0) - row * 13.0)
+		i -= c
+		row += 1
+	return Vector2.ZERO
+
+
 func _cruise(delta: float) -> void:
 	spd = lerpf(34.0, 150.0, ramp(t, 2.0, 16.0)) + 90.0 * ramp(t, 36.0, 46.0)
 	sc += spd * delta
@@ -151,10 +170,12 @@ func _cruise(delta: float) -> void:
 	hero.position = Vector2(hx, hy).round()
 	hero.rotation = clampf((hy - old.y) * 0.02 - up * 0.10, -0.2, 0.2)
 	bolter.act("fly", 0.9 + 0.5 * up)
-	rider.position = Vector2(9, -18 + round(sin(clock * 5.2) * 1.2))
-	rider.vel = Vector2.ZERO
-	rider.look(1.0)
-	rider.tick(delta)
+	for i in riders.size():
+		var at: Vector2 = _seat(i, riders.size())
+		# the pile sways, the top most
+		at += Vector2(sin(clock * 1.7) * maxf(0.0, -at.y - 24.0) * 0.06, round(sin(clock * 5.2 - at.y * 0.03) * 1.2))
+		riders[i].position = at.round()
+		riders[i].tick(delta)
 	for f: Dictionary in flock:
 		var c = f["c"]
 		if t < f["in"]:
@@ -183,7 +204,12 @@ func _cruise(delta: float) -> void:
 	# into the cloud
 	var k: float = ramp(t, Pact.FLIGHT_CLOUD_S - 1.0, Pact.FLIGHT_REVEAL_S - 2.2)
 	fog.material.set_shader_parameter("cover", k * 1.05)
-	fog.material.set_shader_parameter("clock", clock)
+	drift += delta
+	fog.material.set_shader_parameter("drift", drift)
+
+
+const FOG_PX := 380.0                # the cloud moves this far per unit of drift (fog.gdshader)
+const FOG_LAST := 0.85               # and a little slower at its end
 
 
 func _arrive() -> void:
@@ -204,6 +230,7 @@ func _arrive() -> void:
 		specks.fs.append({"at": Vector2(-60 - i * 13 - randf() * 30, 470 + randf_range(-30, 22)), "c": randf() * TAU, "size": 7 if i == 0 else randi_range(3, 5), "lamp": Color("bfe8ff") if i == 0 else [Color("ffcf87"), Color("ff9db0"), Color("ffcf87")].pick_random(), "lag": i * 0.23 + randf() * 0.3, "off": Vector2(randf_range(-20, 20), randf_range(-16, 16)) if i > 0 else Vector2.ZERO})
 	vair = motes(vista.behind, 500)
 	fog.size = V
+	fog_x = V.x * 360.0 / V.y + 200.0
 	fog.material.set_shader_parameter("px_w", V.x)
 	fog.material.set_shader_parameter("px_h", V.y)
 
@@ -231,8 +258,12 @@ func _make_path() -> void:
 
 func _city(delta: float) -> void:
 	var u: float = t - Pact.FLIGHT_REVEAL_S
-	fog.material.set_shader_parameter("cover", 1.05 * (1.0 - ramp(u, 0.0, 2.6)))
-	fog.material.set_shader_parameter("clock", clock * (1.0 - 0.4 * ramp(u, 0.0, 2.0)))
+	# the cloud streams on, the same way, and this is the end of it
+	drift += delta * FOG_LAST
+	fog.material.set_shader_parameter("drift", drift)
+	fog_x -= delta * FOG_LAST * FOG_PX
+	fog.material.set_shader_parameter("tail", fog_x)
+	fog.visible = fog_x > -360.0
 	var bottom: float = Vista.SIZE.y - V.y
 	vista.look(Vector2((Vista.SIZE.x - V.x) * (0.5 + 0.18 * sin(u * 0.12)), lerpf(bottom, 0.0, ramp(u, 4.0, 21.0))))
 	# the lights wake: each bar of the tune takes the wave further

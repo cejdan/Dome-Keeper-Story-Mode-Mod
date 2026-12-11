@@ -46,7 +46,6 @@ const PARLEY_B: Array = [
 	["creature", "Yes."],
 	["creature", "Stay."],
 ]
-const LAY_DOWN := "Lay down the drill"
 const PARLEY_C: Array = [
 	["keeper", "I'll never dig again. I promise."],
 	["creature", "Then come, small digger. No digger has ever seen what we will show you."],
@@ -55,8 +54,8 @@ const PARLEY_C: Array = [
 # --- 2. the flight ----------------------------------------------------------------------
 # [seconds into the flight, who, text]
 const FLIGHT_LINES: Array = [
-	[4.0, "keeper", "Where are we going?"],
-	[8.5, "creature", "Up."],
+	[9.6, "keeper", "Where are we going?"],      # they are up over the clouds by then
+	[13.0, "creature", "Up."],
 	[26.0, "keeper", "I never once looked up."],
 	[60.5, "creature", "Home."],
 ]
@@ -68,9 +67,6 @@ const PLACES: Array = [
 	{"id": "gate", "x": 330, "lines": [
 		["keeper", "What does the sign say?"],
 		["creature", "It is very old. It says: hello, digger."],
-	]},
-	{"id": "bells", "x": 720, "lines": [
-		["creature", "One bell for every voice. Touch them. They like that."],
 	]},
 	{"id": "market", "x": 1200, "lines": [
 		["creature", "Eat the blue one. Do not eat the red one."],
@@ -101,6 +97,10 @@ const SING_HINT := "Sing"
 # The tune in semitones over the recorded note (D5). One key press sings the
 # next one; the city answers each line of four.
 const TUNE: Array = [[0, 2, 0, 7], [9, 7, 4, 2], [0, 2, 4, 9], [7, 4, 2, 0]]
+# The rune that rises with each note, by its semitones: whoever sings a note,
+# keeper or creature, shows the same one.
+const NOTE_RUNE: Dictionary = {0: "s", 2: "t", 4: "o", 7: "p", 9: "g"}
+const ANSWER_BEAT_S := 0.625         # the city's answers (music/pact_answer<n>.ogg), 96 bpm
 const NOTE_IDLE_S := 2.6             # nobody sings: the keeper does on their own
 const NOTE_GAP_S := 0.22             # shortest time between two notes
 
@@ -112,19 +112,44 @@ const COMPANY_LINES: Array = [
 	"REPLACEMENT KEEPER DISPATCHED",
 ]
 
-# --- 6. years later ---------------------------------------------------------------------
-const LATER := "Many years later"
+# Words on a black picture, before the planet.
+const LATER := "Several Months Later"
+
+# --- 6. the village ---------------------------------------------------------------------
+# The keepers live there now. A light comes down from orbit: the next digger.
 const HOME_A: Array = [
 	["creature", "Another light is falling."],
-	["keeper", "I see it."],
+	["keeper", "The company. They've sent someone new."],
 	["creature", "It will dig. They always dig."],
-	["keeper", "I did."],
-	["creature", "Will it listen?"],
-	["keeper", "Not at first."],
+	["creature", "We must stop it, before the sleeper hears."],
+	["keeper", "Let me talk to them first. Maybe they'll listen."],
+	["creature", "You did not."],
+	["keeper", "Not at first. And if they don't either, I'll fight beside you."],
+	["creature", "Then we go together, small digger."],
 ]
-# The last line: the very first thing the creatures ever said to the keeper
-# (data/pleas.gd), now in the keeper's blue, in runes the new digger can't read.
-const LAST_LINE := "Stop. Go home, small digger."
+
+# --- more than one player ----------------------------------------------------------------
+# Every player's keeper is there, so "I" is "we" and "digger" is "diggers".
+# The line as it is above -> the line with two players or more; a line that
+# isn't here reads the same for any number. (One pod falls for a team as well.)
+const TEAM_LINES: Dictionary = {
+	"Stop. Please. I can hear you.": "Stop. Please. We can hear you.",
+	"I've been hearing you this whole time. I just didn't understand.": "We've been hearing you this whole time. We just didn't understand.",
+	"I don't want to fight anymore. Can we talk?": "We don't want to fight anymore. Can we talk?",
+	"You speak like a hatchling. Badly.": "You speak like hatchlings. Badly.",
+	"Every day we begged you, digger. Every day you answered with the light that burns.": "Every day we begged you, diggers. Every day you answered with the light that burns.",
+	"I know. I'm so sorry.": "We know. We're so sorry.",
+	"If I stop, the company leaves me here. For good.": "If we stop, the company leaves us here. For good.",
+	"I'll never dig again. I promise.": "We'll never dig again. We promise.",
+	"Then come, small digger. No digger has ever seen what we will show you.": "Then come, small diggers. No digger has ever seen what we will show you.",
+	"I never once looked up.": "We never once looked up.",
+	"One of the little ones is following me.": "One of the little ones is following us.",
+	"I can't sing.": "We can't sing.",
+	"ASSET WRITTEN OFF AS A LOSS": "ASSETS WRITTEN OFF AS A LOSS",
+	"Let me talk to them first. Maybe they'll listen.": "Let us talk to them first. Maybe they'll listen.",
+	"Not at first. And if they don't either, I'll fight beside you.": "Not at first. And if they don't either, we'll fight beside you.",
+	"Then we go together, small digger.": "Let us go together, small keepers.",
+}
 
 const TITLE := "You Stayed"
 const SUBTITLE := "Someone new is digging. Maybe this one will learn to listen."
@@ -140,9 +165,13 @@ const SONG_FULL_BAR := 8             # everything
 const SONG_DEEP_BAR := 16            # down through the rock
 const SONG_SLEEP_BAR := 20           # the eye shuts
 const SONG_END_BAR := 24.6
-const ORBIT_S := 41.0
+const LATER_S := 4.6                 # "Several Months Later", on black
+const ORBIT_S := 43.5                # about: it ends with the pod's fall
+const ORBIT_POD_S := 8.6             # which starts once the company's last line stands there
 const ORBIT_COMPANY_S := 23.0        # the relay comes into view
-const HOME_LINES_S := 9.0
-const HOME_MIN_S := 46.0
+const HOME_LIGHT_S := 4.5            # the village: the light comes into the sky
+const HOME_FALL_S := 40.0            # and is this long on its way down
+const FALL_S := 4.7                  # the next dome, falling (stages/landing)
+const LANDED_S := 6.0                # the landing, to the end screen
 const SKIP_HOLD_S := 1.1             # hold to skip a scene
 const WAIT_CLIENTS_S := 300.0         # online: the host waits this long for slower teammates

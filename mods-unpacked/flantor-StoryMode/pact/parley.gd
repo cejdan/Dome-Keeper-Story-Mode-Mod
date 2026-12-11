@@ -3,8 +3,10 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_scene.gd"
 # The parley at the dome (#478), in the level itself, on every player's own
 # game. Night comes down, the run's three translators rise over the dome and
 # sing the keeper's words out in blue; eyes open in the dark; one of the
-# creatures walks in, lamps waking in its antlers, flowers where it treads;
-# they talk; the keeper lays down the drill, for good; a bolter comes for them.
+# creatures walks up to the glass, lamps waking in its antlers; they talk, the keeper inside the dome; the keeper promises; a
+# bolter comes for them and the picture goes dark as it lands (how the keeper
+# gets out of a whole dome isn't shown: #481).
+# Everything stands by the dome's own outline, so it fits every dome.
 # The journey (pact/journey.gd) gives it time, keys, words and fades.
 
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
@@ -21,22 +23,23 @@ const Z_EYES := 42
 const Z_FOLK := 44
 const Z_AIR := 46
 const Z_WORDS := 60
-const KEEPER_DX := 96.0              # where the keeper stands, right of the dome's middle
-const GUEST_DX := 168.0              # and who comes to talk
+const KEEPER_IN := 34.0              # the keeper stands this far inside the glass's foot
+const GUEST_OUT := 46.0              # and who comes to talk this far outside it
+const FLOOR_UP := 3.0                # the dome's floor over the ground
 const FROM_DX := 520.0               # out of the dark
 const GUEST_SPEED := 46.0
-const HOLD_S := 1.5                  # holding a key this long lays the drill down
-const AUTO_S := 14.0                 # nobody does: the keeper does on their own
+const THINK_S := 2.2                 # the keeper says nothing for a while
 const ANTLERS: Array = [Vector2(-12, -67), Vector2(-5, -72), Vector2(3, -64), Vector2(9, -72), Vector2(15, -66), Vector2(12, -57), Vector2(-9, -58)]
 
-var buyer = null                     # the keeper who built it
 var chains: int = 0                  # broken this run
 var dome: Vector2
+var foot: float = 73.0               # the dome's half width at the ground ...
+var top: float = 53.0                # ... and its height, from its own outline
 var words: Node2D
 var step: String = "night"
 var st: float = 0.0                  # seconds into the step
 var night: float = 0.0
-var pups: Array = []                 # {"p", "k", "from", "to"}
+var pups: Array = []                 # {"p", "from", "to"}
 var guest = null
 var ride = null
 var gx: float = 0.0
@@ -47,16 +50,15 @@ var pairs: Array = []
 var bow: float = 0.0                 # all the eyes close at once
 var devices: Array = []              # {"s", "at", "goal", "t"}
 var rings: Array = []                # {"p", "t", "col", "k"}
-var sprouts: Array = []              # {"x", "t", "kind"}
 var fx: Node2D
 var air: Motes
-var held_s: float = 0.0
-var drop: Dictionary = {}            # the drill on the ground
+var vow: float = 0.0                 # seconds since the keeper's promise began
 var tremor: float = 0.0
 var shot = null
 var _ring_t: float = 0.0
 var _step_t: float = 0.0
 var _said: int = 0
+var _vow_at: int = 0
 var _hidden: Array = []
 
 
@@ -73,6 +75,13 @@ func setup() -> bool:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	dome = d.global_position + Vector2(0, 2)
+	var path = d.get_node_or_null("CupolaPath")
+	if path is Path2D and path.curve != null and path.curve.point_count > 1:
+		foot = 0.0
+		top = 0.0
+		for p: Vector2 in path.curve.get_baked_points():
+			foot = maxf(foot, p.x)
+			top = maxf(top, -p.y)
 	return true
 
 
@@ -114,7 +123,7 @@ func start() -> void:
 		s.material = mat
 		s.visible = false
 		folk.add_child(s)
-		devices.append({"s": s, "goal": Vector2([-40, 0, 40][i], [-104, -122, -104][i]), "t": -1.0})
+		devices.append({"s": s, "goal": Vector2([-40, 0, 40][i], -top + [-51, -69, -51][i]), "t": -1.0})
 	words = _sub(Z_WORDS)
 	_open_eyes_plan()
 	for k in Keepers.getAll():
@@ -123,7 +132,7 @@ func start() -> void:
 	shot = load("res://mods-unpacked/flantor-StoryMode/endings/surface_shot.gd").new()
 	if shot.setup():
 		add_child(shot)
-		shot.frame(50.0, 78.0, 560.0, 300.0, 3.2)
+		shot.frame(50.0, 78.0 + (top - 53.0) / 2.0, 560.0, 300.0 + (top - 53.0), 3.2)
 	else:
 		shot.free()
 		shot = null
@@ -134,24 +143,20 @@ func start() -> void:
 	j.music.play("call", -2.0, 2.5, 1.0)
 
 
-# The run's keepers climb out of the dome: the buyer in front.
+# Every player's keeper comes to the glass, inside the dome, player one in
+# front, as close together as the dome's floor needs.
 func _keepers(folk: Node2D) -> void:
-	var all: Array = []
-	if buyer != null and is_instance_valid(buyer):
-		all.append(buyer)
-	for k in Keepers.getAll():
-		if is_instance_valid(k) and not all.has(k):
-			all.append(k)
-	if all.is_empty():
-		all.append(null)
+	var all: Array = troupe(folk)
+	var apart: float = minf(18.0, (foot * 2.0 - KEEPER_IN - 22.0) / maxf(1.0, all.size() - 1))
 	for i in all.size():
-		var p = _Puppet.of(all[i])
-		var from: Vector2 = dome + Vector2(10, -20)
-		if all[i] != null and all[i].global_position.distance_to(dome) < 150.0:
-			from = all[i].global_position + Vector2(0, 12)
+		var p = all[i]
+		var pid: String = j.cast[i]["pid"]
+		var k = Keepers.getKeeper(pid) if pid != "" and Keepers.hasKeeper(pid) else null
+		var from: Vector2 = dome + Vector2(0, -12)
+		if k != null and is_instance_valid(k) and absf(k.global_position.x - dome.x) < foot and k.global_position.y < dome.y and k.global_position.y > dome.y - top:
+			from = k.global_position + Vector2(0, 12)
 		p.position = from
-		folk.add_child(p)
-		pups.append({"p": p, "k": all[i], "from": from, "to": dome + Vector2(KEEPER_DX - i * 20.0, 0)})
+		pups.append({"p": p, "from": from, "to": dome + Vector2(foot - KEEPER_IN - i * apart, -FLOOR_UP)})
 
 
 func _open_eyes_plan() -> void:
@@ -179,11 +184,11 @@ func word_scale() -> float:
 
 
 # How wide a line may run: inside the view (a split one is narrow), the
-# keeper's clear of the stag's antlers.
+# keeper's not far past the dome.
 func word_width(who: String) -> float:
 	var cam = _cam()
 	var w: float = cam.get_viewport_rect().size.x * 0.90 if cam != null else INF
-	return minf(w, 104.0 / word_scale()) if who == "keeper" and guest != null else w
+	return minf(w, 190.0 / word_scale()) if who == "keeper" and guest != null else w
 
 
 # Where a line `w` wide (world px) stands so that the view shows all of it.
@@ -216,19 +221,11 @@ func keeper_at() -> Vector2:
 
 func _mouth(who: String) -> Vector2:
 	if who == "creature":
-		return Vector2(lerpf(gx, dome.x + 108.0, 0.5), dome.y - 90.0)
+		return Vector2(lerpf(gx, dome.x + foot, 0.3), dome.y - 90.0)
 	if step in ["night", "call"]:
-		return Vector2(dome.x, dome.y - 146.0)      # over the dome, through the machines
-	return Vector2(keeper_at().x, dome.y - 40.0)
-
-
-func wants_tap() -> bool:
-	return step == "ask"
-
-
-# Holding a key lays the drill down here: it doesn't count toward a skip.
-func wants_hold() -> bool:
-	return step == "ask"
+		return Vector2(dome.x, dome.y - top - 93.0)      # over the dome, through the machines
+	# over the glass, and over the antlers beside it
+	return Vector2(keeper_at().x - 8.0, dome.y - maxf(top + 12.0, 78.0))
 
 
 func tick(delta: float) -> void:
@@ -257,15 +254,15 @@ func tick(delta: float) -> void:
 			if st > 1.6:
 				_to("come")
 		"come":
-			if gx <= dome.x + GUEST_DX:
+			if gx <= _guest_x():
 				if st > 1.0 and lamps >= ANTLERS.size():
 					_to("talk")
 					# in close on the two of them; the machines rise out of the way
 					if shot != null:
 						shot.max_zoom = 8.0
-						shot.frame(112.0, 66.0, 384.0, 212.0, 6.0)
+						shot.frame(70.0, 66.0 + (top - 53.0) / 2.0, 384.0, 212.0 + (top - 53.0), 6.0)
 					for i in 3:
-						devices[i]["goal"] = Vector2([-44, 0, 44][i], [-136, -152, -136][i])
+						devices[i]["goal"] = Vector2([-44, 0, 44][i], -top + [-83, -99, -83][i])
 					var mid_: Array = Pact.PARLEY_NO_CHAINS if chains <= 0 else Pact.PARLEY_ONE_CHAIN if chains == 1 else Pact.PARLEY_CHAINS
 					var all: Array = Pact.PARLEY_A.duplicate()
 					for l: Array in mid_:
@@ -281,26 +278,21 @@ func tick(delta: float) -> void:
 				InputSystem.shake(5.0, 1.6, 10.0)
 				_Sfx.play("roar", -19.0, 0.42)
 			if not j.speaking():
-				_to("ask")
-				j.hint = Pact.LAY_DOWN
-		"ask":
-			# holding it here is the promise, not a skip
-			var h: bool = j.input != null and is_instance_valid(j.input) and j.input.held
-			held_s = clampf(held_s + (delta if h else -delta * 1.5), 0.0, HOLD_S)
-			if held_s >= HOLD_S or st > AUTO_S:
-				j.hint = ""
-				_lay_down()
-		"down":
-			if st > 4.6:
+				_to("think")
+		"think":
+			if st > THINK_S:
 				_to("promise")
+				_vow_at = j.shown.size()
 				j.say(Pact.PARLEY_C, _mouth)
 		"promise":
+			if j.shown.size() > _vow_at:
+				vow += delta
 			if not j.speaking():
 				_to("ride")
 				ride = _Creature.make("bolter", "fly", true)
 				ride.light(Color("120c22"), Color("3b2a58"), Color("ffb071"), Vector2(1, 1))
 				ride.carry(Color("ffb45c"), Vector2(0, ride.body().end.y + 2))
-				ride.position = dome + Vector2(-380, -230)
+				ride.position = dome + RIDE_FROM
 				fx.get_parent().move_child(fx, -1)
 				pups[0]["p"].get_parent().add_child(ride)
 		"ride":
@@ -313,7 +305,7 @@ func tick(delta: float) -> void:
 	for p: Dictionary in pairs:
 		if step != "night" and (step != "call" or j.shown.size() >= 2):
 			p["at"] -= delta
-	bow = move_toward(bow, 1.0 if step == "down" and st > 2.2 and st < 3.7 else 0.0, delta * 3.5)
+	bow = move_toward(bow, 1.0 if vow > 2.0 and vow < 3.6 else 0.0, delta * 3.5)
 	if randf() < delta * 3.0:
 		air.add(dome + Vector2(randf_range(-300, 300), -randf_range(4, 120)), Vector2.ZERO, randf_range(3, 6), 1.0, Color("ffcf87"), "firefly")
 	air.tick(delta)
@@ -323,10 +315,6 @@ func tick(delta: float) -> void:
 		if rings[i]["t"] > 1.8:
 			rings.remove_at(i)
 		i -= 1
-	for s: Dictionary in sprouts:
-		s["t"] += delta
-	if not drop.is_empty():
-		drop["t"] += delta
 	eyes.queue_redraw()
 	fx.queue_redraw()
 
@@ -353,21 +341,22 @@ func _come() -> void:
 	pups[0]["p"].get_parent().add_child(guest)
 
 
+func _guest_x() -> float:
+	return dome.x + foot + GUEST_OUT
+
+
 func _people(delta: float) -> void:
 	for d: Dictionary in pups:
 		var p = d["p"]
 		if step != "ride":
-			# up through the dome's roof hatch and down beside it
-			var u: float = ramp(t, 0.5, 3.0)
-			var a: Vector2 = d["from"]
-			var b: Vector2 = d["to"]
-			var at: Vector2 = a.lerp(b, u) + Vector2(0, -sin(u * PI) * 84.0)
+			# across the dome to the glass
+			var u: float = ramp(t, 0.5, 2.6)
+			var at: Vector2 = (d["from"] as Vector2).lerp(d["to"], u)
 			p.vel = (at - p.position) / maxf(delta, 0.001) if u > 0.0 and u < 1.0 else Vector2.ZERO
 			p.position = at
-			p.look(1.0)
 		p.tick(delta)
-	if guest != null:
-		var goal: float = dome.x + GUEST_DX
+	if guest != null and step != "ride":
+		var goal: float = _guest_x()
 		if gx > goal:
 			var slow: float = clampf((gx - goal) / 26.0, 0.35, 1.0)
 			gx = maxf(goal, gx - GUEST_SPEED * slow * delta)
@@ -375,8 +364,6 @@ func _people(delta: float) -> void:
 			_step_t += delta * slow
 			if _step_t > 0.62:
 				_step_t = 0.0
-				sprouts.append({"x": gx + randf_range(-9, 9), "t": 0.0, "kind": randi() % 4})
-				sprouts.append({"x": gx + randf_range(-16, 16), "t": -0.2, "kind": randi() % 4})
 				InputSystem.shake(1.5, 0.15, 14.0)
 				_Sfx.play("pact_drill", -27.0, 0.4)
 		else:
@@ -409,37 +396,23 @@ func _devices(delta: float) -> void:
 			rings.append({"p": at, "t": 0.0, "col": Pact.GOLD, "k": 0.6})
 
 
-# It falls out of the keeper's hands for good, and something grows on it.
-func _lay_down() -> void:
-	_to("down")
-	drop = {"from": keeper_at() + Vector2(8, -14), "to": Vector2(keeper_at().x + 30.0, dome.y - 3.0), "t": 0.0, "hit": false}
-	for d: Dictionary in pups:
-		d["p"].drill = false
+# It comes down where the stag stood, which turns to lead the way.
+const RIDE_FROM := Vector2(330, -230)
 
 
 func _ride(delta: float) -> void:
-	var p = pups[0]["p"]
-	var seat := Vector2(-2, ride.body().position.y + 4)
-	if st < 2.8:
-		var u: float = soft(st / 2.6)
-		var land: Vector2 = keeper_at() + Vector2(-2, -26)
-		var from: Vector2 = dome + Vector2(-380, -230)
-		ride.position = (from.lerp(land, u) + Vector2(0, sin(u * PI) * 26.0)).round()
-		ride.face(1.0)
-	else:
-		var u: float = maxf(0.0, st - 3.5)
-		var lift := Vector2(u * u * 46.0, -u * u * 40.0 - u * 6.0)
-		var base: Vector2 = pups[0]["to"] + Vector2(-2, -26)
-		ride.position = (base + lift + Vector2(0, sin(st * 5.0) * 1.5)).round()
-		p.hover = 0.0
-		var hop: float = ramp(st, 2.8, 3.4)
-		p.position = (pups[0]["to"] as Vector2).lerp(ride.position + seat, hop)
-		if guest != null:
-			guest.face(1.0)
-	p.vel = Vector2.ZERO
-	if st > 4.6:
+	var land := Vector2(dome.x + foot + 26.0, dome.y - 30.0)
+	var u: float = soft(st / 2.6)
+	ride.position = ((dome + RIDE_FROM).lerp(land, u) + Vector2(0, sin(u * PI) * 26.0 + sin(st * 5.0) * 1.5)).round()
+	ride.face(-1.0)
+	if guest != null and st > 0.5:
+		gx += GUEST_SPEED * ramp(st, 0.5, 1.3) * delta
+		guest.position.x = round(gx)
+		guest.face(1.0)
+		guest.act("walk", 0.95)
+	if st > 2.4:
 		j.fade(1.0, 1.3, Color.BLACK)
-	if st > 6.1:
+	if st > 4.0:
 		over = true
 
 
@@ -511,9 +484,6 @@ class _Fx extends Node2D:
 					s._disc(self, at, r, Color(1.0, 0.68, 0.34, 0.09 * f))
 				draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), Color("ffd48e"))
 				draw_rect(Rect2(at, Vector2.ONE), Color("fffbe8"))
-		for f: Dictionary in s.sprouts:
-			if f["t"] > 0.0:
-				_flower(Vector2(round(f["x"]), s.dome.y), clampf(f["t"] / 0.9, 0.0, 1.0), f["kind"], 5 + int(f["x"]) % 4)
 		if s.tremor > 0.0:
 			# violet light through the ground, far down
 			for i in 40:
@@ -521,65 +491,3 @@ class _Fx extends Node2D:
 				var k: float = absf(sin(i * 12.9898) * 43758.5453)
 				k -= floorf(k)
 				draw_rect(Rect2(x, s.dome.y + 3 + int(k * 14), 2 + int(k * 7), 1), Color(0.73, 0.31, 0.63, s.tremor * (0.4 + 0.6 * k)))
-		if not s.drop.is_empty():
-			_drill()
-		if s.step == "ask" and s.held_s > 0.0:
-			var w: float = 34.0
-			var p: Vector2 = (s.keeper_at() + Vector2(-w / 2.0, 7)).round()
-			draw_rect(Rect2(p - Vector2(1, 1), Vector2(w + 2, 5)), Color(0.03, 0.02, 0.06, 0.8))
-			draw_rect(Rect2(p, Vector2(round(w * s.held_s / s.HOLD_S), 3)), Color("ffe3a0"))
-		if s.step in ["talk", "ask"] and s.pups[0]["p"].drill:
-			_tool(s.keeper_at() + Vector2(9, -11), 0.0)
-
-	# the drill: grip, body, a steel bit
-	func _tool(at: Vector2, tip: float) -> void:
-		draw_set_transform(at.round(), tip)
-		draw_rect(Rect2(-5, -2, 6, 4), Color("a24e53"))
-		draw_rect(Rect2(-5, -2, 6, 1), Color("f08959"))
-		draw_rect(Rect2(-4, 2, 2, 2), Color("3e4357"))
-		draw_rect(Rect2(1, -2, 2, 4), Color("779fc5"))
-		draw_rect(Rect2(3, -1, 2, 2), Color("b6d8e8"))
-		draw_rect(Rect2(5, 0, 2, 1), Color("f1f1ef"))
-		draw_set_transform(Vector2.ZERO)
-
-	func _drill() -> void:
-		var d: Dictionary = s.drop
-		var u: float = clampf(d["t"] / 0.55, 0.0, 1.0)
-		var at: Vector2 = (d["from"] as Vector2).lerp(d["to"], u) + Vector2(0, -sin(u * PI) * 10.0)
-		if u >= 1.0 and not d["hit"]:
-			d["hit"] = true
-			s._Sfx.play("pact_drill", -8.0, 0.8)
-			InputSystem.shake(3.0, 0.2, 14.0)
-			for i in 8:
-				s.air.add(at, Vector2(randf_range(-26, 26), randf_range(-24, -4)), randf_range(0.3, 0.7), 1.0, Color("6a5a78"))
-		_tool(at, u * 0.5)
-		# moss over it, then a flower through it
-		var g: float = clampf((d["t"] - 1.2) / 1.6, 0.0, 1.0)
-		if g > 0.0:
-			for i in int(g * 12.0):
-				draw_rect(Rect2((at + Vector2(-6 + (i * 7) % 12, -3 + (i * 5) % 5)).round(), Vector2(2, 1)), [Color("4f8254"), Color("7fb069"), Color("35634a")][i % 3])
-			_flower(at + Vector2(0, 1), g, 4, 17)
-			if g >= 1.0 and not d.has("bloom"):
-				d["bloom"] = true
-				s.j.music.note("chime", 12.0, -2.0)
-				s.rings.append({"p": at + Vector2(0, -16), "t": 0.0, "col": Color("ffe3a0"), "k": 1.3})
-				for i in 26:
-					s.air.add(at + Vector2(0, -16), Vector2.from_angle(randf() * TAU) * randf_range(8, 40), randf_range(1.0, 2.6), [1.0, 2.0].pick_random(), [Color("f7dce2"), Color("ffe3a0"), Color("f0a0b8")].pick_random(), "petal")
-
-	func _flower(at: Vector2, g: float, kind: int, tall: int) -> void:
-		var h: int = int(ceilf(tall * minf(1.0, g * 1.5)))
-		for i in h:
-			draw_rect(Rect2(round(at.x + sin(i * 0.4 + at.x + s.clock * 0.8) * i * 0.05), round(at.y - 1 - i), 1, 1), Color("5c9a60"))
-		if tall > 6 and g > 0.4:
-			draw_rect(Rect2(at.x + 1, at.y - tall / 2.0, 2, 1), Color("7fb069"))
-		if g < 0.6:
-			return
-		var p := Vector2(round(at.x + sin(h * 0.4 + at.x + s.clock * 0.8) * h * 0.05), round(at.y - h - 1))
-		var c: Color = [Color("8fe0f0"), Color("f0a0b8"), Color("ffcf87"), Color("b9a0ff"), Color("ffe9b0")][kind]
-		var r: int = 2 if kind == 4 and g > 0.85 else 1
-		s._disc(self, p, r + 3, Color(c.r, c.g, c.b, 0.10))
-		draw_rect(Rect2(p.x - r, p.y, r * 2 + 1, 1), c)
-		draw_rect(Rect2(p.x, p.y - r, 1, r * 2 + 1), c)
-		if r > 1:
-			draw_rect(Rect2(p.x - 1, p.y - 1, 3, 3), c)
-		draw_rect(Rect2(p, Vector2.ONE), Color("fffbe8"))

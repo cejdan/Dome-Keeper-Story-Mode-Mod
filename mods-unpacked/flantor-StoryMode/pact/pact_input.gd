@@ -7,6 +7,7 @@ extends InputProcessor
 signal tapped
 
 var owner_node = null            # pact_director: gives the pause menu a keeper
+var only: int = -1               # splitscreen: the device that leads (player one's); -1 any
 var dir: float = 0.0
 var held: bool = false
 var _left: bool = false
@@ -29,6 +30,8 @@ func buttonEvent(event) -> bool:
 			k = owner_node.local_keeper()
 		if k != null and Level.stage != null:
 			Level.stage.openPauseMenu(k)
+		return true
+	if only >= 0 and InputSystem.getDeviceIndex(event) != only:
 		return true
 	var side: bool = false
 	if event.is_action("ui_left"):
@@ -61,7 +64,7 @@ func buttonEvent(event) -> bool:
 
 
 func stick_move(event) -> bool:
-	if event.axis == JOY_AXIS_LEFT_X:
+	if event.axis == JOY_AXIS_LEFT_X and (only < 0 or InputSystem.getDeviceIndex(event) == only):
 		_stick = event.axis_value if absf(event.axis_value) >= Options.gamepadStickDeadZone else 0.0
 		_recalc()
 	return true

@@ -7,12 +7,17 @@ extends CanvasLayer
 #   flight  over the clouds to the hidden city
 #   city    the walk through it, and the song's first lines at the well
 #   song    the Long Song, all of it, down to the great eye
-#   orbit   the planet alight, and the company
-#   home    many years later
+#   orbit   "Several Months Later"; the planet alight, and the company
+#   home    the village: another light is falling
+#   fall    the next digger's dome, coming down
 #
-# Every player watches (and walks, and sings) their own copy. `finished` comes
-# once the last picture stands; it stays up behind the end screen until the
-# end screen's Show Mine view (surface_shot.gd mine_view_open()).
+# Every player's keeper is in it (`cast`). Player one (the host online) leads:
+# walks, sings, hurries a line, skips a scene. Everyone else's game follows
+# (`follow()`, sent by pact_director.gd): the same scene, the same steps, the
+# same notes. A follower whose scene is over waits for the leader's next one.
+# `finished` comes
+# after the last scene; the landing then plays in the level itself
+# (play_world, pact/landing.gd), which stays in view behind the end screen.
 
 const Pact = preload("res://mods-unpacked/flantor-StoryMode/data/pact.gd")
 const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
@@ -24,15 +29,21 @@ static var _SurfaceShot = SurfaceShot  # calls go through this: lazy_preload mak
 
 signal finished
 signal scene_started(name: String)
+signal led(what: String, data: Array)   # the leader's moves, for the other games
 
-const SCENES := ["flight", "city", "song", "orbit", "home"]
+const SCENES := ["flight", "city", "song", "orbit", "home", "fall"]
+const STAGES := ["parley", "flight", "city", "song", "orbit", "home", "fall", "landing"]
 const MAX_W := 960.0
 
 var music                             # pact_music.gd
 var input = null                      # pact_input.gd
 var note: String = ""                # a line under the picture (waiting for teammates)
 var chains: int = 0                   # broken this run (scene_song.gd)
-var keeper = null                     # the live keeper the puppet wears
+var cast: Array = []                  # every player's keeper (keeper_puppet.gd specs), player one first
+var leader: bool = true               # this game leads
+var led_at: int = -1                  # follower: the stage the leader is at (STAGES) ...
+var led_x: float = -1.0               # ... and where they walk (scene_city.gd)
+var came_in: bool = false             # splitscreen: the picture was cut to one view on black
 var vp: SubViewport
 var pic: TextureRect
 var back: ColorRect
@@ -132,30 +143,37 @@ func to_screen(p: Vector2) -> Vector2:
 	return pic.position + p * pic.size / view()
 
 
-# The parley, at the dome: the same words, keys and fades, over the level.
-func play_world(p) -> void:
+# The parley and the landing, at the dome: the same words, keys and fades,
+# over the level.
+func play_world(p, n: String = "parley") -> void:
 	world = p
-	scene_name = "parley"
+	scene_name = n
 	scene = p
+	hud.title = ""
 	_skip = false
 	pic.visible = false
 	back.visible = false
-	veil.color = Color(0, 0, 0, 0)
+	veil.color = Color(0, 0, 0, 1.0 if came_in else 0.0)
+	fade(0.0, 1.0)
+	came_in = false
 	p.j = self
 	p.start()
-	scene_started.emit("parley")
-	while not p.over and not _skip:
+	lead("scene", [n])
+	scene_started.emit(n)
+	while not p.over and not _skip and not _past(n):
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
 	clear_lines()
 	hint = ""
-	if _skip:
+	if not p.over:
 		fade(1.0, 0.5)
 		await wait(0.55)
+	if n == "parley":
+		await _leader_goes(n)
 	world = null
 	scene = null
-	if not is_inside_tree():
+	if not is_inside_tree() or p.get("stays") == true:
 		return
 	pic.visible = true
 	back.visible = true
@@ -181,30 +199,71 @@ func _play_scene(n: String) -> void:
 	clear_lines()
 	hint = ""
 	set_view(360.0)
-	hud.title = Pact.LATER if n == "home" else ""
+	hud.title = Pact.LATER if n == "orbit" else ""
 	hud.title_t = 0.0
 	scene = load(Story.MOD_DIR + "pact/scene_%s.gd" % n).new()
 	scene.j = self
 	scene.V = view()
 	vp.add_child(scene)
 	scene.start()
+	lead("scene", [n])
 	ModLoaderLog.info("Pact: %s" % n, Story.LOG)
 	scene_started.emit(n)
-	while not scene.over and not _skip and not done:
+	while not scene.over and not _skip and not done and not _past(n):
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
 	if done:
 		return
-	if n == SCENES[-1]:
-		return                        # the last picture stays
-	if _skip:
+	if not scene.over:
 		clear_lines()
+		hud.title = ""
 		fade(1.0, 0.5)
 		await wait(0.55)
+	await _leader_goes(n)
+	if not is_inside_tree():
+		return
 	var old = scene
 	scene = null
 	old.queue_free()
+
+
+# --- together -----------------------------------------------------------------------
+
+func lead(what: String, data: Array = []) -> void:
+	if leader:
+		led.emit(what, data)
+
+
+# What the leader did, on everyone else's game.
+func follow(what: String, data: Array) -> void:
+	match what:
+		"scene":
+			led_at = maxi(led_at, STAGES.find(data[0]))
+		"walk":
+			led_x = data[0]
+		"hurry":
+			if _line != null:
+				_line.hurry()
+		"skip":
+			if data[0] == scene_name and scene != null and not _skip:
+				_skip = true
+				scene.mark("skipped")
+		_:
+			if scene != null and scene.has_method("follow"):
+				scene.follow(what, data)
+
+
+# The leader has moved on from stage `n`.
+func _past(n: String) -> bool:
+	return not leader and led_at > STAGES.find(n)
+
+
+func _leader_goes(n: String) -> void:
+	while not leader and not done and not _past(n):
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
 
 
 # The run's end screen comes: no more words or scenes, the picture stays.
@@ -247,14 +306,19 @@ func fade(to: float, secs: float, col = null) -> void:
 # --- words ------------------------------------------------------------------------
 
 # Queues lines; `at` gives where each stands, in scene pixels (its middle,
-# the text grows up from there).
+# the text grows up from there). With more players in it, the team's words.
 func say(lines: Array, at: Callable, extra: float = 0.0) -> void:
 	for l: Array in lines:
-		_lines.append([l[0], l[1], at, extra])
+		_lines.append([l[0], Pact.TEAM_LINES.get(l[1], l[1]) if cast.size() > 1 else l[1], at, extra])
 
 
 func speaking() -> bool:
 	return _line != null or not _lines.is_empty()
+
+
+# The last line queued stands there in full (or is gone again).
+func read_out() -> bool:
+	return _lines.is_empty() and (_line == null or _line.phase != "in")
 
 
 func clear_lines() -> void:
@@ -300,19 +364,20 @@ func _tick_words(delta: float) -> void:
 # --- input ------------------------------------------------------------------------
 
 func tapped() -> void:
-	if _stopped() or done:
+	if _stopped() or done or not leader:
 		return
 	if scene != null and scene.has_method("wants_tap") and scene.wants_tap():
 		scene.tap()
 		return
 	if _line != null:
 		_line.hurry()
+		lead("hurry")
 	if scene != null:
 		scene.tap()
 
 
 func walk_dir() -> float:
-	return input.dir if input != null and is_instance_valid(input) else 0.0
+	return input.dir if leader and input != null and is_instance_valid(input) else 0.0
 
 
 # --- every frame --------------------------------------------------------------------
@@ -335,19 +400,14 @@ func _process(_d: float) -> void:
 	_tick_words(delta)
 	veil.color.a = move_toward(veil.color.a, _veil_goal, _veil_rate * delta)
 	# hold to skip a scene
-	var held: bool = input != null and is_instance_valid(input) and input.held and not done
-	if held and scene != null and scene.has_method("wants_hold") and scene.wants_hold():
-		held = false
-		_held = 0.0
+	var held: bool = leader and input != null and is_instance_valid(input) and input.held and not done
 	_held = clampf(_held + (delta / rate if held else -delta * 2.0), 0.0, Pact.SKIP_HOLD_S)
-	if held and _held >= Pact.SKIP_HOLD_S and scene != null and not _skip and scene_name != "home":
+	if held and _held >= Pact.SKIP_HOLD_S and scene != null and not _skip:
 		_skip = true
 		_held = 0.0
+		lead("skip", [scene_name])
 		scene.mark("skipped")
-	elif held and _held >= Pact.SKIP_HOLD_S and scene != null and scene.has_method("skip_to_end"):
-		_held = 0.0
-		scene.skip_to_end()
-	_hint_a = move_toward(_hint_a, 1.0 if hint != "" else 0.0, delta * 2.0)
+	_hint_a = move_toward(_hint_a, 1.0 if hint != "" and leader else 0.0, delta * 2.0)
 	hud.hint_a = _hint_a
 	if hint != "":
 		hud.hint = hint
@@ -365,18 +425,18 @@ class _Hud extends Node2D:
 	var hint_a: float = 0.0
 	var held: float = 0.0
 	var clock: float = 0.0
-	var title: String = ""            # "Many years later"
+	var title: String = ""            # "Several Months Later"
 	var note: String = ""
 	var title_t: float = 0.0
 
 	func _draw() -> void:
 		clock += get_process_delta_time()
 		var s: Vector2 = j.screen()
-		if title != "" and title_t < 7.5:
-			var ta: float = clampf((title_t - 1.2) / 1.2, 0.0, 1.0) * clampf((7.4 - title_t) / 1.4, 0.0, 1.0)
+		if title != "" and title_t < Pact.LATER_S:
+			var ta: float = clampf((title_t - 0.5) / 0.9, 0.0, 1.0) * clampf((Pact.LATER_S - title_t) / 0.9, 0.0, 1.0)
 			var tf: Font = load("res://gui/fonts/FontLarge.tres")
 			var tt: float = tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x
-			var tp := Vector2(round((s.x - tt) / 2.0), round(s.y * 0.30))
+			var tp := Vector2(round((s.x - tt) / 2.0), round(s.y * 0.5 + 20.0))
 			draw_string_outline(tf, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 60, 14, Color(0.16, 0.08, 0.22, ta * 0.8))
 			draw_string(tf, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 60, Color(1.0, 0.95, 0.84, ta))
 		if note != "":

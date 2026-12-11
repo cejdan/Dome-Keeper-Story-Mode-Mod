@@ -46,6 +46,16 @@ func layer(pic: String, tile: bool = false, parent: Node = null):
 	return l
 
 
+# Every player's keeper, the leader (player one) first and in front.
+func troupe(parent: Node) -> Array:
+	var out: Array = []
+	for s: Dictionary in j.cast:
+		out.append(_Puppet.of(s))
+	for i in range(out.size() - 1, -1, -1):
+		parent.add_child(out[i])
+	return out
+
+
 # Time from the music when it plays (so they stay together), from the frames
 # when it doesn't.
 func _advance(delta: float, cue: String) -> void:

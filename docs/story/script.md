@@ -474,7 +474,7 @@ The volcano erupted and took the ship and the dome with it.
 
 ## Build Communicator
 
-ALL DRAFT (#478): written by the builder, waiting for the user's rewrite. The secret ending (`data/pact.gd`): the third translator puts Build Communicator in the shop; buying it plays the pact. The keeper's lines are blue, the creatures' red (they arrive in runes and turn to English). The shop's name and description are the user's own.
+ALL DRAFT (#478): written by the builder, waiting for the user's rewrite. The secret ending (`data/pact.gd`): the third translator puts Build Communicator in the shop; buying it plays the pact. The keeper's lines are blue, the creatures' red (they arrive in runes and turn to English). The shop's name and description are the user's own. With two players or more every keeper is there and `pact_team`'s lines take the place of the ones they echo; the rest read the same (its last line is the user's).
 
 ### pact_call
 Keeper: Stop. Please. I can hear you.
@@ -502,9 +502,6 @@ Keeper: If I stop, the company leaves me here. For good.
 Creature: Yes.
 Creature: Stay.
 
-### pact_lay_down
-Lay down the drill
-
 ### pact_parley_c
 Keeper: I'll never dig again. I promise.
 Creature: Then come, small digger. No digger has ever seen what we will show you.
@@ -518,9 +515,6 @@ Creature: Home.
 ### pact_gate
 Keeper: What does the sign say?
 Creature: It is very old. It says: hello, digger.
-
-### pact_bells
-Creature: One bell for every voice. Touch them. They like that.
 
 ### pact_market
 Creature: Eat the blue one. Do not eat the red one.
@@ -544,25 +538,42 @@ Keeper: I can't sing.
 Creature: You talked to the whole world through three broken machines.
 Creature: Sing.
 
+### pact_later
+Several Months Later
+
 ### pact_company
 HALCYON MINERALS  /  RELAY 07
 KEEPER STATUS: NO SIGNAL
 ASSET WRITTEN OFF AS A LOSS
 REPLACEMENT KEEPER DISPATCHED
 
-### pact_later
-Many years later
-
 ### pact_home
 Creature: Another light is falling.
-Keeper: I see it.
+Keeper: The company. They've sent someone new.
 Creature: It will dig. They always dig.
-Keeper: I did.
-Creature: Will it listen?
-Keeper: Not at first.
+Creature: We must stop it, before the sleeper hears.
+Keeper: Let me talk to them first. Maybe they'll listen.
+Creature: You did not.
+Keeper: Not at first. And if they don't either, I'll fight beside you.
+Creature: Then we go together, small digger.
 
-### pact_last_line
-Stop. Go home, small digger.
+### pact_team
+Stop. Please. We can hear you.
+We've been hearing you this whole time. We just didn't understand.
+We don't want to fight anymore. Can we talk?
+You speak like hatchlings. Badly.
+Every day we begged you, diggers. Every day you answered with the light that burns.
+We know. We're so sorry.
+If we stop, the company leaves us here. For good.
+We'll never dig again. We promise.
+Then come, small diggers. No digger has ever seen what we will show you.
+We never once looked up.
+One of the little ones is following us.
+We can't sing.
+ASSETS WRITTEN OFF AS A LOSS
+Let us talk to them first. Maybe they'll listen.
+Not at first. And if they don't either, we'll fight beside you.
+Let us go together, small keepers.
 
 ## End screen titles
 
