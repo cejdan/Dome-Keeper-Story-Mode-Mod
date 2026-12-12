@@ -65,8 +65,8 @@ func _story_dress(story: bool) -> void:
 
 # A row of unlabeled icons under Story Mode's pickers, one per win (four; the
 # failures have none): a black silhouette until this profile has reached that
-# ending (endings/endings_seen.gd), then in colour; a reached one shows its word
-# while a keeper stands on it or the mouse is over it (endings/ending_icon.gd).
+# ending (endings/endings_seen.gd), then in colour with its word under it
+# (endings/ending_icon.gd).
 # Shown only with Story Mode picked.
 const ENDING_ICON_PX := 32
 const ENDING_ICON_SCALE := 3          # the 32 px icons drawn at 96 px, like the loadout's other pictures
@@ -119,7 +119,7 @@ func _make_endings_box(inner: Node) -> VBoxContainer:
 	var Seen = load(Story.MOD_DIR + "endings/endings_seen.gd")
 	var Icon = load(Story.MOD_DIR + "endings/ending_icon.gd")
 	for id: String in Seen.IDS:
-		# The icon, and under it the ending's word while it is hovered (once reached).
+		# The icon, and under it the ending's word once reached.
 		var col: VBoxContainer = Icon.new()
 		col.setup(id, ENDING_ICON_PX * ENDING_ICON_SCALE, like)
 		row.add_child(col)
