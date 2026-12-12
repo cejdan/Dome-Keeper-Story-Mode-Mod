@@ -7,6 +7,7 @@ const EN := {
 	"upgrades.storymode.title": "Story Mode",
 	"upgrades.storymode.desc": "Dig deep. Sell what you find. Something down there is waiting.",
 	"loadout.storymode.headline": "Story Mode",
+	"loadout.storymode.endings": "Endings Achieved",
 	"upgrades.storysuitblaster.title": "Suit Blaster",
 	"upgrades.storyheatshield1.title": "Heat Shielding I",
 	"upgrades.storyheatshield1.desc": "Suit upgrade that slows the heat. Lava heats you 40% slower, and depth heat starts one layer deeper.",

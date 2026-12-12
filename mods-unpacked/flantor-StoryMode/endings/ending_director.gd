@@ -230,6 +230,10 @@ func _cards(cards: Array, mood: String) -> void:
 
 # Retitles vanilla's end screen popup for the ending that was played.
 static func retitle(popup, title: String, subtitle: String) -> void:
+	# The endings reached (#484): every Story Mode ending's end screen comes
+	# through here, on every instance.
+	var seen = load("res://mods-unpacked/flantor-StoryMode/endings/endings_seen.gd")
+	seen.record(seen.id_for_title(title))
 	if popup == null or popup.get("titleLabel") == null:
 		return
 	popup.titleLabel.text = title
