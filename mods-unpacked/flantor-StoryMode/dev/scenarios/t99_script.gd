@@ -211,9 +211,9 @@ func run(h) -> void:
 		"quota_dial_ask": Quota.DIAL_ASK, "quota_said_zero": Quota.SAID_ZERO, "quota_said_lower": Quota.SAID_LOWER, "quota_said_same": Quota.SAID_SAME,
 		"quota_said_higher": Quota.SAID_HIGHER, "quota_said_huge": Quota.SAID_HUGE, "quota_said_idle": Quota.SAID_IDLE,
 		"quota_next_memo": Quota.NEXT_MEMO, "quota_closed": Quota.CLOSED}
-	for p: Dictionary in Quota.PLACES:
+	for p: Dictionary in Quota.PLACES + Quota.RECLAIM_PLACES:
 		qs["quota_" + p["id"]] = p["lines"]
-	var qplain: Dictionary = {"quota_scan": Quota.SCAN, "quota_scan_team": Quota.SCAN_TEAM, "quota_cards": [Quota.MANAGER_CARD, Quota.CLOSED_CARD], "quota_team": Quota.TEAM_LINES.values(),
+	var qplain: Dictionary = {"quota_scan": Quota.SCAN, "quota_scan_team": Quota.SCAN_TEAM, "quota_cards": [Quota.MANAGER_CARD, Quota.CLOSED_CARD], "quota_print_screen": Quota.PRINT_SCREEN, "quota_reclaim_signs": Quota.RECLAIM_SIGNS, "quota_team": Quota.TEAM_LINES.values(),
 		"quota_signs": [Quota.WALL_TITLE] + Quota.WALL_NAMES + [Quota.WALL_YOU, Quota.WALL_SITE, " / ".join(Quota.POD_YOU), " / ".join(Quota.POD_NEXT), Quota.FURNACE_SIGN, Quota.DOOR_SIGN, Quota.DIAL_TITLE, Quota.DIAL_LAST]}
 	var qone: Array = []
 	for id: String in qs:

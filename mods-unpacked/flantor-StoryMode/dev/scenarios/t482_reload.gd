@@ -19,7 +19,7 @@ func run(h) -> void:
 	h.check("the save holds the purchase", GameWorld.boughtUpgrades.has("team1.storyretirerich"))
 	h.check("the ending starts on its own", await h.until(func(): return QuotaDirector.find().state == "playing", 8.0))
 	var r: Dictionary = await Play.play(h, {"every": 15.0})
-	h.check("from the collection to the end", r["scenes"] == ["collect", "ascent", "hold", "board", "coda"], r["scenes"])
+	h.check("from the collection to the end", r["scenes"] == ["collect", "ascent", "hold", "reclaim", "board", "coda"], r["scenes"])
 	h.check("the end screen", await h.until(func(): return Level.stage.endingPanel != null, 30.0) and Level.stage.endingPanel.titleLabel.text == Quota.TITLE and GameWorld.won)
 	h.check("one end screen", Level.mode.end_screens == 1, Level.mode.end_screens)
 	await h.wait(2.0)

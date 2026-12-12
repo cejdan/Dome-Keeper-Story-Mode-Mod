@@ -77,9 +77,9 @@ func start() -> void:
 		cam = x0 - V.x * 0.5
 		_sleepers()
 	else:
-		var own: String = j.cast[0]["kind"] if not j.cast.is_empty() else "keeper1"
-		var kind: String = KINDS[(KINDS.find(own) + 1) % KINDS.size()]
-		newbie = _Puppet.of(_Puppet.spec_named(kind))
+		# Keeper 4,417: a fresh print of player one's own keeper, the same
+		# template (the reclamation deck's printers)
+		newbie = _Puppet.of(j.cast[0] if not j.cast.is_empty() else _Puppet.spec_named("keeper1"))
 		newbie.visible = false
 		folk.add_child(newbie)
 		cam = Hold.NEXT_POD - V.x * 0.5

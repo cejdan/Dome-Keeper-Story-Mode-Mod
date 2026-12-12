@@ -4,9 +4,11 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 # map's price; bought with the client's keys, the ending plays here in step
 # with the host's: the same scenes, both keepers, the host's walk and the
 # quota the host's player set. The client's own keys (walk, the dial, the use
-# key, hold to skip) do nothing and no key is shown. Pair: t482_mp_host.
+# key, hold to skip) do nothing and no key is shown. `-Extra "--eight"`: with
+# four local players. Pair: t482_mp_host.
 
 const TIMEOUT := 900
+const Story = preload("res://mods-unpacked/flantor-StoryMode/story.gd")
 const Play = preload("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t482_play.gd")
 const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 const QuotaDirector = preload("res://mods-unpacked/flantor-StoryMode/quota/quota_director.gd")
@@ -16,10 +18,21 @@ const ID := "team1.storyretirerich"
 
 
 func boot() -> Dictionary:
+	if Story.has_user_arg("eight"):
+		return {"netjoin": true, "splitscreen": true, "loadout": true}
 	return {"netjoin": true}
 
 
+func before(h) -> void:
+	if Story.has_user_arg("eight"):
+		GameWorld.figuredOutMovementInLoadout = true
+		for i in 4:
+			h.check("client: device %d joined" % i, await h.join_device(i))
+		h.check("client: the run starts", await h.until(func(): return Level.stage is LevelStage and Level.stage.get("keeperInputStarted") == true and Level.map != null and Level.map.isMapReady(), 240.0))
+
+
 func run(h) -> void:
+	var n: int = 8 if Story.has_user_arg("eight") else 2
 	h.check("the host is ready", await shared(h, "go", 150.0) == true)
 	h.check("client: on offer", await h.until(func(): return GameWorld.upgrades.has(ID), 8.0))
 	var shop = await _K.open_shop(h, h.keeper())
@@ -44,8 +57,8 @@ func run(h) -> void:
 			moved.append(jn.scene_name)
 	var r: Dictionary = await Play.watch(h, 10.0, nag)
 	h.note("client: keepers in each scene", r["pups"])
-	h.check("client: every scene", r["scenes"] == ["collect", "ascent", "hold", "board", "coda"], r["scenes"])
-	h.check("client: both keepers in every scene (the coda shows the next keeper)", r["pups"].keys().all(func(k): return k == "coda" or r["pups"][k] == 2), r["pups"])
+	h.check("client: every scene", r["scenes"] == ["collect", "ascent", "hold", "reclaim", "board", "coda"], r["scenes"])
+	h.check("client: every keeper in every scene (the coda shows the next keeper)", r["pups"].keys().all(func(k): return k == "coda" or r["pups"][k] == n), r["pups"])
 	h.check("client: its keys do nothing, and no key is shown", skipped.is_empty() and r["hints"].is_empty(), [skipped, r["hints"]])
 	var led = await shared(h, "led", 90.0)
 	h.check("client: the quota the host's player set", led != null and int(led["set"]) == int(r["set"]) and r["set"] > 0, [led["set"] if led != null else null, r["set"]])

@@ -577,7 +577,7 @@ Let us go together, small keepers.
 
 ## Fill Quota
 
-ALL DRAFT (#482): written by the builder, waiting for the user's rewrite. Fill Quota's ending, "Quota Fulfilled" (`data/quota.gd`): the hauler takes the minerals and leaves the keeper; the keeper rides up on the last crate, walks the hold (the furnace, the sleeping keepers, their own pod, the memorial wall) and reaches the empty boardroom, where the company's machine promotes them to manager and asks for the next quota. The keeper's lines are blue, the company's amber capitals. `{next}` is the next quota, `{set}` the one the player sets, `{quota}` the one just filled, `{scrap}` the suits' scrap value, `{n}` the keepers. The dial's answer is one of the `quota_said_*` by the number; $0 closes the company (`quota_closed`). With two players or more `quota_team`'s lines take the place of the ones they echo, in order of `quota_memo`, `quota_collected`, `quota_after_scan`, `quota_pods`, `quota_mine`, `quota_wall` (two), `quota_core`, `quota_said_zero`. `quota_signs` are painted or drawn in the pictures.
+ALL DRAFT (#482): written by the builder, waiting for the user's rewrite. Fill Quota's ending, "Quota Fulfilled" (`data/quota.gd`): the hauler takes the minerals and leaves the keeper; the keeper rides up on the last crate, walks the hold (the furnace, the sleeping keepers, their own pod, the memorial wall), crosses the reclamation deck (the dead keepers come back on hooks, go into a vat and feed the printers, which print new keepers from the keeper's own template) and reaches the empty boardroom, where the company's machine promotes them to manager and asks for the next quota. The keeper's lines are blue, the company's amber capitals. `{next}` is the next quota, `{set}` the one the player sets, `{quota}` the one just filled, `{scrap}` the suits' scrap value, `{n}` the keepers. The dial's answer is one of the `quota_said_*` by the number; $0 closes the company (`quota_closed`). With two players or more `quota_team`'s lines take the place of the ones they echo, in order of `quota_memo`, `quota_collected`, `quota_after_scan`, `quota_pods`, `quota_mine`, `quota_wall` (two), `quota_print` (five), `quota_core`, `quota_said_zero`. `quota_signs` are painted or drawn in the pictures.
 
 ### quota_memo
 Company: QUOTA FULFILLED. CONGRATULATIONS, KEEPER!
@@ -599,15 +599,15 @@ Keeper: Not in budget. Right.
 ### quota_scan
 SCANNING CARGO...
 FOREIGN OBJECT ON CRATE 2,031
-KEEPER SUIT, USED
-SCRAP VALUE: {scrap}
+KEEPER 4,416, USED
+RECLAIM VALUE: {scrap}
 ACCEPTED
 
 ### quota_scan_team
 SCANNING CARGO...
 FOREIGN OBJECTS ON CRATE 2,031
-{n} KEEPER SUITS, USED
-SCRAP VALUE: {scrap}
+{n} KEEPERS, USED
+RECLAIM VALUE: {scrap}
 ACCEPTED
 
 ### quota_after_scan
@@ -650,6 +650,42 @@ FUEL
 BOARD OF DIRECTORS
 NEXT QUOTA
 LAST QUOTA: {quota}
+
+### quota_hooks
+Keeper: What's on the hooks?
+Company: RETURNS FROM SITES 4,388 TO 4,415. ALL ON TIME.
+Keeper: Those are keepers.
+
+### quota_vat
+Company: A RECLAIMED KEEPER IS 94% RECOVERABLE.
+Company: HALCYON WASTES NOTHING!
+Keeper: The tubes in the pods. That's what they're fed.
+
+### quota_print
+Keeper: That's... me.
+Keeper: That's me. And me. And me.
+Company: KEEPER TEMPLATE 2214. OUR BEST HIRE!
+Keeper: Hired 2214. How many times have I died down there?
+Company: YOU ARE KEEPER 4,416.
+
+### quota_print_screen
+KEEPER TEMPLATE 2214
+ORIGINAL HIRED 2214
+NOW PRINTING: KEEPER {n}
+QUALITY: ACCEPTABLE
+
+### quota_reclaim_signs
+RECLAMATION
+RETURNS
+SITES 4,388 - 4,415
+ON TIME
+RECLAIM VAT 3
+RECOVERY 94%
+HALCYON WASTES NOTHING!
+PRINT 1
+TO PODS
+BOARD OF DIRECTORS
+UP
 
 ### quota_enter
 Keeper: Hello?
@@ -716,6 +752,11 @@ We remember this. Waking up cold. They told us we'd slept a week.
 Those are our pods. Hired 2214.
 The logs. They all say the same site. Ours.
 And those are us.
+That's... us.
+That's us. And us. And us.
+KEEPER TEMPLATES, 2214. OUR BEST HIRES!
+Hired 2214. How many times have we died down there?
+YOU ARE TEAM 4,416.
 HELLO, KEEPERS.
 GOODBYE, MANAGERS.
 
@@ -737,5 +778,5 @@ Pact title: You Stayed
 Pact subtitle: Someone new is digging. Maybe this one will learn to listen.
 
 Quota title: Quota Fulfilled
-Quota subtitle: Someone new is digging for your quota: {set}.
+Quota subtitle: Keeper 4,417 is digging for your quota: {set}.
 Quota closed subtitle: Halcyon Minerals has closed. Two hundred keepers are awake.

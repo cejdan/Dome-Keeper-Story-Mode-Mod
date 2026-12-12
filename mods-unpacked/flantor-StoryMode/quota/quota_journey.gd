@@ -14,8 +14,8 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/journey.gd"
 
 const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
-const QSCENES := ["ascent", "hold", "board", "coda"]
-const QSTAGES := ["collect", "ascent", "hold", "board", "coda"]
+const QSCENES := ["ascent", "hold", "reclaim", "board", "coda"]
+const QSTAGES := ["collect", "ascent", "hold", "reclaim", "board", "coda"]
 
 var quota: int = 75000                # the quota just filled
 var next_quota: int = 150000          # the one the company assigns at the dome

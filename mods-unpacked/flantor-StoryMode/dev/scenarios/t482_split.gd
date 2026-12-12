@@ -47,7 +47,7 @@ func run(h) -> void:
 			moved.append([jn.scene_name, v0, sc.get("value")])
 	var r: Dictionary = await Play.play(h, {"every": 10.0, "nag": nag})
 	h.note("keepers in each scene", r["pups"])
-	h.check("all of it, once", r["scenes"] == ["collect", "ascent", "hold", "board", "coda"], r["scenes"])
+	h.check("all of it, once", r["scenes"] == ["collect", "ascent", "hold", "reclaim", "board", "coda"], r["scenes"])
 	h.check("everyone is in every scene (the coda shows the next keeper)", r["pups"].keys().all(func(k): return k == "coda" or r["pups"][k] == n), r["pups"])
 	h.check("one picture once the journey is on", views.size() > 4 and views.all(func(v): return v <= 1), views)
 	h.check("only player one turns the dial", moved.is_empty(), moved)

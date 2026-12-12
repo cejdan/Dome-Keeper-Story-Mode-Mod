@@ -6,7 +6,7 @@ const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 # shop (its price by the map's size), then plays all of it by real input: the
 # use key grabs the crate, right walks the hold, the boardroom's dial by left
 # and right and the use key, and shoots it as it goes.
-# `-Extra "--from=collect|ascent|hold|board|coda"` starts there without the
+# `-Extra "--from=collect|ascent|hold|reclaim|board|coda"` starts there without the
 # shop (`--until=<scene>` stops after it); `--every=<s>` between shots,
 # `--fine=<a>-<b>` a shot every 0.2 s between those seconds of a scene;
 # `--save` saves slot 92 right after the purchase (t482_reload);

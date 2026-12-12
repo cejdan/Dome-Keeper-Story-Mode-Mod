@@ -59,15 +59,15 @@ const LIFT: Array = [
 const SCAN: Array = [
 	"SCANNING CARGO...",
 	"FOREIGN OBJECT ON CRATE 2,031",
-	"KEEPER SUIT, USED",
-	"SCRAP VALUE: {scrap}",
+	"KEEPER 4,416, USED",
+	"RECLAIM VALUE: {scrap}",
 	"ACCEPTED",
 ]
 const SCAN_TEAM: Array = [
 	"SCANNING CARGO...",
 	"FOREIGN OBJECTS ON CRATE 2,031",
-	"{n} KEEPER SUITS, USED",
-	"SCRAP VALUE: {scrap}",
+	"{n} KEEPERS, USED",
+	"RECLAIM VALUE: {scrap}",
 	"ACCEPTED",
 ]
 const SCRAP_EACH := 4
@@ -110,6 +110,34 @@ const POD_YOU: Array = ["KEEPER 4,416", "HIRED 2214", "DEPLOYED"]
 const POD_NEXT: Array = ["KEEPER 4,417", "HIRED 2214", "THAWING"]
 const FURNACE_SIGN := "FUEL"
 const DOOR_SIGN := "BOARD OF DIRECTORS"
+
+# --- 3b. the reclamation deck (quota/scene_reclaim.gd) -----------------------------------
+# On the way up to the boardroom: the dead come back on hooks, go into the
+# vat, and feed the printers, which print the next keepers. Places (x in the
+# picture, art/tools/quota/reclaim.py) and what is said there.
+const RECLAIM_PLACES: Array = [
+	{"id": "hooks", "x": 300, "lines": [
+		["you", "What's on the hooks?"],
+		["company", "RETURNS FROM SITES 4,388 TO 4,415. ALL ON TIME."],
+		["you", "Those are keepers."],
+	]},
+	{"id": "vat", "x": 640, "lines": [
+		["company", "A RECLAIMED KEEPER IS 94% RECOVERABLE."],
+		["company", "HALCYON WASTES NOTHING!"],
+		["you", "The tubes in the pods. That's what they're fed."],
+	]},
+	{"id": "print", "x": 1220, "lines": [
+		["you", "That's... me."],
+		["you", "That's me. And me. And me."],
+		["company", "KEEPER TEMPLATE 2214. OUR BEST HIRE!"],
+		["you", "Hired 2214. How many times have I died down there?"],
+		["company", "YOU ARE KEEPER 4,416."],
+	]},
+]
+# The printers' screen. {n}: the copy being printed, counting up.
+const PRINT_SCREEN: Array = ["KEEPER TEMPLATE 2214", "ORIGINAL HIRED 2214", "NOW PRINTING: KEEPER {n}", "QUALITY: ACCEPTABLE"]
+const PRINT_FIRST := 4418            # the first copy printed while the keeper watches
+const RECLAIM_SIGNS: Array = ["RECLAMATION", "RETURNS", "SITES 4,388 - 4,415", "ON TIME", "RECLAIM VAT 3", "RECOVERY 94%", "HALCYON WASTES NOTHING!", "PRINT 1", "TO PODS", "BOARD OF DIRECTORS", "UP"]
 
 # --- 4. the boardroom -------------------------------------------------------------------
 const ENTER: Array = [
@@ -177,12 +205,17 @@ const TEAM_LINES: Dictionary = {
 	"That's my pod. Hired 2214.": "Those are our pods. Hired 2214.",
 	"The logs. They all say the same site. Mine.": "The logs. They all say the same site. Ours.",
 	"And that one is me.": "And those are us.",
+	"That's... me.": "That's... us.",
+	"That's me. And me. And me.": "That's us. And us. And us.",
+	"KEEPER TEMPLATE 2214. OUR BEST HIRE!": "KEEPER TEMPLATES, 2214. OUR BEST HIRES!",
+	"Hired 2214. How many times have I died down there?": "Hired 2214. How many times have we died down there?",
+	"YOU ARE KEEPER 4,416.": "YOU ARE TEAM 4,416.",
 	"HELLO, KEEPER.": "HELLO, KEEPERS.",
 	"GOODBYE, MANAGER.": "GOODBYE, MANAGERS.",
 }
 
 const TITLE := "Quota Fulfilled"
-const SUBTITLE_MANAGER := "Someone new is digging for your quota: {set}."
+const SUBTITLE_MANAGER := "Keeper 4,417 is digging for your quota: {set}."
 const SUBTITLE_CLOSED := "Halcyon Minerals has closed. Two hundred keepers are awake."
 
 # --- timings (seconds) ------------------------------------------------------------------

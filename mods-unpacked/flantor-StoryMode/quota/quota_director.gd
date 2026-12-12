@@ -156,7 +156,7 @@ func _play_quota(_pid: String, q: int, from: String) -> void:
 	var me = _Story.local_keeper()
 	music = load(Story.MOD_DIR + "pact/pact_music.gd").new()
 	music.dir = Story.MOD_DIR + "music/quota_"
-	music.loops = ["lift", "hold", "pods", "board", "dial"]
+	music.loops = ["lift", "hold", "pods", "reclaim", "board", "dial"]
 	add_child(music)
 	journey = load(Story.MOD_DIR + "quota/quota_journey.gd").new()
 	journey.music = music
@@ -217,7 +217,7 @@ func cast_now() -> Array:
 # Where player one walks in the hold.
 func _send_walk(delta: float) -> void:
 	_walk_t -= delta
-	if _walk_t > 0.0 or state != "playing" or journey == null or not is_instance_valid(journey) or not journey.leader or not (journey.scene_name in ["hold", "board"]) or journey.scene == null:
+	if _walk_t > 0.0 or state != "playing" or journey == null or not is_instance_valid(journey) or not journey.leader or not (journey.scene_name in ["hold", "reclaim", "board"]) or journey.scene == null:
 		return
 	_walk_t = 1.0 / WALK_HZ
 	get_parent()._to_clients(_net_walk.bind(journey.scene.kx))

@@ -20,6 +20,7 @@ Cues (music/quota_*.ogg):
   hold    loop   the furnace and the belts
   pods    loop   the sleepers' hall
   wall    once   up the memorial wall
+  reclaim loop   the reclamation deck: the pump, the hooks, the vat
   board   loop   the boardroom: lounge music in a tomb
   dial    loop   setting the next quota
   coda    once   the next keeper goes down
@@ -283,6 +284,53 @@ def wall():
     once(T, "wall", 5.0, 0.12, 8.0, 5.0)
 
 
+def squelch(vel=1.0, pitch=1.0, p=0.0):
+    """Something wet going under: a falling pitch in low, thick noise."""
+    n = int(0.7 * SR)
+    t = np.arange(n) / SR
+    f = 140 * pitch * np.exp(-t * 5.0) + 40
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(ph) * np.exp(-t / 0.18)
+    x += S.lp(S._rng.standard_normal(n), 500, 2) * np.exp(-t / 0.09) * 0.8
+    x += S.bp(S._rng.standard_normal(n), 900, 2500) * np.exp(-t / 0.03) * 0.3 * (t > 0.04)
+    return S.pan2(np.tanh(x * 1.6) * vel * 0.22, p)
+
+
+def pump(vel=1.0):
+    """The vat's pump: a heavy stroke and its hiss."""
+    n = int(1.2 * SR)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * (48 + 30 * np.exp(-t * 18)) * t) * np.exp(-t / 0.22)
+    x += S.hp(S._rng.standard_normal(n), 3000) * np.clip((t - 0.25) / 0.05, 0, 1) * np.exp(-np.clip(t - 0.25, 0, None) / 0.25) * 0.18
+    return S.pan2(x * vel * 0.5, 0.0)
+
+
+def reclaim():
+    # the works: the pump's stroke, the line's clank, something going under,
+    # the lounge organ gone sour, the jingle slowed on a music box, and a low
+    # choir that never settles
+    T = S.Track(60, 8, ["m"])
+    T.put("m", 0, S.sub(26, 32.0, 0.6), 0)
+    T.put("m", 0, P.pad([38, 39], 32.0, 0.35, 420, 3.0, 3.0), 0.4)
+    for bar in range(8):
+        for b in (0, 2):
+            T.put("m", bar * 4 + b, pump(0.9 if b == 0 else 0.65), 0.15)
+        T.put("m", bar * 4 + 1.5, clank(0.35, 0.7 + 0.05 * (bar % 4), -0.5), 0.8)
+        T.put("m", bar * 4 + 3.25, clank(0.25, 1.3, 0.5), 0.8)
+        for k in range(8):
+            T.put("m", bar * 4 + k * 0.5 + 0.25, S.tick(0.12 if k % 2 else 0.2, 0.4), 0.1)
+        if bar % 2 == 1:
+            T.put("m", bar * 4 + 2.6, squelch(0.8, 0.9 + 0.1 * (bar % 3), -0.2), 0.5)
+        ch = MINOR[bar % 4]
+        T.put("m", bar * 4, organ([ch[0], ch[1] + 1, ch[2]], 3.8, 0.55, wow=3.0, p=-0.2), 0.7)
+    for k, b in enumerate((4, 20)):
+        for i, m in enumerate(SOUR):
+            T.put("m", b + i * 1.75, musicbox(m - 12, 0.7, 0.3, detune=-0.35 - 0.1 * i), 1.0)
+    T.put("m", 8, S.choir([50, 51, 57], 8.0, 0.18, 3.0, 3.0, "oh"), 1.3)
+    T.put("m", 24, S.choir([49, 50, 56], 8.0, 0.18, 3.0, 3.0, "oh"), 1.3)
+    loop(T, "reclaim", 3.2, 0.11)
+
+
 def board():
     # lounge music in a tomb: a tired organ, an electric piano, brushes
     T = S.Track(92, 8, ["m"])
@@ -364,7 +412,7 @@ def closed():
     once(T, "closed", 4.0, 0.12, 8.0, 5.0)
 
 
-CUES = {"memo": memo, "arrive": arrive, "left": left, "lift": lift, "plink": plink, "hold": hold, "pods": pods, "wall": wall, "board": board, "dial": dial, "coda": coda, "closed": closed}
+CUES = {"memo": memo, "arrive": arrive, "left": left, "lift": lift, "plink": plink, "hold": hold, "pods": pods, "wall": wall, "reclaim": reclaim, "board": board, "dial": dial, "coda": coda, "closed": closed}
 
 if __name__ == "__main__":
     for c in sys.argv[1:] or list(CUES):
