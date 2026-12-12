@@ -3,13 +3,14 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 # The collection at the dome (#482, v2 #486), in the level itself, on every
 # player's own game. Night comes down and Halcyon says the quota is reached;
 # searchlights, then the hauler (art/quota/hauler.png) comes down over the
-# dome and its beam lifts every mineral of the run out of it. "EXTRACTION
-# COMPLETE. RECYCLING DOME.": a laser turret unfolds under the hull and puts
-# its mark on the glass. The keepers panic; the last crate is rising in the
-# beam and the leader grabs on (the use key; or the keeper does at the last
-# moment), every player's keeper with them. As they rise the laser fires and
-# the dome is gone: a blast, debris, a burning ruin. The crate goes up into
-# the hauler and the hauler climbs away.
+# dome and its beam lifts every mineral of the run out of it, the company
+# counting as they go (Quota.EXTRACTION). The last of them, a crate, rises
+# slowly: "PREPARING TO RECYCLE DOME.", a laser turret unfolds under the hull
+# and puts its mark on the glass. The keepers panic; the leader grabs on to
+# the crate (the use key; or the keeper does at the last moment), every
+# player's keeper with them. As they rise the laser fires and the dome is
+# gone: a blast, debris, a burning ruin. The crate goes up into the hauler
+# ("EXTRACTION COMPLETE.") and the hauler climbs away.
 # Everything stands by the dome's own outline, so it fits every dome.
 # The journey (quota/quota_journey.gd) gives it time, keys, words and fades.
 
@@ -86,6 +87,10 @@ var _gem_t: float = 0.0
 var _plink: float = 0.0
 var _shot_i: int = 0
 var _cut: bool = false
+var _pct_i: int = 0                  # the extraction's lines said
+var _done_said: bool = false
+var _prep_at: int = -1               # lines shown when PREPARING was queued
+var _fade_at: float = -1.0
 var _follow := Vector2.ZERO
 
 
@@ -340,26 +345,32 @@ func tick(delta: float) -> void:
 			if st > Quota.COLLECT_S * 0.6 and _shot_i == 2:
 				_shot_i = 3
 				_frame(0.0, 150.0 + (top - 53.0) / 2.0, 480.0, 360.0, 3.5)
-			if sent >= to_send and arrived >= sent and st > Quota.COLLECT_S * 0.5:
+			# how far it is, as the minerals go up
+			if _pct_i < Quota.EXTRACTION.size() and not j.speaking() and float(arrived) / maxf(1.0, to_send) >= float(Quota.EXTRACTION[_pct_i][0]):
+				j.say([["company", Quota.EXTRACTION[_pct_i][1]]], _mouth, -0.5)
+				_pct_i += 1
+			if sent >= to_send and arrived >= sent and st > Quota.COLLECT_S * 0.5 and _pct_i >= Quota.EXTRACTION.size() and not j.speaking():
 				_to("collected")
 				crate.visible = true
 				crate_y = dome.y - 6.0
-				_said = j.shown.size()
-				j.say(Quota.COLLECTED, _mouth)
 		"collected":
+			# the last of them, a crate, rising slowly; then the company's next job
 			_crate_rise(delta, 3.0)
 			if st < 0.1:
 				_frame(0.0, 185.0 + (top - 53.0) / 2.0, 640.0, 440.0, 2.5)
-			# the music stops dead on the second line
-			if j.shown.size() >= _said + 2 and not _cut:
+			if st > 1.6 and _prep_at < 0:
+				_prep_at = j.shown.size()
+				j.say(Quota.PREPARING, _mouth)
+			# the music stops dead on the line
+			if _prep_at >= 0 and j.shown.size() >= _prep_at + Quota.PREPARING.size() and not _cut:
 				_cut = true
 				j.music.vtape("hauler", 1.8)
 				j.music.play("", 0.0, 0.0, 0.6)
 				mark("cut")
 				_Sfx.play("seal_strain", -12.0, 0.8)
-			if j.shown.size() >= _said + 2:
+			if _cut:
 				arm = move_toward(arm, 1.0, delta / 1.6)
-			if j.shown.size() >= _said + 2 and j.read_out() and arm >= 1.0:
+			if _cut and j.read_out() and arm >= 1.0:
 				_to("aim")
 				_said = j.shown.size()
 				j.say(Quota.PANIC, _mouth)
@@ -419,7 +430,10 @@ func tick(delta: float) -> void:
 					d["p"].visible = false
 				mark("aboard")
 				_Sfx.play("clang", -16.0, 0.6)
-			if st > 2.6:
+			if not crate.visible and not _done_said:
+				_done_said = true
+				j.say(Quota.COMPLETE, _mouth)
+			if st > 2.6 and _done_said:
 				_to("away")
 				climb = 6.0
 				_Sfx.play("ship_liftoff", -10.0, 0.5)
@@ -429,9 +443,10 @@ func tick(delta: float) -> void:
 			lamps_on = move_toward(lamps_on, 0.0, delta * 0.5)
 			if st < 0.1:
 				_frame(0.0, 70.0 + (top - 53.0) / 2.0, 420.0, 260.0, 3.0)
-			if st > 3.8:
+			if st > 3.8 and j.read_out() and not j.speaking() and _fade_at < 0.0:
+				_fade_at = st
 				j.fade(1.0, 1.6)
-			if st > 5.6:
+			if _fade_at >= 0.0 and st > _fade_at + 1.8:
 				over = true
 	night = move_toward(night, 1.0, delta / Quota.NIGHT_S)
 	flash = move_toward(flash, 0.0, delta * 1.6)

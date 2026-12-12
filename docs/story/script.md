@@ -577,19 +577,26 @@ Let us go together, small keepers.
 
 ## Fill Quota
 
-ALL DRAFT (#486, v2 of #482): the story is the user's (#486), the words the builder's until the user rewrites them. Fill Quota's ending, "Quota Fulfilled" (`data/quota.gd`), told in pictures: the hauler takes the minerals, says it is recycling the dome, the keeper grabs the last crate as the laser burns the dome, rides up the beam into the hauler, which docks at the deployment satellite HS-01. The keeper walks the cloning room (four tanks, a keeper being built in each, skeletons of the staff on the floor), the bridge (skeletons at the helm), and replays the system's logs; then the last tank's keeper goes to 100% and is deployed. The company's lines are amber capitals, the keeper's blue.
+ALL DRAFT (#486, v2 of #482): the story is the user's (#486), the words the builder's until the user rewrites them. Fill Quota's ending, "Quota Fulfilled" (`data/quota.gd`), told in pictures: the hauler takes the minerals, counting as they go, then says it is preparing to recycle the dome; the keeper grabs the last crate as the laser burns the dome and rides up the beam into the hauler ("extraction complete"), which docks at the deployment satellite HS-01. The keeper walks the cloning room (four tanks, a keeper being built in each, skeletons of the staff on the floor), the bridge (skeletons at the helm), and replays the system's logs; once they close, a cleanup drone comes down from the ceiling and its laser unmakes the keeper. On black the system writes its last lines, and a relay over the planet drops the next keeper's pod. The company's lines are amber capitals, the keeper's blue.
 
-`quota_hints` are the keys' words at the foot of the screen. `quota_signs` are the tanks' names (with how far each is built: Engineer 40%, Assessor 30%, Infiltrator 60%, Beastmaster 95%; the leading player's own kind takes the 95% tank), then the signs over the doors. `quota_logs` is the bridge's terminal, its header and command, then the lines oldest first, one at a time. Each reads `[SYSTEM] <date>.<time> - <level> - <text>`; `prev` is 2241-01-16 (the last keeper's deployment), `deploy` 2241-03-02 (this one's), `quota` that plus a day a wave of the run. `{keeper}` is "Keeper" ("Keepers" with two players or more); `{prev}`, `{me}`, `{next}` are 23111, 23112, 23113 (the team's numbers with more players).
+`quota_extraction` shows one line at a time as the minerals go up the beam (the crate, the last of them, still to come). `quota_hints` are the keys' words at the foot of the screen. `quota_signs` are the tanks' names (with how far each is built: Engineer 40%, Assessor 30%, Infiltrator 60%, Beastmaster 95%; the leading player's own kind takes the 95% tank), then the signs over the doors. `quota_logs` is the bridge's terminal, its header and command, then the lines oldest first, one at a time; `quota_after_logs` the lines the system writes on black after the drone. Each reads `[SYSTEM] <date>.<time> - <level> - <text>`; `prev` is 2241-01-16 (the last keeper's deployment), `deploy` 2241-03-02 (this one's), `quota` that plus a day a wave of the run. `{keeper}` is "Keeper" ("Keepers" with two players or more); `{prev}`, `{me}`, `{next}` are 23111, 23112, 23113 (the team's numbers with more players).
 
 ### quota_memo
 Company: QUOTA REACHED. EXTRACTION SEQUENCE INITIATED.
 
-### quota_collected
-Company: EXTRACTION COMPLETE.
-Company: RECYCLING DOME.
+### quota_extraction
+Company: EXTRACTION 50%
+Company: EXTRACTION 60%
+Company: EXTRACTION 70%
+
+### quota_preparing
+Company: PREPARING TO RECYCLE DOME.
 
 ### quota_panic
 Keeper: Wait-!
+
+### quota_complete
+Company: EXTRACTION COMPLETE.
 
 ### quota_hints
 - Grab on
@@ -612,23 +619,17 @@ Keeper: Wait-!
 - > replay --recent
 - prev 111202 INFO - Successful deployment of {keeper} {prev}
 - deploy 104817 INFO - {keeper} {prev} signal lost.
-- deploy 113044 INFO - Waiting on cloning completion, progress 80%
-- deploy 113144 INFO - Waiting on cloning completion, progress 85%
-- deploy 113244 INFO - Waiting on cloning completion, progress 90%
-- deploy 113344 INFO - Waiting on cloning completion, progress 95%
-- deploy 113444 INFO - Cloning complete! {keeper} {me} is ready for deployment.
-- deploy 113446 INFO - Initiating deployment of {keeper} {me}
 - deploy 124601 INFO - Successful deployment of {keeper} {me}
 - quota 053806 INFO - Quota reached by {keeper} {me}, initiating extraction sequence.
 - quota 053912 INFO - Dome recycling complete.
 - quota 053913 ERROR - {keeper} {me} signal not lost!
 - quota 054013 ERROR - {keeper} {me} signal not lost!
 - quota 054113 ERROR - {keeper} {me} signal not lost!
-- quota 054114 INFO - Waiting on cloning completion, progress 95%
-- quota 054213 ERROR - {keeper} {me} signal not lost!
-- quota 054214 INFO - Waiting on cloning completion, progress 100%
-- quota 054215 INFO - Cloning complete! {keeper} {next} is ready for deployment.
-- quota 054217 INFO - Initiating deployment of {keeper} {next}
+- quota 054114 INFO - Cleanup Drone dispatched.
+
+### quota_after_logs
+- quota 055208 INFO - {keeper} {me} signal lost.
+- quota 055210 INFO - Initiating deployment of {keeper} {next}
 
 ## End screen titles
 

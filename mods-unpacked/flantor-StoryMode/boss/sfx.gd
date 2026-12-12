@@ -52,10 +52,11 @@ const SOUNDS := {
 	"q_term_open": ["res://content/sounds/dome1/Terminal01_Open.wav"],
 	"q_term_exit": ["res://content/sounds/dome1/Terminal01_Exitt.wav"],
 	# The station (#486, quota/scene_station.gd).
-	"q_drain": ["res://content/sounds/Locations/Furnace/WaterBoil.wav"],
-	"q_ready": ["res://content/sounds/Locations/Teleport/TeleportReady.wav"],
 	"q_servo": ["res://content/sounds/Weapons/Laser/ambience_mechanical_whirring.wav"],
-	"q_launch": ["res://content/sounds/Events/Rocket/rocketLiftoff.wav"],
+	"q_alarm": ["res://content/sounds/UI/Alarm.wav"],
+	"q_drone": ["res://content/sounds/Locations/Transportdrone/DoorOpenDrone.wav"],
+	"q_charge": ["res://content/sounds/Weapons/Laser/laser_init_2.wav"],
+	"q_unmake": ["res://content/sounds/Weapons/tesla/Monsterdisintegrate.wav"],
 	"q_splash": ["res://content/sounds/Resources/Water/waterimpact_01.wav", "res://content/sounds/Resources/Water/waterimpact_02.wav"],
 }
 

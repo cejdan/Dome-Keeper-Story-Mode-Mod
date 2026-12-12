@@ -4,7 +4,9 @@ render_mode unshaded;
 // A clone in its tank (#486, quota/scene_station.gd), on a CanvasGroup round
 // its keeper puppet: what is built (under the build line) solid, tinted by
 // the liquid; the build line itself burning white; what isn't built yet a
-// hologram of the whole keeper, outline and scanlines, flickering.
+// hologram of the whole keeper, outline and scanlines, flickering. Run
+// backwards by the cleanup drone: the line comes down from the head, burning,
+// and the hologram of what was there fades (ghost).
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
 uniform float cut = 0.0;                  // the build line, in view pixels from the top
@@ -16,6 +18,8 @@ uniform float done = 0.0;                 // 1: whole, no line, no hologram
 uniform float seed = 0.0;
 uniform vec4 holo : source_color = vec4(0.78, 1.0, 1.0, 1.0);
 uniform vec4 tint : source_color = vec4(0.55, 1.0, 0.82, 1.0);
+uniform vec4 line_col : source_color = vec4(0.95, 1.0, 1.0, 1.0);
+uniform float ghost = 1.0;                // the hologram's strength
 
 float hash(float n) {
 	return fract(sin(n * 91.7 + seed * 17.3) * 43758.5453);
@@ -48,7 +52,7 @@ void fragment() {
 			if (inside) {
 				vec3 col = built;
 				if (d < 4.0) {
-					col = mix(col, vec3(0.85, 1.0, 0.98), 0.55 * (1.0 - d / 4.0));
+					col = mix(col, mix(vec3(0.85, 1.0, 0.98), line_col.rgb, 0.8), 0.55 * (1.0 - d / 4.0));
 				}
 				COLOR = vec4(col, c.a * COLOR.a);
 			} else {
@@ -57,7 +61,7 @@ void fragment() {
 		} else if (d > -1.0) {
 			// the build line, a pixel past the outline either side
 			float a = inside ? 1.0 : (nb > 0.5 ? 0.85 : 0.0);
-			COLOR = vec4(vec3(0.95, 1.0, 1.0), a * COLOR.a);
+			COLOR = vec4(line_col.rgb, a * COLOR.a);
 		} else {
 			// not yet: the hologram
 			float fl = 0.8 + 0.2 * sin(clock * 23.0 + y * 0.7) * step(0.82, hash(floor(clock * 9.0)));
@@ -72,7 +76,7 @@ void fragment() {
 			if (hash(y + floor(clock * 14.0) * 7.0) < 0.05) {
 				a *= 0.2;
 			}
-			COLOR = vec4(holo.rgb, a * fl * COLOR.a);
+			COLOR = vec4(holo.rgb, a * fl * ghost * COLOR.a);
 		}
 	}
 }

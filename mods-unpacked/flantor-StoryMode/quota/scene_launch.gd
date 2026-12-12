@@ -1,109 +1,113 @@
-extends "res://mods-unpacked/flantor-StoryMode/quota/scene_sat.gd"
+extends "res://mods-unpacked/flantor-StoryMode/pact/scene_orbit.gd"
 
-# The next keeper goes down (#486), after the station: the dock's shot again,
-# the hauler moored at the drum. The tube's lamp turns green, the pod drops
-# out of the satellite's belly and burns its way in to the planet, as the pact
-# ending's did (pact/scene_orbit.gd). With it the game's own opening comes
+# The next keeper goes down (#486), after the station: the pact ending's own
+# shot from above (pact/scene_orbit.gd, #478), the same planet, stars, relay
+# and pod, without its words and with the planet's lamps out (only the pact
+# lights them). The relay drifts into view, its lamp blinking, and drops the
+# pod, which burns its way in over land. With it the game's own opening comes
 # in: the title theme of the next keeper's kind, from its start, playing on
 # through the fall (pact/scene_fall.gd) and the landing at the dome.
+#
+# The planet turns on the orbit's own clock (`ot`), set so the pod comes down
+# where the orbit's does (Orbit.LAND, checked by t478_pact against the map).
 
-const GREEN_S := 2.2
-const OUT_S := 2.9                   # the pod out of the tube
-const DROP_S := 0.7                  # down out of the tube, before it lights
-const POD_S := 7.6                   # from lit to the ground
+const RELAY_IN_S := 0.5              # the relay starts into view
+const SEND_S := 8.0                  # the pod leaves the relay
+# The orbit's time at this scene's start: the orbit drops its pod at about
+# 35 s (once the company's lines are read), this one at SEND_S.
+const OT0 := 27.0
 
-var st: float = 0.0
-var green: bool = false
-var was := Vector2.ZERO
-var down: bool = false
-var lamp: Node2D
+var _t: float = 0.0
 
 
 func start() -> void:
-	j.veil.color = Color.BLACK
-	j.fade(0.0, 1.4)
-	set_up()
-	haul.position = haul_docked().round()
-	lamp = _Lamp.new()
-	lamp.s = self
-	add_child(lamp)
+	super()
+	j.fade(0.0, 2.2)
+	gm.set_shader_parameter("wave", 0.0)
+	gm.set_shader_parameter("gold", 0.0)
+	_place(0.0)
 	mark("launch")
 
 
 func tick(delta: float) -> void:
-	_advance(delta, "")
-	st += delta
-	place(delta)
-	haul.position = haul_docked().round()
-	if st > GREEN_S and not green:
-		green = true
-		_Sfx.play("pact_beep", -12.0, 1.4)
-	if st > OUT_S and not pod.visible and not down:
+	clock += delta
+	t += delta
+	_t += delta
+	for l in layers:
+		if is_instance_valid(l):
+			l.tick(clock)
+	_place(delta)
+	# the relay
+	var c: float = _t - RELAY_IN_S
+	if c > 0.0:
+		sat.visible = true
+		var k: float = ramp(c, 0.0, 6.0)
+		sat.position = Vector2(round(lerpf(-210.0, V.x * 0.09, k) + c * 1.2), round(lerpf(40.0, 78.0, k) + sin(clock * 0.4) * 3.0))
+		blink += delta
+		var on: bool = fposmod(blink, 1.2) < 0.16
+		sat.lights("gain", 1.4 if on else 0.12)
+		if on and fposmod(blink - delta, 1.2) >= 0.16 or (fposmod(blink, 1.2) < delta):
+			_Sfx.play("pact_beep", -24.0, 1.8)
+	# and what it sends
+	if pod_t < 0.0 and _t >= SEND_S:
+		pod_t = t
+		was = _pod_from()
 		pod.visible = true
-		was = tube()
-		_Sfx.play("ship_door_open", -16.0, 1.2)
+		_Sfx.play("pact_beep", -15.0, 0.6)
 		_title_in()
 		mark("pod")
-	var p: float = st - OUT_S
-	if p > 0.0 and not down:
-		var from: Vector2 = tube() + Vector2(0, 4)
-		var at: Vector2
-		var sc: float = 0.4
-		if p < DROP_S:
-			at = from + Vector2(0, 14.0 * soft(p / DROP_S))
-		else:
-			var q: float = clampf((p - DROP_S) / POD_S, 0.0, 1.0)
-			var a: Vector2 = from + Vector2(0, 14)
-			var to: Vector2 = land()
-			at = a.lerp(to, q * q * 0.55 + q * 0.45) + Vector2(sin(q * PI) * 30.0, 0)
-			sc = lerpf(0.4, 0.08, q)
-			fire.hot = ramp(q, 0.05, 0.4)
-			if at != was:
-				fire.back = fire.back.lerp((was - at).normalized(), 0.2).normalized()
-			if q > 0.02 and randf() < delta * 40.0:
-				trail.add(at, (was - at).normalized() * randf_range(8, 30) + Vector2(randf_range(-3, 3), randf_range(-3, 3)), randf_range(0.5, 1.4), 1.0, Color("ffb070") if q > 0.4 else Color("bfe8ff"))
-			if q >= 1.0:
-				down = true
-				pod.visible = false
-				fire.hot = 0.0
-				mark("landed")
-			if q > 0.88 and j.veil.color.a < 0.5:
-				j.fade(1.0, 1.1, Color("fff4e0"))
-		fire.at = at.round()
-		was = at
+	var p: float = t - pod_t if pod_t >= 0.0 else 0.0
+	if p > 0.0:
+		var from: Vector2 = _pod_from()
+		var to: Vector2 = globe.position + LAND * GLOBE
+		var q: float = clampf(p / Pact.ORBIT_POD_S, 0.0, 1.0)
+		var at: Vector2 = from.lerp(to, q * q * 0.6 + q * 0.4) + Vector2(0, -sin(q * PI) * 26.0)
+		var sc: float = lerpf(0.75, 0.10, q)
 		pod.scale = Vector2(sc, sc)
-		pod.position = (at - POD_HALF * sc).round()
-	lamp.queue_redraw()
-	if down and st > OUT_S + DROP_S + POD_S + 0.6:
+		pod.position = at.round() - Vector2(20, 20) * sc
+		pod.spr.rotation = 0.0
+		fire.at = at.round()
+		if at != was:
+			fire.back = fire.back.lerp((was - at).normalized(), 0.2).normalized()
+		was = at
+		pod.visible = q < 0.9
+		fire.hot = ramp(q, 0.60, 0.85)
+		if randf() < delta * 40.0:
+			trail.add(at, (from - to).normalized() * randf_range(2, 14), randf_range(0.5, 1.4), 1.0, Color("ffb070") if q > 0.7 else Color("bfe8ff"))
+		if q >= 0.9 and not down:
+			down = true
+			mark("landed")
+	fire.queue_redraw()
+	trail.tick(delta)
+	if p > Pact.ORBIT_POD_S - 0.8:
+		j.fade(1.0, 1.3, Color("fff4e0"))
+	if p > Pact.ORBIT_POD_S + 0.7:
 		over = true
 
 
-const POD_HALF := Vector2(20, 20)
+# The planet and the stars where the orbit has them at its time `ot`.
+func _place(_delta: float) -> void:
+	var ot: float = OT0 + _t
+	var u: float = ot / Pact.ORBIT_S
+	globe.position = Vector2(round(V.x * lerpf(0.5, 0.60, ramp(ot, 14.0, 26.0)) - GLOBE * 0.5), round(lerpf(V.y * 0.60, V.y * 0.38, ramp(ot, 0.0, 16.0)) - GLOBE * 0.5 + 60.0))
+	gm.set_shader_parameter("turn", 0.985 + u * 0.10)
+	gm.set_shader_parameter("clock", clock)
+	sky.clock = clock
+	sky.queue_redraw()
 
 
 # The next keeper's kind's own title theme, from its start: the game's
-# opening, as the new keeper's dome falls. The tank's theme gives way to it.
+# opening, as the new keeper's dome falls.
 func _title_in() -> void:
 	var m = j.music
 	if not m.has_method("vplay"):
 		return
 	var kind: String = j.next_kind() if j.has_method("next_kind") else "keeper1"
 	for id: String in ["tank0", "tank1", "tank2", "tank3", "pa"]:
-		m.vstop(id, 3.5)
+		m.vstop(id, 2.0)
 	m.vplay("title", m.TITLE_INTRO.get(kind, m.TITLE_INTRO["keeper1"]), {"db": 0.0, "fade": 1.2, "loop": false, "then": m.TITLE_LOOP.get(kind, m.TITLE_LOOP["keeper1"])})
 
 
 func skipped() -> void:
-	if not pod.visible and not down:
+	if pod_t < 0.0:
 		_title_in()
-
-
-class _Lamp extends Node2D:
-	var s
-
-	func _draw() -> void:
-		if not s.green:
-			return
-		var at: Vector2 = s.sat.position + Vector2(118, 113)
-		draw_rect(Rect2(at - Vector2(2, 2), Vector2(8, 7)), Color(0.42, 1.0, 0.54, 0.25))
-		draw_rect(Rect2(at, Vector2(4, 3)), Color("6aff8a"))

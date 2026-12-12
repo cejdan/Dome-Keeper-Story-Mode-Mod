@@ -6,9 +6,9 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/journey.gd"
 #
 #   ascent   up the beam under the last crate, into the hauler's bay
 #   dock     the hauler goes home to Deployment Satellite HS-01
-#   station  receiving, the cloning hall, the bridge and its logs, the next
-#            keeper's deployment
-#   launch   the same shot as the dock: the pod drops out of the satellite
+#   station  receiving, the cloning hall, the bridge and its logs, the
+#            cleanup drone
+#   launch   the pact's orbit shot (#478): the relay drops the next pod
 #   fall     the game's own fall (pact/scene_fall.gd)
 #
 # The collection at the dome (quota/collect.gd) plays before these and the

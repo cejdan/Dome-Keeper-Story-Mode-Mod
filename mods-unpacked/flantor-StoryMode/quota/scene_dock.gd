@@ -2,8 +2,7 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/scene_sat.gd"
 
 # The hauler goes home (#486), between the ascent and the station: up from
 # the planet, the keeper in its hold, to Deployment Satellite HS-01, where it
-# noses into the dock on the drum's side. The same shot as the launch at the
-# end (quota/scene_launch.gd).
+# noses into the dock on the drum's side.
 
 const RISE_S := 7.5
 const NOSE_IN_S := 1.2

@@ -18,7 +18,6 @@ const BG := Color("06120c")
 const RED := Color("ff6f5e")
 const RED_DIM := Color("6b241d")
 const CMD_CPS := 16.0
-const LINE_CPS := 150.0
 
 var j
 var lines: Array = []                # [text, level]
@@ -34,11 +33,13 @@ var flare: float = 0.0               # an error just came in
 var clock: float = 0.0
 var mono: Font
 var fs: int = 20
+var live: bool = false               # no command: the system writing as it happens (after the drone)
 
 
-func setup(journey, ls: Array) -> void:
+func setup(journey, ls: Array, live_: bool = false) -> void:
 	j = journey
 	lines = ls
+	live = live_
 	name = "StoryQuotaLogs"
 	mono = load("res://gui/fonts/FontNormalMonospace.tres")
 	_Sfx.play("q_term_open", -6.0, 1.0)
@@ -74,8 +75,9 @@ func tick(delta: float) -> void:
 		"open":
 			a = clampf(pt / 0.35, 0.0, 1.0)
 			if pt > 0.6:
-				phase = "cmd"
+				phase = "lines" if live else "cmd"
 				pt = 0.0
+				wait = 0.8 if live else 0.0
 		"cmd":
 			var n0: int = int(cmd)
 			cmd += CMD_CPS * delta
@@ -90,7 +92,10 @@ func tick(delta: float) -> void:
 				wait -= delta
 				return
 			var text: String = lines[shown][0]
-			chars += LINE_CPS * delta
+			var c0: int = int(chars)
+			chars += Quota.LOG_CPS * delta
+			if int(chars) / 5 != c0 / 5 and int(chars) < text.length():
+				_Sfx.play("q_type", -27.0, randf_range(1.4, 1.7))
 			if chars >= text.length():
 				chars = 0.0
 				var err: bool = lines[shown][1] == "ERROR"
@@ -103,8 +108,10 @@ func tick(delta: float) -> void:
 					idle = 0.0
 				elif shown == lines.size() - 1:
 					wait = Quota.LOG_LAST_WAIT_S
+				elif err and lines[shown][1] == "ERROR":
+					wait = Quota.LOG_ERROR_S
 				else:
-					wait = Quota.LOG_SLOW_S if shown >= Quota.LOG_SLOW_FROM else Quota.LOG_LINE_S
+					wait = Quota.LOG_LINE_S
 		"done":
 			idle += delta
 		"close":
@@ -141,7 +148,7 @@ func _draw() -> void:
 		tw = maxf(tw, mono.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	tw = maxf(tw, mono.get_string_size(Quota.LOG_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	var w: float = round(tw + pad * 2.0)
-	var h: float = round((lines.size() + 3) * lh + pad * 2.0)
+	var h: float = round((lines.size() + (2 if live else 3)) * lh + pad * 2.0)
 	var open_k: float = soft(a)
 	var r := Rect2(round((s.x - w) / 2.0), round((s.y - h) / 2.0 - s.y * 0.03), w, round(h * (0.08 + 0.92 * open_k)))
 	r.position.y += round((h - r.size.y) / 2.0)
@@ -162,10 +169,12 @@ func _draw() -> void:
 	draw_string(mono, Vector2(x0, y), Quota.LOG_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(GREEN.r, GREEN.g, GREEN.b, ca * 0.8))
 	draw_rect(Rect2(x0, y + lh * 0.35, r.size.x - pad * 2.0, 1), Color(GREEN_DIM.r, GREEN_DIM.g, GREEN_DIM.b, ca))
 	y += lh * 1.2
-	var c: String = Quota.LOG_COMMAND.substr(0, int(cmd))
-	draw_string(mono, Vector2(x0, y), c, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(GREEN_TEXT.r, GREEN_TEXT.g, GREEN_TEXT.b, ca))
-	var caret := Vector2(x0 + mono.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, y)
-	y += lh
+	var caret := Vector2(x0, y)
+	if not live:
+		var c: String = Quota.LOG_COMMAND.substr(0, int(cmd))
+		draw_string(mono, Vector2(x0, y), c, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(GREEN_TEXT.r, GREEN_TEXT.g, GREEN_TEXT.b, ca))
+		caret = Vector2(x0 + mono.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, y)
+		y += lh
 	for i in mini(shown + 1, lines.size()):
 		var l: Array = lines[i]
 		var text: String = l[0]
