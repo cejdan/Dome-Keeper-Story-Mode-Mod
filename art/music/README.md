@@ -39,3 +39,12 @@ The master step gives all layers of a cue one shared gain (so their balance hold
 ../tools/music-venv/Scripts/python.exe art/music/pact_score.py          # every cue
 ../tools/music-venv/Scripts/python.exe art/music/pact_score.py song     # one
 ```
+
+## The quota (#482)
+
+`quota_score.py` writes Fill Quota's ending with the same instruments plus a few of its own (glockenspiel, music box, a cheap organ, Rhodes, brushes, the furnace's roar, belt clanks, a tape stop): `music/quota_<cue>.ogg` (`memo`, `arrive`, `left`, `lift`, `hold`, `pods`, `wall`, `board`, `dial`, `coda`, `closed`, and the one-note `plink`). One motif runs through it: Halcyon's jingle, C E G C', bright for the memo and the vessel, thin as a music box when they leave the keeper, sour (C Eb Gb C') in the hold, lounge music in the boardroom, a game show at the dial; closing the company runs it down like a tape and a warm tune takes over. The loops (`lift`, `hold`, `pods`, `board`, `dial`) are listed in `quota/quota_director.gd`; the scenes don't keep time by the music.
+
+```
+../tools/art-venv/Scripts/python.exe art/music/quota_score.py           # every cue
+../tools/art-venv/Scripts/python.exe art/music/quota_score.py board     # one
+```

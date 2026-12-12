@@ -57,12 +57,12 @@ storyEvacuate:
   cost: money=0
   predecessors: [storyWin]
 
-# Fill Quota (Retire Rich, #54). Since #368 the quota is impossible, and since
-# #451 just barely: $250,000, a little more than any map is worth (a huge map
-# holds about $200,000 of minerals and bones, t368_quota), so it stays in the
-# shop as the company's rude, impossible option. It is no longer how the doom ending is reached (the ship is).
+# Fill Quota (Retire Rich, #54). Since #482 it costs about half of what the
+# map holds, by size: quota/quota_director.gd sets each run's price from
+# data/quota.gd PRICE_BY_SIZE (this one is Huge's). Buying it plays "Quota
+# Fulfilled", the company's ending.
 storyRetireRich:
-  cost: money=250000
+  cost: money=105000
   predecessors: [storyWin]
 
 # Build Communicator (#478): a secret ending. Not in the shop until the third

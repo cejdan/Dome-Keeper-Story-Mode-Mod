@@ -9,20 +9,23 @@ const GAIN_DB := 4.0
 
 static var _streams: Dictionary = {}
 
+var dir: String = DIR                # another ending's music (#482: quota/)
+var loops: Array = LOOPS
 var cue: String = ""
 var log_: Array = []                 # cues and notes played (playtests)
 var _on: Dictionary = {}             # cue -> [player, goal dB, dB per second]
 var _paused: bool = false
 
 
-static func stream(n: String, loop: bool) -> AudioStreamOggVorbis:
-	if not _streams.has(n):
-		var b: PackedByteArray = FileAccess.get_file_as_bytes(DIR + n + ".ogg")
+static func stream(n: String, loop: bool, dir_: String = DIR) -> AudioStreamOggVorbis:
+	var key: String = dir_ + n
+	if not _streams.has(key):
+		var b: PackedByteArray = FileAccess.get_file_as_bytes(key + ".ogg") if FileAccess.file_exists(key + ".ogg") else PackedByteArray()
 		var s = AudioStreamOggVorbis.load_from_buffer(b) if not b.is_empty() else null
 		if s != null:
 			s.loop = loop
-		_streams[n] = s
-	return _streams[n]
+		_streams[key] = s
+	return _streams[key]
 
 
 func _ready() -> void:
@@ -41,7 +44,7 @@ func play(n: String, db: float = 0.0, fade_in: float = 0.0, fade_out: float = 1.
 	if _on.has(n) and is_instance_valid(_on[n][0]):
 		_on[n][1] = db + GAIN_DB
 		return
-	var st = stream(n, n in LOOPS)
+	var st = stream(n, n in loops, dir)
 	if st == null:
 		return
 	var p := AudioStreamPlayer.new()
@@ -70,7 +73,9 @@ func at() -> float:
 
 # One note, `semis` over D5.
 func note(n: String, semis: float, db: float = 0.0) -> void:
-	var st = stream(n, false)
+	var st = stream(n, false, dir)
+	if st == null and dir != DIR:
+		st = stream(n, false)
 	if st == null:
 		return
 	var p := AudioStreamPlayer.new()

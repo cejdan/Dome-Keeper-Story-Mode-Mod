@@ -575,6 +575,150 @@ Let us talk to them first. Maybe they'll listen.
 Not at first. And if they don't either, we'll fight beside you.
 Let us go together, small keepers.
 
+## Fill Quota
+
+ALL DRAFT (#482): written by the builder, waiting for the user's rewrite. Fill Quota's ending, "Quota Fulfilled" (`data/quota.gd`): the hauler takes the minerals and leaves the keeper; the keeper rides up on the last crate, walks the hold (the furnace, the sleeping keepers, their own pod, the memorial wall) and reaches the empty boardroom, where the company's machine promotes them to manager and asks for the next quota. The keeper's lines are blue, the company's amber capitals. `{next}` is the next quota, `{set}` the one the player sets, `{quota}` the one just filled, `{scrap}` the suits' scrap value, `{n}` the keepers. The dial's answer is one of the `quota_said_*` by the number; $0 closes the company (`quota_closed`). With two players or more `quota_team`'s lines take the place of the ones they echo, in order of `quota_memo`, `quota_collected`, `quota_after_scan`, `quota_pods`, `quota_mine`, `quota_wall` (two), `quota_core`, `quota_said_zero`. `quota_signs` are painted or drawn in the pictures.
+
+### quota_memo
+Company: QUOTA FULFILLED. CONGRATULATIONS, KEEPER!
+Company: A HALCYON COLLECTION VESSEL IS ON ITS WAY.
+Company: PLEASE REMAIN IN YOUR DOME.
+
+### quota_arrived
+Keeper: They came. They actually came.
+
+### quota_collected
+Company: COLLECTION COMPLETE. THANK YOU FOR CHOOSING HALCYON MINERALS.
+Keeper: Wait. What about me?
+Company: KEEPER RETRIEVAL: NOT IN BUDGET.
+Company: NEW QUOTA ASSIGNED: {next}. HAPPY DIGGING!
+
+### quota_lift
+Keeper: Not in budget. Right.
+
+### quota_scan
+SCANNING CARGO...
+FOREIGN OBJECT ON CRATE 2,031
+KEEPER SUIT, USED
+SCRAP VALUE: {scrap}
+ACCEPTED
+
+### quota_scan_team
+SCANNING CARGO...
+FOREIGN OBJECTS ON CRATE 2,031
+{n} KEEPER SUITS, USED
+SCRAP VALUE: {scrap}
+ACCEPTED
+
+### quota_after_scan
+Keeper: ...Four dollars.
+
+### quota_furnace
+Keeper: They're burning it. All of it.
+Company: FUEL RESERVES: 100%. NEXT SITE IN RANGE.
+Keeper: The quota was never for anyone. It was just enough fuel to reach the next one.
+
+### quota_pods
+Keeper: People. Asleep. Hundreds of them.
+Keeper: I remember this. Waking up cold. They told me I'd slept a week.
+
+### quota_mine
+Keeper: That's my pod. Hired 2214.
+Keeper: ...What year is it?
+Company: THE CURRENT YEAR IS 2526.
+
+### quota_wall
+Keeper: Okafor. Varga. Nguyen. Akamora. Barnet. Haddad. Khan.
+Keeper: The logs. They all say the same site. Mine.
+Keeper: And that one is me.
+Company: PLAQUES ARE ENGRAVED AT DEPLOYMENT. HALCYON PLANS AHEAD!
+
+### quota_signs
+IN MEMORY OF OUR VALUED KEEPERS
+DALE OKAFOR
+INES VARGA
+JAY NGUYEN
+UKI AKAMORA
+DAEMIN BARNET
+SOL HADDAD
+PAVI KHAN
+KEEPER 4,416
+SITE 4,416
+KEEPER 4,416 / HIRED 2214 / DEPLOYED
+KEEPER 4,417 / HIRED 2214 / THAWING
+FUEL
+BOARD OF DIRECTORS
+NEXT QUOTA
+LAST QUOTA: {quota}
+
+### quota_enter
+Keeper: Hello?
+
+### quota_core
+Company: HELLO, KEEPER.
+Company: NO KEEPER HAS EVER REACHED THIS ROOM.
+Keeper: Where is everyone?
+Company: THE BOARD HAS NOT MET SINCE 2214.
+Company: HALCYON MINERALS HAS NO STAFF. HALCYON MINERALS HAS NO CUSTOMERS.
+Company: HALCYON MINERALS HAS POSTED RECORD GROWTH FOR 312 YEARS.
+Keeper: Growth of what? Who is it all for?
+Company: FOR THE NEXT QUOTA.
+Company: THE BYLAWS SAY A MANAGER MUST SET EACH QUOTA.
+
+### quota_promotion
+Company: CONGRATULATIONS ON YOUR PROMOTION!
+
+### quota_dial_ask
+Company: PLEASE SET THE NEXT QUOTA.
+
+### quota_said_zero
+Company: {set}?
+Company: NO QUOTA. NO FUEL. NO SITES. NO KEEPERS.
+Company: HALCYON MINERALS HAS NOTHING LEFT TO DO.
+Company: GOODBYE, MANAGER.
+
+### quota_said_lower
+Company: {set}. LOWER THAN YOURS. HOW KIND.
+Company: APPROVED.
+
+### quota_said_same
+Company: {set}. THE SAME AS YOURS. FAIR.
+Company: APPROVED.
+
+### quota_said_higher
+Company: {set}. AMBITIOUS!
+Company: APPROVED.
+
+### quota_said_huge
+Company: {set}. INSPIRING!
+Company: APPROVED.
+
+### quota_said_idle
+Company: NO RESPONSE. THE LAST QUOTA STANDS.
+Company: APPROVED.
+
+### quota_next_memo
+Company: CONGRATULATIONS ON YOUR NEW ASSIGNMENT, KEEPER!
+Company: YOUR QUOTA: {set}.
+
+### quota_closed
+Keeper: Wake up. All of you. It's over.
+
+### quota_cards
+Management has set the next quota.
+Halcyon Minerals closed after 312 years. Nobody noticed.
+
+### quota_team
+QUOTA FULFILLED. CONGRATULATIONS, KEEPERS!
+Wait. What about us?
+...Four dollars each.
+We remember this. Waking up cold. They told us we'd slept a week.
+Those are our pods. Hired 2214.
+The logs. They all say the same site. Ours.
+And those are us.
+HELLO, KEEPERS.
+GOODBYE, MANAGERS.
+
 ## End screen titles
 
 Doom title: You Saved Yourself
@@ -591,3 +735,7 @@ Too late subtitle: Your ship was right there waiting.
 
 Pact title: You Stayed
 Pact subtitle: Someone new is digging. Maybe this one will learn to listen.
+
+Quota title: Quota Fulfilled
+Quota subtitle: Someone new is digging for your quota: {set}.
+Quota closed subtitle: Halcyon Minerals has closed. Two hundred keepers are awake.
