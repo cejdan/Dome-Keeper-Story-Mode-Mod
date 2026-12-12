@@ -58,6 +58,77 @@ func _story_dress(story: bool) -> void:
 		var modifiers: Node = block.find_child("ModifiersBox", true, false)
 		if modifiers != null and story:
 			modifiers.visible = false
+		_story_endings(block, story)
+
+
+# --- Endings Achieved (#484) -------------------------------------------------
+
+# A row of unlabeled icons under Story Mode's pickers, one per win (four; the
+# failures have none): a black silhouette until this profile has reached that
+# ending (endings/endings_seen.gd), then in colour with its word under it
+# (endings/ending_icon.gd).
+# Shown only with Story Mode picked.
+const ENDING_ICON_PX := 32
+const ENDING_ICON_SCALE := 3          # the 32 px icons drawn at 96 px, like the loadout's other pictures
+
+
+func _story_endings(block: Node, story: bool) -> void:
+	var inner: Node = block.get_node_or_null("VBoxContainer")
+	if inner == null:
+		return
+	var box: VBoxContainer = inner.get_node_or_null("StoryEndings")
+	if box == null:
+		if not story:
+			return
+		box = _make_endings_box(inner)
+	box.visible = story
+	if not story:
+		return
+	var seen: Dictionary = load(Story.MOD_DIR + "endings/endings_seen.gd").all()
+	var Assets = load(Story.MOD_DIR + "util/assets.gd")
+	var widest: float = 0.0
+	for col in box.get_node("Icons").get_children():
+		# Not reached: a flat black silhouette, no detail (the user, 2026-12-12),
+		# <id>_dark.png: the icon's solid pixels only, so its glow doesn't smudge.
+		var reached: bool = seen.has(col.id)
+		col.set_reached(reached, Assets.tex(Story.MOD_DIR + "art/endings/%s%s.png" % [col.id, "" if reached else "_dark"]))
+		widest = maxf(widest, col.caption.get_combined_minimum_size().x)
+	# Every column as wide as the widest word, so the icons stay evenly spaced.
+	for col in box.get_node("Icons").get_children():
+		col.custom_minimum_size.x = widest
+
+
+func _make_endings_box(inner: Node) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "StoryEndings"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 20)
+	# The heading looks like the block's own ("Difficulty", "Map Size").
+	var like: Label = inner.find_child("Label3", true, false)
+	var head: Label = like.duplicate() if like != null else Label.new()
+	head.name = "Headline"
+	head.text = "loadout.storymode.endings"
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(head)
+	var row := HBoxContainer.new()
+	row.name = "Icons"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 44)   # clear gaps between the words, too
+	box.add_child(row)
+	var Seen = load(Story.MOD_DIR + "endings/endings_seen.gd")
+	var Icon = load(Story.MOD_DIR + "endings/ending_icon.gd")
+	for id: String in Seen.IDS:
+		# The icon, and under it the ending's word once reached.
+		var col: VBoxContainer = Icon.new()
+		col.setup(id, ENDING_ICON_PX * ENDING_ICON_SCALE, like)
+		row.add_child(col)
+	inner.add_child(box)
+	# Under the pickers, above the (hidden in Story Mode) run modifiers.
+	var pickers: Node = inner.get_node_or_null("HBoxContainer")
+	if pickers != null:
+		inner.move_child(box, pickers.get_index() + 1)
+	return box
 
 
 func _story_on() -> bool:
