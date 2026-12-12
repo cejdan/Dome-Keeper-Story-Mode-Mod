@@ -39,6 +39,8 @@ func init() -> void:
 	add_child(load(Story.MOD_DIR + "boss/boss_director.gd").new())
 	# Build Communicator: the secret ending the translators open (#478).
 	add_child(load(Story.MOD_DIR + "pact/pact_director.gd").new())
+	# Fill Quota's ending (#482).
+	add_child(load(Story.MOD_DIR + "quota/quota_director.gd").new())
 	Data.listen(self, "team1.dome.health")
 	# upgradeAdded is the host's one signal for every purchase, a client's too (#229).
 	GameWorld.upgradeAdded.connect(_on_upgrade_added)
@@ -89,6 +91,7 @@ func afterInitialized() -> void:
 	# Translators installed at the dome (#93).
 	Data.listen(self, "team1.inventory.translator")
 	get_node("StoryPact").resume()
+	get_node("StoryQuota").resume()
 	if OS.has_feature("editor") and _Story.has_user_arg("horror-defeated"):
 		_dev_horror_defeated()
 
@@ -106,10 +109,10 @@ func _welcome() -> void:
 	_StoryBeats.fire(load(Story.MOD_DIR + "data/logs.gd").WELCOME)
 
 
-# Retire Rich (#31, #54), shown as Fill Quota. Since #368 the quota is more
-# than the whole map is worth (#451: just barely, $250,000): it stays in the shop as the company's rude,
-# impossible option and wins nothing. The doom ending is the ship's escape
-# (board_ship).
+# Retire Rich (#31, #54), shown as Fill Quota. Since #482 it costs about half
+# of what the map holds (data/quota.gd PRICE_BY_SIZE) and plays its own ending,
+# "Quota Fulfilled" (quota/quota_director.gd). The doom ending is the ship's
+# escape (board_ship).
 const RETIRE_ENTRY := "storyretirerich"
 # Retire Rich's own root, the shop's top section (#144).
 const WIN_ROOT := "storywin"
@@ -144,8 +147,10 @@ func _on_upgrade_added(id: String, teamId: String) -> void:
 	if not multiplayer.is_server():
 		return
 	if id == teamId + "." + RETIRE_ENTRY:
-		# Only a dev cheat gets here (the price is out of reach): nothing happens.
-		ModLoaderLog.info("Fill Quota bought (dev): it wins nothing since #368", Story.LOG)
+		# The run ends as a win, the company's way (#482). A load adds its
+		# bought upgrades again: resume() sees to those.
+		if not SaveGame.currentLoadingSavegame:
+			get_node("StoryQuota").begin(_buyer())
 		return
 	if id == teamId + "." + EVACUATE_ENTRY:
 		_StoryBeats.fire(load(Story.MOD_DIR + "data/logs.gd").EVACUATION)
@@ -373,8 +378,11 @@ func _end_won(title: String, subtitle: String, win_music: bool = true) -> void:
 	GameWorld.handleGameWon()
 	Audio.stopBattleMusic()
 	if not win_music:
-		# The pact (#478) plays its own song out; vanilla's music follows it.
-		get_node("StoryPact").run_over()
+		# The pact (#478) and the quota (#482) play their own music out;
+		# vanilla's follows it.
+		for n: String in ["StoryPact", "StoryQuota"]:
+			if get_node(n).state != "":
+				get_node(n).run_over()
 	# Vanilla's win music (#398). Audio.startEnding only plays from a silent
 	# music player: with a track on it fades that and calls itself again
 	# with a delay, and from then on it only ever reschedules. Since #368 the

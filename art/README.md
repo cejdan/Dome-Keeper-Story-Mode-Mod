@@ -53,3 +53,17 @@ The pact ending's scenes are painted by code, in real colours (not palette-encod
 ```
 
 The creatures in them are the game's own monster sprites, relit by `pact/shaders/creature.gdshader`. The shop icon is `art/tools/make_communicator_icon.py`. Look at any scene in the game with `t478_scenes -Extra "--from=city"`.
+
+## The quota's pictures (#482)
+
+Fill Quota's ending is painted the same way, in real colours with `_l` light maps, into `mods-unpacked/flantor-StoryMode/art/quota/`; `quota/shaders/qlights.gdshader` draws the lights (red: brightness, green: when a light wakes, blue: hue, sodium to red to cold blue) and can make them flicker, sleep or die. `art/tools/quota/qkit.py` is the brush box (grime, rivets, plates, glows), `hauler.py` the collection vessel over the dome, `ascent.py` the sky the crate rises through, the vessel's belly, clouds and the cargo bay with its scanner, `hold.py` the hold (the intake, the furnace, the sleepers' racks, the keeper's own pod, the memorial wall, the boardroom door, in layers), `reclaim.py` the reclamation deck (the hook line's rail, the reclaim vat with its window left clear for the slurry the scene draws, the pipe, five printer bays, the counter's screen, the lift; behind it, the works: rows of hook lines and vats in haze), `board.py` the boardroom (the sun emblem, the dead board in their seats, the window on the planet). Each also writes previews for checking by eye into the folder named by the `QUOTA_PREVIEW` environment variable (else `quota_preview` in the temp folder):
+
+```
+../tools/art-venv/Scripts/python.exe art/tools/quota/hold.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/reclaim.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/ascent.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/board.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/hauler.py
+```
+
+The keeper's name, the plaques' names, the pods' panels, the printers' screen, the hung and the printed keepers are drawn by the scenes (`data/quota.gd`), not painted, so the text changes without new art. Look at any part in the game with `t482_quota -Extra "--from=hold --until=hold"`.

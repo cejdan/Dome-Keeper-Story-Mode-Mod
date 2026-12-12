@@ -365,7 +365,7 @@ func run(h) -> void:
 	h.check("Call for Evacuation bought", await h.buy("storyevacuate"))
 	await _expect(h, "evac_refused", "evacuation")
 	h.check("the run goes on after the refusal", not GameWorld.won, GameWorld.won)
-	h.check("Fill Quota can't be bought (#368: an impossible quota)", not (await h.buy("storyretirerich")) and not GameWorld.won)
+	h.check("Fill Quota can't be bought (#482: gone from the shop after the last chain)", not (await h.buy("storyretirerich")) and not GameWorld.won)
 	var Ship = load("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
 	h.check("the ship stands at the dome", Ship.is_landed(), Ship.phase())
 	h.check("the keeper boards the ship", Level.mode.board_ship(h.keeper().playerId))

@@ -5,6 +5,8 @@ extends Node2D
 # arrive in runes and the translators turn them to English, letter by letter.
 # "company": the beacon's amber type. "runes": blue runes that stay runes for a
 # while, then read in English for the player alone (the last line).
+# "you": the keeper in Fill Quota's ending (#482): blue and typed, and it
+# fades out as it is, no runes (no translators sing it).
 # The owner places the node; the text is centred on it and grows downward.
 
 const Pact = preload("res://mods-unpacked/flantor-StoryMode/data/pact.gd")
@@ -121,6 +123,8 @@ func _show(n: int) -> void:
 			s = text.substr(0, n) + _Runes.runify(text.substr(n))
 		"company":
 			s = text.substr(0, n) + ("_" if phase == "in" else "")
+		"you":
+			s = text.substr(0, n)
 		_:
 			if phase == "out":
 				# it leaves as runes, left to right

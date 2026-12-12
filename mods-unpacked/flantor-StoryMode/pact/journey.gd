@@ -65,6 +65,7 @@ var _skip: bool = false
 var rate: float = 1.0                 # playtests run it faster
 var world = null                      # the parley (pact/parley.gd): played in the level itself
 var hint: String = ""                 # what the keys do now ("" none)
+var arrow_hints: Array = [Pact.WALK_HINT]   # hints shown with the left and right keys
 var _hint_a: float = 0.0
 
 
@@ -435,10 +436,15 @@ class _Hud extends Node2D:
 		if title != "" and title_t < Pact.LATER_S:
 			var ta: float = clampf((title_t - 0.5) / 0.9, 0.0, 1.0) * clampf((Pact.LATER_S - title_t) / 0.9, 0.0, 1.0)
 			var tf: Font = load("res://gui/fonts/FontLarge.tres")
-			var tt: float = tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x
-			var tp := Vector2(round((s.x - tt) / 2.0), round(s.y * 0.5 + 20.0))
-			draw_string_outline(tf, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 60, 14, Color(0.16, 0.08, 0.22, ta * 0.8))
-			draw_string(tf, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 60, Color(1.0, 0.95, 0.84, ta))
+			# a long one (#482's cards) comes down in size to fit
+			var fs: int = 60
+			var tt: float = tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			if tt > s.x * 0.9:
+				fs = int(floor(fs * s.x * 0.9 / tt))
+				tt = tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var tp := Vector2(round((s.x - tt) / 2.0), round(s.y * 0.5 + fs / 3.0))
+			draw_string_outline(tf, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 14, Color(0.16, 0.08, 0.22, ta * 0.8))
+			draw_string(tf, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.95, 0.84, ta))
 		if note != "":
 			var nf: FontFile = _A._font_small()
 			var nx: float = round((s.x - nf.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x) / 2.0)
@@ -452,7 +458,7 @@ class _Hud extends Node2D:
 			return
 		var f: FontFile = _A._font_small()
 		var sz: int = 32
-		var keys: Array = ["<", ">"] if hint == Pact.WALK_HINT else [_key()]
+		var keys: Array = ["<", ">"] if hint in j.arrow_hints else [_key()]
 		var tw: float = f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 		var w: float = tw + 16.0
 		for k: String in keys:

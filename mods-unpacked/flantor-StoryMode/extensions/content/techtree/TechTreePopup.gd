@@ -17,8 +17,9 @@ var _story_money_listening := false
 # Call for Evacuation (#303): bought here, the shop closes so the company's
 # reply opens at once (the shop pauses the game, and a story beat waits for it).
 const EVACUATE_ID := "storyevacuate"
-# Build Communicator (#478) starts the pact's ending: the shop closes too.
-const CLOSING_IDS: Array = [EVACUATE_ID, "storycommunicator"]
+# Build Communicator (#478) and Fill Quota (#482) start their endings: the
+# shop closes too.
+const CLOSING_IDS: Array = [EVACUATE_ID, "storycommunicator", "storyretirerich"]
 
 
 func _ready():
