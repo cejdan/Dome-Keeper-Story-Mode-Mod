@@ -114,7 +114,7 @@ func _make_endings_box(inner: Node) -> VBoxContainer:
 	row.name = "Icons"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 44)   # clear gaps between the words, too
 	box.add_child(row)
 	var Seen = load(Story.MOD_DIR + "endings/endings_seen.gd")
 	var Icon = load(Story.MOD_DIR + "endings/ending_icon.gd")
