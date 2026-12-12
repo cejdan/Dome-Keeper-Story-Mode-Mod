@@ -6,7 +6,7 @@ flat black silhouette (no glow, no beam), so each one is built to read by
 its shape alone.
 
   doom   the escape after releasing the horror: the Halcyon Minerals ship
-         blasting off nose up, a tentacle reaching up after it
+         blasting off nose up
   saved  the horror defeated: the great eye on its stalk
   quota  Fill Quota: the last crate on the hauler's hook in its beam, heaped
          with minerals, stamped with the company's coin
@@ -249,12 +249,11 @@ def _halcyon(ic, cx, cy, ang, sc, q0=(-11.0, -12.0), fat=1.0):
 
 
 def doom():
-    # You Saved Yourself: the Halcyon Minerals ship blasting off, nose up, a
-    # tentacle reaching after it.
+    # You Saved Yourself: the Halcyon Minerals ship blasting off, nose up.
     ic = Icon()
     ang = math.radians(32)
     sc, fat = 0.104, 1.55
-    cx, cy = 17.6, 12.6
+    cx, cy = 17.6, 14.4
     ca, sa = math.cos(ang), math.sin(ang)
     # the burn: out of both nozzles, back along the ship (down-left), one plume
     for y in range(S):
@@ -275,8 +274,6 @@ def doom():
                 continue
             ic.put(x, y, tone(FIRE, t, x, y), solid=f < 0.6)
     _halcyon(ic, cx, cy, ang, sc, fat=fat)
-    # the tentacle from the bottom right, reaching up after the ship
-    ic.tube([(31.5, 32), (30.0, 27.0), (27.6, 23.6), (24.4, 22.2), (22.0, 20.4)], 3.8, 1.0, TENT, suckers=1)
     for (x, y) in ((1, 20), (8, 30), (3, 31), (12, 29)):  # sparks shed by the burn
         ic.put(x, y, FIRE[3], solid=False)
     ic.outline()
