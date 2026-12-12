@@ -5,10 +5,9 @@ left, shaded in dithered ramps with a dark outline. The loadout draws them at
 flat black silhouette (no glow, no beam), so each one is built to read by
 its shape alone.
 
-  doom   the escape after releasing the horror: the ship blasting off, the
-         tentacles reaching up after it
-  saved  the horror defeated: the planet whole, the dome on its crown, light
-         breaking out behind it
+  doom   the escape after releasing the horror: the Halcyon Minerals ship
+         blasting off nose up, a tentacle reaching up after it
+  saved  the horror defeated: the great eye on its stalk
   quota  Fill Quota: the last crate on the hauler's hook in its beam, heaped
          with minerals, stamped with the company's coin
   pact   Build Communicator: the mast with the three translators, singing
@@ -174,118 +173,164 @@ class Icon:
         return im
 
 
-def _ship(ic, cx, top, glass_y):
-    """The Halcyon vessel, nose up: a cone, a rounded hull, a porthole, fins."""
-    for j in range(7):  # fins, behind the hull
-        w = 1 + j // 2
-        for i in range(w):
-            ic.put(cx - 4 - i, top + 11 + j, tone(STEEL_D, 0.85 - i * 0.2, cx - 4 - i, top + 11 + j))
-            ic.put(cx + 3 + i, top + 11 + j, tone(STEEL_D, 0.35 - i * 0.1, cx + 3 + i, top + 11 + j))
-    for y in range(top, top + 18):
-        dy = y - top
-        hw = 4.0 if dy > 6 else 4.0 * math.sqrt(max(0.0, dy + 0.6) / 6.6)
-        for x in range(int(cx - 5), int(cx + 5)):
-            u = (x + 0.5 - cx) / max(hw, 0.6)
-            if abs(u) > 1.0:
-                continue
-            nz = math.sqrt(1 - u * u)
-            ny = -0.5 if dy <= 6 else 0.0
-            t = 0.42 + 0.62 * lit(u, ny, nz)
-            c = tone(STEEL_D if dy in (7, 13) else STEEL, t, x, y)  # hull seams
-            ic.put(x, y, c)
-    for x in range(int(cx - 4), int(cx + 4)):  # the company's red band
-        u = (x + 0.5 - cx) / 4.0
-        t = 0.45 + 0.6 * lit(u, 0, math.sqrt(max(0, 1 - u * u)))
-        ic.put(x, top + 15, tone(RUBY, t, x, top + 15))
-        ic.put(x, top + 16, tone(RUBY, t - 0.2, x, top + 16))
-    for j, w in enumerate((3, 3, 4)):  # nozzle
-        for x in range(int(cx - w), int(cx + w)):
-            ic.put(x, top + 18 + j, tone(IRON, 0.75 - abs(x + 0.5 - cx) / 6, x, top + 18 + j))
-    for y in range(glass_y - 3, glass_y + 3):  # porthole
-        for x in range(int(cx - 3), int(cx + 3)):
-            d = math.dist((x + 0.5, y + 0.5), (cx, glass_y))
-            if d <= 2.7:
-                ic.put(x, y, STEEL_D[1] if d > 1.9 else tone(GLASS, 0.9 - (y - glass_y + 2) * 0.2, x, y))
-    ic.put(cx - 1, glass_y - 1, GLASS[4])
+HULL_R = [(40, 40, 54), (70, 72, 90), (104, 106, 124), (140, 142, 158), (186, 188, 202)]
+HULL_D = [(28, 28, 40), (48, 50, 64), (72, 74, 92), (100, 102, 120)]
+STRIPE = [(150, 80, 20), (214, 132, 36), (246, 176, 64), (255, 222, 130)]
+SCLERA = [(150, 136, 172), (200, 190, 214), (232, 226, 240), (250, 248, 255), (255, 255, 255)]
+IRIS = [(120, 36, 10), (196, 84, 16), (244, 140, 28), (255, 196, 70), (255, 236, 160)]
+LID = [(30, 14, 46), (52, 28, 78), (84, 50, 118), (122, 84, 160)]
+
+# The Halcyon Minerals pickup vessel in ship space (endgame/ship_art.gd):
+# x toward the nose, y down, the hull's middle at the origin.
+SH_HULL = [(-116, -22), (-104, -28), (-40, -30), (36, -30), (70, -26), (94, -18), (96, 18), (-100, 20), (-116, 12)]
+SH_VISOR = [(94, -18), (112, -10), (121, -2), (124, 4), (118, 12), (106, 17), (96, 18)]
+SH_BRIDGE = [(30, -30), (42, -43), (74, -43), (90, -29)]
+SH_FIN = [(-112, -24), (-126, -56), (-108, -56), (-86, -29)]
+SH_ENG_T = [(-138, -24), (-104, -24), (-102, -17), (-104, -10), (-138, -10)]
+SH_ENG_B = [(-138, 2), (-104, 2), (-102, 9), (-104, 16), (-138, 16)]
+SH_NOZ_T = [(-147, -27), (-138, -23), (-138, -11), (-147, -7)]
+SH_NOZ_B = [(-147, -1), (-138, 3), (-138, 15), (-147, 19)]
+
+
+def _inside(poly, x, y):
+    c = False
+    n = len(poly)
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            c = not c
+    return c
+
+
+def _halcyon(ic, cx, cy, ang, sc, q0=(-11.0, -12.0), fat=1.0):
+    """The ship, nose up at ang (radians, screen), sc px per ship unit; (cx, cy)
+    on screen is q0 in ship space. Returns ship->screen."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    ux, uy = (ca, -sa), (sa, ca)   # ship x and y axes on screen
+
+    def to_ship(px, py):
+        dx, dy = px - cx, py - cy
+        return q0[0] + (dx * ux[0] + dy * ux[1]) / sc, q0[1] + (dx * uy[0] + dy * uy[1]) / (sc * fat)
+
+    def to_screen(qx, qy):
+        qx, qy = (qx - q0[0]) * sc, (qy - q0[1]) * sc * fat
+        return cx + qx * ux[0] + qy * uy[0], cy + qx * ux[1] + qy * uy[1]
+
+    for y in range(S):
+        for x in range(S):
+            q = to_ship(x + 0.5, y + 0.5)
+            qx, qy = q
+            c = None
+            # light from the ship's top (ship -y), a little from the nose
+            t_hull = 0.78 - (qy + 30) / 50 * 0.62 + qx / 900
+            if _inside(SH_NOZ_T, qx, qy) or _inside(SH_NOZ_B, qx, qy):
+                c = tone(IRON, 0.55 - (qy + 27) / 60, x, y)
+            elif _inside(SH_ENG_T, qx, qy) or _inside(SH_ENG_B, qx, qy):
+                c = tone(HULL_D, 0.9 - (qy + 24) / 50, x, y)
+            elif _inside(SH_FIN, qx, qy):
+                c = tone(HULL_D, 0.75 - (qx + 126) / 80, x, y)
+                if math.dist((qx, qy), (-110, -44)) < 6.5:   # the company's badge
+                    c = STRIPE[2]
+            elif _inside(SH_VISOR, qx, qy):
+                c = tone(HULL_R, t_hull + 0.12, x, y)
+                if abs((qy + 2) - (qx - 108) * 0.6) < 4.5 and qx < 121:  # its orange slash
+                    c = STRIPE[2]
+            elif _inside(SH_BRIDGE, qx, qy):
+                c = tone(HULL_R, t_hull + 0.1, x, y)
+                if -40 < qy < -33 and 46 < qx < 72:
+                    c = GLASS[3]  # windows
+            elif _inside(SH_HULL, qx, qy):
+                c = tone(HULL_R, t_hull, x, y)
+                if 2 < qy < 11 and qx < 94:
+                    c = tone(STRIPE, 0.8 - (qy - 2) / 16, x, y)  # the orange stripe
+            if c is not None:
+                ic.put(x, y, c)
+    return to_screen
 
 
 def doom():
-    # You Saved Yourself: the ship blasting off; the tentacles reaching after it.
+    # You Saved Yourself: the Halcyon Minerals ship blasting off, nose up, a
+    # tentacle reaching after it.
     ic = Icon()
-    for y in range(20, 32):  # the flame: a long teardrop, white hot at the nozzle
-        f = (y - 20) / 11.0
-        hw = 3.6 * (1 - f) ** 0.7 + 0.5 * math.sin(y * 1.7) * f
-        for x in range(9, 23):
-            u = abs(x + 0.5 - 16) / max(hw, 0.01)
-            if u > 1.0:
+    ang = math.radians(32)
+    sc, fat = 0.104, 1.55
+    cx, cy = 17.6, 12.6
+    ca, sa = math.cos(ang), math.sin(ang)
+    # the burn: out of both nozzles, back along the ship (down-left), one plume
+    for y in range(S):
+        for x in range(S):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            qx = -11 + (dx * ca - dy * sa) / sc
+            qy = -12 + (dx * sa + dy * ca) / (sc * fat)
+            back = -147 - qx
+            if back < -4 or back > 190:
                 continue
-            t = 1.0 - f * 0.85 - u * 0.45
-            ic.put(x, y, tone(FIRE, t, x, y), solid=f < 0.75)
-    ic.glow(16, 24, 9, (255, 170, 70), 110)
-    _ship(ic, 16, 0, 6)
-    # two tentacles from the bottom corners, curling up after the flame
-    ic.tube([(0.5, 32), (3.0, 27), (4.5, 22), (7.8, 18.6)], 3.6, 1.0, TENT, suckers=1)
-    ic.tube([(31.5, 32), (29.2, 28), (27.8, 24.5), (25.0, 22.2)], 3.1, 0.9, TENT, suckers=-1)
-    for (x, y) in ((11, 27), (21, 29), (9, 24), (23, 26)):  # sparks shed by the burn
+            f = max(0.0, back) / 190
+            hw = 30 * (1 - f) ** 0.55 + 5 + 4 * math.sin(back * 0.08) * f
+            u = abs(qy - 0) / hw
+            if u > 1:
+                continue
+            t = 1.05 - f * 0.85 - u * 0.5
+            if t < 0.3:
+                continue
+            ic.put(x, y, tone(FIRE, t, x, y), solid=f < 0.6)
+    _halcyon(ic, cx, cy, ang, sc, fat=fat)
+    # the tentacle from the bottom right, reaching up after the ship
+    ic.tube([(31.5, 32), (30.0, 27.0), (27.6, 23.6), (24.4, 22.2), (22.0, 20.4)], 3.8, 1.0, TENT, suckers=1)
+    for (x, y) in ((1, 20), (8, 30), (3, 31), (12, 29)):  # sparks shed by the burn
         ic.put(x, y, FIRE[3], solid=False)
     ic.outline()
     return ic
 
 
-def _planet_colour(x, y, t, n):
-    nx, ny, nz = n
-    land = (math.sin(nx * 5.1 + 0.6) + math.sin(ny * 4.3 - 1.1) + math.sin((nx + ny) * 3.7 + 2.0)
-            + 0.9 * math.sin(nx * 9 - ny * 7))
-    if land > 0.55:
-        ramp = LAND
-    elif land > 0.3:
-        ramp = [SEA[1], SEA[2], SEA[3], SEA[4], SEA[4]]  # the shallows
-    else:
-        ramp = SEA
-    if math.sin(ny * 13 + nx * 3) > 0.93 and t > 0.4:
-        return (232, 242, 255)  # cloud streaks
-    c = tone(ramp, t, x, y)
-    if nz < 0.4 and lit(nx, ny, 0.3) > 0.25:
-        c = SEA[4]  # the lit rim of the air
-    return c
-
-
 def saved():
-    # The Planet Is Saved: the planet, whole and lit, the dome on its crown.
+    # The Planet Is Saved: the great eye, on its stalk, in its violet light.
     ic = Icon()
-    cx, cy, r = 16, 19, 9.8
-    for k in range(12):  # light breaking out from behind it
-        a = k * math.pi / 6 + 0.26
-        long_ = 16.5 if k % 2 == 0 else 13.5
-        for s10 in range(int(r * 10), int(long_ * 10)):
-            s = s10 / 10.0
-            x, y = cx + math.cos(a) * s, cy + math.sin(a) * s
-            w = (long_ - s) / (long_ - r)
-            c = SUN[3] if w > 0.75 else SUN[2] if w > 0.5 else SUN[1] if w > 0.25 else SUN[0]
-            ic.put(x, y, c, solid=False)
-            if k % 2 == 0 and w > 0.35:  # the main rays are two wide
-                ic.put(x - math.sin(a) * 0.9, y + math.cos(a) * 0.9, SUN[1], solid=False)
-    ic.glow(cx, cy, 16, (255, 220, 140), 120)
-    ic.sphere(cx, cy, r, _planet_colour)
-    top = int(cy - r) + 1  # the dome on the crown: steel ring, glass cap
-    for y in range(top - 6, top):
-        for x in range(10, 22):
-            dx, dy = (x + 0.5 - 16) / 5.2, (y + 0.5 - top) / 5.6
+    ex, ey, rx, ry = 16.0, 11.5, 14.6, 10.2
+    ic.glow(ex, ey, 17, (168, 110, 230), 120)
+    ic.tube([(15.0, 32), (17.2, 28.5), (16.4, 25.0), (16.0, 20.5)], 4.2, 3.4, TENT, suckers=-1)
+    for y in range(S):
+        for x in range(S):
+            dx, dy = (x + 0.5 - ex) / rx, (y + 0.5 - ey) / ry
+            d = math.sqrt(dx * dx + dy * dy)
+            if d > 1.0:
+                continue
+            if d > 0.80:   # the lid: a thick dark rim, lit on its top left
+                t = 0.45 + 0.7 * lit(dx, dy, 0.4)
+                ic.put(x, y, tone(LID, t, x, y))
+                continue
+            # the white: a ball, shadowed under the lid's top
+            nz = math.sqrt(max(0.0, 1 - (d / 0.8) ** 2))
+            t = 0.55 + 0.45 * lit(dx, dy, nz) - (0.35 if dy < -0.55 else 0.0)
+            ic.put(x, y, tone(SCLERA, t, x, y))
+    # red veins running in from the corners
+    veins = [[(4, 9), (6, 10), (8, 10), (9, 11)], [(5, 14), (7, 13), (9, 13)],
+             [(28, 10), (26, 10), (24, 11), (23, 11)], [(27, 14), (25, 14), (24, 13)],
+             [(7, 6), (8, 7), (9, 8)], [(25, 6), (24, 7), (23, 8)]]
+    for v in veins:
+        for (x, y) in v:
+            ic.put(x, y, (206, 52, 72))
+    # the iris: orange, lit, a slit pupil
+    icx, icy, ir = 16.0, 11.5, 6.2
+    for y in range(S):
+        for x in range(S):
+            dx, dy = (x + 0.5 - icx) / ir, (y + 0.5 - icy) / ir
             d = dx * dx + dy * dy
-            if d <= 1.0:
-                t = 0.35 + 0.6 * lit(dx, dy, math.sqrt(1 - d))
-                ic.put(x, y, tone(GLASS, t, x, y))
-    for x in range(10, 22):
-        u = (x + 0.5 - 16) / 6
-        ic.put(x, top, tone(STEEL, 0.85 - u * 0.4, x, top))
-        ic.put(x, top + 1, tone(STEEL_D, 0.6 - u * 0.4, x, top + 1))
-    ic.put(13, top - 4, GLASS[4])
-    ic.put(14, top - 5, GLASS[4])
-    ic.put(13, top - 3, GLASS[3])
+            if d > 1.0:
+                continue
+            nz = math.sqrt(1 - d)
+            t = 0.35 + 0.75 * lit(dx, dy, nz) + 0.25 * (1 - math.sqrt(d))
+            c = tone(IRIS, t, x, y)
+            if math.sqrt(d) > 0.86:
+                c = IRIS[0]
+            if abs(x + 0.5 - icx) < 1.0 and abs(y + 0.5 - icy) < ir * 0.9:
+                c = (14, 6, 12)
+            ic.put(x, y, c)
+    ic.put(13, 8, IRIS[4])
+    ic.put(14, 8, IRIS[4])
+    ic.put(13, 9, IRIS[3])
+    ic.put(9, 6, (255, 255, 255))   # the white's own shine
     ic.outline()
-    ic.sparkle(4, 5, 2)
-    ic.sparkle(28, 8, 1)
-    ic.sparkle(27, 29, 1)
     return ic
 
 
