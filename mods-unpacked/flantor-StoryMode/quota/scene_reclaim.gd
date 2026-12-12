@@ -34,7 +34,8 @@ const HOOK_V := 26.0                  # the line's speed, px/s
 const HOOK_GAP := 58.0
 const CHAIN := 34.0
 const DEAD_SCALE := 1.8
-const PRINT_S := 11.0                 # one bay's cycle
+const PRINT_S := 14.0                 # one bay's cycle: empty, printing (1-7), standing (7-12), out (12-14)
+const OUT_AT := 12.0
 const PRINT_SCALE := 3.0
 const SPEED := 64.0
 const IDLE_WALK_S := 12.0
@@ -71,6 +72,7 @@ var walked: float = 0.0
 var hooks: Array = []                 # {"x", "p" (puppet or null), "st": hang|fall|sink, "y", "vy", "sw"}
 var bays: Array = []                  # {"p": puppet, "spec_i", "done"}
 var copies: int = 0
+var mirrored: bool = false           # a printed copy seen walking with the keeper
 var lift_t: float = -1.0
 var lift_y: float = 0.0
 var focus_x: float = -1.0
@@ -332,8 +334,18 @@ func _print(delta: float) -> void:
 			b["n"] = copies
 			copies += 1
 		var p = b["p"]
-		p.modulate.a = 1.0 if u < 9.2 else clampf(1.0 - (u - 9.2) / 1.2, 0.0, 1.0)
-		p.position.y = BAY_BOT + (0.0 if u < 9.2 else (u - 9.2) * 8.0)
+		p.modulate.a = 1.0 if u < OUT_AT else clampf(1.0 - (u - OUT_AT) / 1.4, 0.0, 1.0)
+		p.position.y = BAY_BOT + (0.0 if u < OUT_AT else (u - OUT_AT) * 8.0)
+		# printed, it stands and does what the keeper does: walks when they
+		# walk, turns when they turn, stops when they stop
+		if u >= 7.0 and u < OUT_AT and not team.is_empty():
+			p.vel = Vector2(team[0].vel.x, 0.0)
+			if absf(p.vel.x) > 6.0 and absf(p.position.x - kx) < 220.0 and not mirrored:
+				mirrored = true
+				mark("mirror")
+		else:
+			p.vel = Vector2.ZERO
+		p.tick(delta)
 		if u >= 7.0 and not b["done"]:
 			b["done"] = true
 			if absf(p.position.x - (cam + V.x / 2.0)) < 400.0:
