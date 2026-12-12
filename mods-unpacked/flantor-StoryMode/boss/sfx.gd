@@ -44,6 +44,19 @@ const SOUNDS := {
 	"pact_wake": ["res://content/sounds/relic-pulse.wav"],
 	"pact_drill": ["res://content/sounds/rock-break-1.wav"],
 	"pact_beep": ["res://content/sounds/UI/Cycle_short.wav"],
+	# Fill Quota v2 (#486)
+	"q_laser": ["res://content/sounds/Locations/Stunlaser/FireInit.wav"],
+	"q_laser_hum": ["res://content/sounds/Bastards/AmbLaser.wav"],
+	"q_blast": ["res://content/sounds/monster/driller/Retro Explosion Long 01.wav"],
+	"q_type": ["res://content/sounds/dome1/sfx_computer_01.wav", "res://content/sounds/dome1/sfx_computer_02.wav", "res://content/sounds/dome1/sfx_computer_03.wav", "res://content/sounds/dome1/sfx_computer_04.wav"],
+	"q_term_open": ["res://content/sounds/dome1/Terminal01_Open.wav"],
+	"q_term_exit": ["res://content/sounds/dome1/Terminal01_Exitt.wav"],
+	# The station (#486, quota/scene_station.gd).
+	"q_drain": ["res://content/sounds/Locations/Furnace/WaterBoil.wav"],
+	"q_ready": ["res://content/sounds/Locations/Teleport/TeleportReady.wav"],
+	"q_servo": ["res://content/sounds/Weapons/Laser/ambience_mechanical_whirring.wav"],
+	"q_launch": ["res://content/sounds/Events/Rocket/rocketLiftoff.wav"],
+	"q_splash": ["res://content/sounds/Resources/Water/waterimpact_01.wav", "res://content/sounds/Resources/Water/waterimpact_02.wav"],
 }
 
 static var played: Dictionary = {}   # name -> times played (for playtests)

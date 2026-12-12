@@ -1,15 +1,15 @@
 extends RefCounted
 
-# Plays Fill Quota's ending (#482) by real input, for the t482_* scenarios:
-# the use key grabs the crate, right walks the hold and the boardroom, the
-# dial by left and right and the use key; shoots every `every` seconds of a
-# scene (every 0.2 s between `fine`'s seconds). `watch` is the same for a
-# player who doesn't lead: no keys but `nag`'s. `nag` (other players' keys)
-# is called every few seconds either way.
+# Plays Fill Quota's ending (#482, v2 #486) by real input, for the t482_* and
+# t486_* scenarios: the use key grabs the crate, right walks the station, the
+# use key at the console replays the logs and, once they have all come, closes
+# them; shoots every `every` seconds of a scene (every 0.2 s between `fine`'s
+# seconds). `watch` is the same for a player who doesn't lead: no keys but
+# `nag`'s. `nag` (other players' keys) is called every few seconds either way.
 #
-# args: until ("coda"), every (s), fine ([a, b]), set (the dial's goal; -1:
-# three times the quota), idle (leave the dial alone), lead (true), nag.
-# Returns what was seen: scenes, keepers in each, marks, lines, the quota set.
+# args: until ("landing"), every (s), fine ([a, b]), idle (leave the console
+# alone: the logs open and close by themselves), lead (true), nag.
+# Returns what was seen: scenes, keepers in each, marks, lines.
 
 const QuotaDirector = preload("res://mods-unpacked/flantor-StoryMode/quota/quota_director.gd")
 
@@ -19,8 +19,8 @@ static func watch(h, every: float, nag: Callable = Callable()) -> Dictionary:
 
 
 static func play(h, args: Dictionary = {}) -> Dictionary:
-	var out: Dictionary = {"scenes": [], "pups": {}, "marks": {}, "shown": [], "set": -1, "idle": false, "hints": [], "music": [], "steps": []}
-	var until: String = args.get("until", "coda")
+	var out: Dictionary = {"scenes": [], "pups": {}, "marks": {}, "shown": [], "hints": [], "music": [], "vmusic": [], "steps": []}
+	var until: String = args.get("until", "landing")
 	var every: float = args.get("every", 4.0)
 	var fine: Array = args.get("fine", [0.0, 0.0])
 	var lead: bool = args.get("lead", true)
@@ -37,7 +37,7 @@ static func play(h, args: Dictionary = {}) -> Dictionary:
 	var last: String = ""
 	var nag_at: float = 4.0
 	var begun: int = Time.get_ticks_msec()
-	while is_instance_valid(jn) and not jn.done and stages.find(jn.scene_name) <= stop_at and q.state == "playing":
+	while is_instance_valid(jn) and stages.find(jn.scene_name) <= stop_at and q.state == "playing":
 		await h.frames(2)
 		var sc = jn.scene
 		if sc == null or not is_instance_valid(sc):
@@ -53,7 +53,7 @@ static func play(h, args: Dictionary = {}) -> Dictionary:
 		if jn.hint != "" and jn.hud.hint_a > 0.0 and jn.hint not in out["hints"]:
 			out["hints"].append(jn.hint)
 		if lead:
-			var want: bool = sc.has_method("walking") and sc.walking()
+			var want: bool = sc.has_method("walking") and sc.walking() and not sc.get("at_console")
 			if want != right:
 				right = want
 				if right:
@@ -78,12 +78,11 @@ static func play(h, args: Dictionary = {}) -> Dictionary:
 		if jn.scene != null and is_instance_valid(jn.scene):
 			out["marks"][jn.scene_name] = jn.scene.marks
 		out["shown"] = jn.shown
-		out["set"] = jn.quota_set
-		out["idle"] = jn.idle_set
 		out["done"] = jn.done or stages.find(jn.scene_name) > stop_at
 		out["last"] = jn.scene_name
 	out["steps"] = q.steps
 	out["music"] = q.music.log_ if q.music != null else []
+	out["vmusic"] = q.music.vlog if q.music != null else []
 	return out
 
 
@@ -93,19 +92,13 @@ static func _act(h, jn, sc, args: Dictionary) -> void:
 		"collect":
 			if sc.st > 2.0:
 				await h.press("ui_select")
-		"board":
-			if sc.has_method("dial_goal"):
-				if args.get("idle", false):
-					return
-				var goal: int = int(args.get("set", -1))
-				if goal < 0:
-					goal = jn.quota * 3
-				var d: int = sc.dial_goal(goal)
-				if d != 0:
-					await h.hold("ui_right" if d > 0 else "ui_left", 0.25)
-				else:
-					await h.press("ui_select")
-			else:
+		"station":
+			if args.get("idle", false):
+				return
+			# at the console a moment, then the logs; all of them read, then close
+			if sc.step == "walk" and sc.at_console and sc.still > 1.0:
+				await h.press("ui_select")
+			elif sc.step == "logs" and sc.term != null and sc.term.finished() and sc.term.idle > 2.5:
 				await h.press("ui_select")
 		_:
 			await h.press("ui_select")

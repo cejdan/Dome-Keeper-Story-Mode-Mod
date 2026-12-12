@@ -1,11 +1,9 @@
 extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 
-# Up the beam (#482): the keeper (every player's) hanging under the last
-# crate, from over the dome, through the cloud, up through the hatch in the
-# hauler's belly into the bay. The hatch shuts under them; they climb onto the
-# crate; the scanner's arch sweeps it and its panel prices what it found
-# (Quota.SCAN: "KEEPER SUIT, USED", four dollars a suit). Then the belt takes
-# the crate on into the hold, the next scene.
+# Up the beam (#482, v2 #486): the keeper (every player's) hanging under the
+# last crate, from over the dome, through the cloud, up through the hatch in
+# the hauler's belly into the bay. The hatch shuts under them; they climb onto
+# the crate, and the belt takes it on toward the transfer, with them on it.
 # Art: art/tools/quota/ascent.py (asc_sky, asc_cloud, asc_belly, asc_bay).
 
 const BAY_FLOOR := 340.0             # the bay's floor in the column (bay picture y)
@@ -15,10 +13,8 @@ const HATCH_W := 90.0
 const CRATE := Vector2(30, 20)
 const START_Y := 1800.0              # the crate's middle at the start, in the column
 const RISE_S := 10.5
-const PANEL := Rect2(500, 150, 124, 70)
-const LINE_S := 1.25                 # the panel: one line every
-const SCAN_AT := 1.6                 # after the climb onto the crate
-const BELT_S := 3.4
+const BELT_AT := 2.2                 # after the climb onto the crate
+const BELT_S := 4.2
 
 var sky
 var cloud_back
@@ -36,12 +32,9 @@ var team: Array = []
 var crate_y: float = START_Y
 var crate_x: float = DOCK_X
 var cam := Vector2.ZERO
-var step: String = "rise"            # rise, dock, scan, said, belt, out
+var step: String = "rise"            # rise, dock, belt, out
 var st: float = 0.0
 var doors: float = 0.0               # the hatch's doors, 0 open .. 1 shut
-var scan_lines: Array = []
-var typed: float = 0.0               # characters typed on the panel
-var sweep: float = -1.0              # the scan line's way down the arch, 0..1
 var beam_a: float = 1.0
 var rng := RandomNumberGenerator.new()
 var mix: Array = []
@@ -78,7 +71,6 @@ func start() -> void:
 	world.add_child(fx)
 	air = motes(world, 400)
 	cloud_front = layer("asc_cloud", true)
-	scan_lines = Quota.SCAN if team.size() <= 1 else Quota.SCAN_TEAM
 	for l in [bay, belly]:
 		l.lights("wave", 2.0)
 		l.lights("blink", 1.0)
@@ -100,20 +92,7 @@ func tick(delta: float) -> void:
 		"dock":
 			doors = clampf(st / 0.9, 0.0, 1.0)
 			beam_a = maxf(0.0, beam_a - delta * 2.0)
-			if st > SCAN_AT:
-				_to("scan")
-				_Sfx.play("charge", -14.0, 0.7)
-		"scan":
-			sweep = fposmod(st / 1.7, 1.0) if st < 1.7 * 3.0 else -1.0
-			var n0: int = int(typed)
-			typed = st / LINE_S
-			if int(typed) != n0 and int(typed) <= scan_lines.size():
-				_Sfx.play("pop", -18.0, 2.4)
-			if typed > scan_lines.size() + 0.8:
-				_to("said")
-				j.say(Quota.AFTER_SCAN, _mouth)
-		"said":
-			if not j.speaking() and st > 1.0:
+			if st > BELT_AT:
 				_to("belt")
 				_Sfx.play("pull", -14.0, 0.6)
 		"belt":
@@ -186,7 +165,7 @@ func _team(delta: float) -> void:
 		var grip := Vector2(-CRATE.x / 2.0 + 4.0 + (i % 4) * ((CRATE.x - 8.0) / 3.0), CRATE.y / 2.0 + 16.0 + (i / 4) * 12.0)
 		var top := Vector2(-6.0 + (i % 3) * 6.0, -CRATE.y / 2.0 - (i / 3) * 3.0)
 		var at: Vector2 = crate + grip
-		if step == "dock" or step in ["scan", "said", "belt", "out"]:
+		if step in ["dock", "belt", "out"]:
 			var k: float = clampf(((st if step == "dock" else 9.0) - 0.5 - i * 0.12) / 0.7, 0.0, 1.0)
 			at = (crate + grip).lerp(crate + top, soft(k)) + Vector2(0, -sin(k * PI) * 18.0)
 			p.hover = 0.0 if k >= 1.0 else 1.0
@@ -198,9 +177,7 @@ func _team(delta: float) -> void:
 		p.tick(delta)
 
 
-func _mouth(who: String) -> Vector2:
-	if who == "company":
-		return PANEL.get_center() - cam - Vector2(0, 50)
+func _mouth(_who: String) -> Vector2:
 	return Vector2(crate_x, crate_y) - cam + Vector2(0, -44)
 
 
@@ -254,25 +231,3 @@ class _Fx extends Node2D:
 				draw_rect(Rect2(round(x), s.BAY_FLOOR, round(w), 1), Color("76828f"))
 				for k in range(0, int(w), 6):
 					draw_rect(Rect2(round(x) + k, s.BAY_FLOOR + 2, 3, 3), Color("f2b632") if int(k / 6) % 2 == 0 else Color("151a22"))
-		# the scan: a red line down the arch, the crate lit red where it passes
-		if s.sweep >= 0.0:
-			var y: float = lerpf(144.0, s.BAY_FLOOR, s.sweep)
-			draw_rect(Rect2(s.DOCK_X - 68.0, round(y), 136, 1), Color(1.0, 0.25, 0.2, 0.9))
-			draw_rect(Rect2(s.DOCK_X - 68.0, round(y) - 3, 136, 3), Color(1.0, 0.2, 0.15, 0.18))
-			draw_rect(Rect2(s.DOCK_X - 68.0, round(y) + 1, 136, 6), Color(1.0, 0.2, 0.15, 0.08))
-		# the panel
-		if s.step in ["scan", "said", "belt", "out"]:
-			var n: int = mini(int(s.typed) + 1, s.scan_lines.size())
-			for i in n:
-				var line: String = s.j.fill(s.scan_lines[i])
-				if i == int(s.typed):
-					var frac: float = s.typed - floorf(s.typed)
-					line = line.substr(0, int(ceil(line.length() * minf(1.0, frac * 2.0))))
-				var col := Color("ffb040")
-				if i == s.scan_lines.size() - 1:
-					col = Color("7fe0ff")
-				elif i == s.scan_lines.size() - 2:
-					col = Color("fff2c0")
-				s.pixel_text(self, line, s.PANEL.position + Vector2(4, 5 + i * 12), col)
-			if fposmod(s.clock, 0.8) < 0.4 and int(s.typed) < s.scan_lines.size():
-				draw_rect(Rect2(s.PANEL.position + Vector2(4, 5 + mini(int(s.typed), 4) * 12 + 6), Vector2(4, 1)), Color("ffb040"))

@@ -210,3 +210,33 @@ def qpreview(layers, w, h, name, scale=2, on=1.0, bg=(0, 0, 0)):
     im = Image.fromarray(out.clip(0, 255).astype(np.uint8))
     im.resize((w * scale, h * scale), 0).save(PREVIEW + name + ".png")
     return PREVIEW + name + ".png"
+
+
+# ---- light: haze and lamp shafts (station.py) -----------------------------------
+
+def glow_area(C, value, when, hue):
+    """Broad light: haze, the furnace's spill. value: per-pixel 0..1."""
+    m = value > C.li
+    m &= value > 0.015
+    C.li[m] = value[m]
+    C.lo[m] = when
+    C.lh[m] = hue
+
+
+def glow_rect(C, x, y, w, h, v, when, hue):
+    sl = (slice(max(0, y), max(0, y + h)), slice(max(0, x), max(0, x + w)))
+    b = C.li[sl]
+    m = b < v
+    b[m] = v
+    C.lo[sl][m] = when
+    C.lh[sl][m] = hue
+
+
+def shaft(C, x, y, spread, length, power, when, hue, yy, xx):
+    """A cone of light down through the haze, from a lamp at (x, y)."""
+    u = (yy - y) / float(length)
+    half = 3 + u * spread
+    inside = (u >= 0) & (u <= 1) & (np.abs(xx - x) <= half)
+    v = np.where(inside, power * (1 - u) ** 1.3 * (1 - (np.abs(xx - x) / np.maximum(half, 1)) ** 2), 0)
+    v = np.floor(v * 24 + bayer(C.h, C.w) * 0.9) / 24.0
+    glow_area(C, v, when, hue)

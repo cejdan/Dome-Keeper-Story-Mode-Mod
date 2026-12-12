@@ -1,6 +1,6 @@
 extends "res://mods-unpacked/flantor-StoryMode/pact/pact_director.gd"
 
-# Fill Quota's ending, "Quota Fulfilled" (#482). A child of the Story Mode
+# Fill Quota's ending, "Quota Fulfilled" (#482, v2 #486). A child of the Story Mode
 # node on every peer, built on the pact's director (#478): the same way of
 # stopping play, playing the scenes on every peer with every player's keeper
 # in them, the host's player one leading, and waiting for slower teammates.
@@ -12,14 +12,14 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_director.gd"
 #            the surface).
 #   begin()  Host: Fill Quota was bought (gamemode/Storymode.gd). Then, on
 #            every peer: the collection at the dome (quota/collect.gd), the
-#            journey (quota/quota_journey.gd: ascent, hold, board, coda), and
-#            the end screen.
+#            journey (quota/quota_journey.gd: ascent, dock, station, launch,
+#            fall), the next keeper's landing at the mine (pact/landing.gd),
+#            and the end screen, the next keeper's title theme playing on.
 # A run saved with it bought and the ending not over starts it again.
 #
 # Dev (editor): `-- --story --quota` buys it as soon as the keeper can move;
-# `--quota=<scene>` starts at one of quota_journey.gd QSCENES;
-# `--quotacast=keeper1,keeper3,...` plays it with these keepers;
-# `--quotaset=<n>` has the boardroom's dial at n (0 closes the company).
+# `--quota=<scene>` starts at one of quota_journey.gd QSCENES, or `landing`;
+# `--quotacast=keeper1,keeper3,...` plays it with these keepers.
 
 const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
@@ -122,10 +122,7 @@ func _run_quota(pid: String, from: String) -> void:
 
 
 func subtitle() -> String:
-	var s: int = journey.quota_set if journey != null and is_instance_valid(journey) else -1
-	if s == 0:
-		return Quota.SUBTITLE_CLOSED
-	return Quota.SUBTITLE_MANAGER.replace("{set}", Quota.money(s if s > 0 else price()))
+	return Quota.subtitle(journey.cast.size() if journey != null and is_instance_valid(journey) else 1)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -145,7 +142,7 @@ func _net_qstart(pid: String, q: int, from: String) -> void:
 		_waiting(not GameWorld.won)
 
 
-func _play_quota(_pid: String, q: int, from: String) -> void:
+func _play_quota(_pid: String, _q: int, from: String) -> void:
 	if state != "":
 		return
 	state = "playing"
@@ -154,19 +151,15 @@ func _play_quota(_pid: String, q: int, from: String) -> void:
 	Audio.stopBattleMusic()
 	Audio.stopMusic(0.0, 1.5)
 	var me = _Story.local_keeper()
-	music = load(Story.MOD_DIR + "pact/pact_music.gd").new()
+	music = load(Story.MOD_DIR + "quota/quota_music.gd").new()
 	music.dir = Story.MOD_DIR + "music/quota_"
-	music.loops = ["lift", "hold", "pods", "reclaim", "board", "dial"]
+	music.loops = []
 	add_child(music)
 	journey = load(Story.MOD_DIR + "quota/quota_journey.gd").new()
 	journey.music = music
 	journey.cast = cast_now()
-	journey.quota = q
-	journey.next_quota = q * 2
 	journey.leader = multiplayer.is_server()
 	journey.led.connect(_on_led)
-	if OS.has_feature("editor") and _Story.has_user_arg("quotaset"):
-		journey.set_meta("dev_set", int(_Story.user_arg("quotaset", "0")))
 	Level.stage.add_child(journey)
 	for m: Array in _led:
 		journey.follow(m[0], m[1])
@@ -192,15 +185,43 @@ func _play_quota(_pid: String, q: int, from: String) -> void:
 			collect = null
 	if not is_inside_tree() or state != "playing":
 		return
-	_step("journey")
-	await journey.play(from if from != "" else "ascent")
+	if from != "landing":
+		_step("journey")
+		await journey.play(from if from != "" else "ascent")
+	# (a client whose host moved on first keeps the picture it was at)
 	if not is_inside_tree() or state != "playing":
 		return
+	_step("landing")
+	# the old dome's ruin goes with the collection; the new one lands there
 	if collect != null and is_instance_valid(collect):
 		collect.queue_free()
 		collect = null
+	landing = load(Story.MOD_DIR + "pact/landing.gd").new()
+	if landing.setup():
+		Level.map.add_child(landing)
+		await journey.play_world(landing, "landing")
+	else:
+		landing.free()
+		landing = null
+	if not is_inside_tree() or state != "playing":
+		return
 	state = "done"
 	_step("done")
+
+
+# The end screen: the next keeper's title theme plays on behind it, as at the
+# start of a run, instead of vanilla's ending music.
+func run_over() -> void:
+	if music == null or not is_instance_valid(music) or not music.vhas("title"):
+		await super()
+		return
+	if input != null and is_instance_valid(input) and not input.desintegrating:
+		input.desintegrate()
+	input = null
+	state = "done"
+	if journey != null and is_instance_valid(journey):
+		_waiting(false)
+		journey.close()
 
 
 func cast_now() -> Array:
@@ -214,10 +235,10 @@ func cast_now() -> Array:
 	return super()
 
 
-# Where player one walks in the hold.
+# Where player one walks in the station.
 func _send_walk(delta: float) -> void:
 	_walk_t -= delta
-	if _walk_t > 0.0 or state != "playing" or journey == null or not is_instance_valid(journey) or not journey.leader or not (journey.scene_name in ["hold", "reclaim", "board"]) or journey.scene == null:
+	if _walk_t > 0.0 or state != "playing" or journey == null or not is_instance_valid(journey) or not journey.leader or journey.scene_name != "station" or journey.scene == null or not journey.scene.walking():
 		return
 	_walk_t = 1.0 / WALK_HZ
 	get_parent()._to_clients(_net_walk.bind(journey.scene.kx))

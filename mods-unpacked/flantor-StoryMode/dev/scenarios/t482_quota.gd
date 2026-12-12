@@ -2,16 +2,17 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
-# Ticket 482: Fill Quota's ending, "Quota Fulfilled". Buys Fill Quota in the
-# shop (its price by the map's size), then plays all of it by real input: the
-# use key grabs the crate, right walks the hold, the boardroom's dial by left
-# and right and the use key, and shoots it as it goes.
-# `-Extra "--from=collect|ascent|hold|reclaim|board|coda"` starts there without the
-# shop (`--until=<scene>` stops after it); `--every=<s>` between shots,
-# `--fine=<a>-<b>` a shot every 0.2 s between those seconds of a scene;
-# `--save` saves slot 92 right after the purchase (t482_reload);
-# `--set=<n>` turns the dial to about n ($0 closes the company); `--idle`
-# leaves the dial alone (the last quota stands); `--quotacast=keeper1,...`.
+# Ticket 482 (v2 #486): Fill Quota's ending, "Quota Fulfilled". Buys Fill
+# Quota in the shop (its price by the map's size), then plays all of it by
+# real input: the use key grabs the crate, right walks the station, the use
+# key replays the logs at the console and closes them, and shoots it as it
+# goes; the landing, the end screen.
+# `-Extra "--from=collect|ascent|dock|station|launch|fall|landing"` starts there
+# without the shop (`--until=<scene>` stops after it); `--every=<s>` between
+# shots, `--fine=<a>-<b>` a shot every 0.2 s between those seconds of a
+# scene; `--save` saves slot 92 right after the purchase (t482_reload);
+# `--idle` leaves the console alone (the logs open and close by themselves);
+# `--quotacast=keeper1,...`.
 
 const TIMEOUT := 900
 const Play = preload("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t482_play.gd")
@@ -31,7 +32,7 @@ func run(h) -> void:
 	for m: Array in [["iron", 60], ["bronze", 30], ["gold", 14], ["sapphire", 8], ["ruby", 4], ["diamond", 2]]:
 		h.set_inv(m[0], m[1])
 	var from: String = Story.user_arg("from", "")
-	var until: String = Story.user_arg("until", "coda")
+	var until: String = Story.user_arg("until", "landing")
 	var every: float = float(Story.user_arg("every", "2.0"))
 	var q = Level.mode.get_node("StoryQuota")
 	if from == "":
@@ -51,16 +52,17 @@ func run(h) -> void:
 		q.begin("", "" if from == "collect" else from)
 	var fine: PackedStringArray = Story.user_arg("fine", "0-0").split("-")
 	var r: Dictionary = await Play.play(h, {"until": until, "every": every, "fine": [float(fine[0]), float(fine[1])],
-		"set": int(Story.user_arg("set", "-1")), "idle": Story.has_user_arg("idle")})
+		"idle": Story.has_user_arg("idle")})
 	for sc_: String in r["marks"]:
 		h.note("marks_" + sc_, r["marks"][sc_])
 	h.note("shown", r["shown"])
 	h.note("steps", r["steps"])
 	h.note("music", r["music"])
+	h.note("vanilla music", r["vmusic"])
 	h.note("keepers in each scene", r["pups"])
 	var got: bool = r.get("done", false)
 	h.check("the ending got there", got, r.get("last", ""))
-	if got and until == "coda":
+	if got and until == "landing":
 		await h.until(func(): return GameWorld.won, 60.0)
 		await h.wait(8.0)
 		await h.shot("end_screen")

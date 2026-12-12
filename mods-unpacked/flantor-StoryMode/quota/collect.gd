@@ -1,13 +1,15 @@
 extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 
-# The collection at the dome (#482), in the level itself, on every player's
-# own game. Night comes down and Halcyon's memo types out; searchlights, then
-# the hauler (art/quota/hauler.png) comes down over the dome; its beam lifts
-# every mineral of the run out of the dome, and a counter on its gondola adds
-# them up. Then the company says what it thinks of the keeper, and the beam
-# starts to pull up with the last crate in it: the leader grabs on (the use
-# key; or the keeper does at the last moment), and every player's keeper goes
-# up with it as the hauler climbs away. The dome is left alone in the dark.
+# The collection at the dome (#482, v2 #486), in the level itself, on every
+# player's own game. Night comes down and Halcyon says the quota is reached;
+# searchlights, then the hauler (art/quota/hauler.png) comes down over the
+# dome and its beam lifts every mineral of the run out of it. "EXTRACTION
+# COMPLETE. RECYCLING DOME.": a laser turret unfolds under the hull and puts
+# its mark on the glass. The keepers panic; the last crate is rising in the
+# beam and the leader grabs on (the use key; or the keeper does at the last
+# moment), every player's keeper with them. As they rise the laser fires and
+# the dome is gone: a blast, debris, a burning ruin. The crate goes up into
+# the hauler and the hauler climbs away.
 # Everything stands by the dome's own outline, so it fits every dome.
 # The journey (quota/quota_journey.gd) gives it time, keys, words and fades.
 
@@ -17,6 +19,7 @@ const NAME := "StoryQuotaCollect"
 # Absolute z: over the dome's glass (32).
 const Z_WASH := 40
 const Z_LIGHTS := 41
+const Z_RUIN := 41
 const Z_SHIP := 42
 const Z_BEAM := 43
 const Z_GEMS := 44
@@ -26,13 +29,14 @@ const Z_WORDS := 60
 const KEEPER_IN := 34.0              # the keepers stand this far inside the glass's foot
 const FLOOR_UP := 3.0
 const BAY := Vector2(500, 330)       # the lens in hauler.png (art/tools/quota/hauler.py)
-const HAUL_W := 1000.0
 const LAMPS: Array = [Vector2(386, 304), Vector2(614, 304)]
 const THRUST: Array = [Vector2(170, 334), Vector2(830, 334)]
-const PANEL := Vector2(500, 296)     # the counter, on the gondola
+const TURRET := Vector2(700, 246)    # the laser's mount, under the hull
+const ARM := 46.0                    # how far its barrel comes down
 const CRATE := Vector2(30, 20)
 
 var dome: Vector2
+var dome_node = null
 var foot: float = 73.0
 var top: float = 53.0
 var words: Node2D
@@ -51,12 +55,12 @@ var sweep: Node2D
 var lamps_on: float = 0.0
 var gems: Gems
 var mix: Array = []
-var total: int = 0                   # what the run's minerals were worth
+var total: int = 0
 var counted: float = 0.0
 var to_send: int = 0
 var sent: int = 0
 var arrived: int = 0
-var pups: Array = []                 # {"p", "from", "to", "grip"}
+var pups: Array = []                 # {"p", "from", "to", "grip", "jump"}
 var crate: Node2D
 var crate_y: float = 0.0
 var crate_v: float = 0.0
@@ -64,16 +68,24 @@ var grabbed: bool = false
 var grab_t: float = 0.0
 var air: Motes
 var fx: Node2D
+var ruin: Node2D
 var shot = null
 var climb: float = 0.0               # the hauler leaving, px a second
+var arm: float = 0.0                 # the turret's barrel, 0 up .. 1 down
+var charge: float = 0.0              # its muzzle's glow, 0 .. 1
+var mark_on: float = 0.0             # its aiming mark on the glass
+var firing: float = 0.0              # the laser itself, 0 .. 1
+var blasted: bool = false            # the dome is gone
+var flash: float = 0.0
+var debris: Array = []               # {"p", "v", "s", "c", "spin", "life"}
 var rng := RandomNumberGenerator.new()
 var _said: int = 0
 var _hidden: Array = []
 var _rumble: float = 0.0
 var _gem_t: float = 0.0
 var _plink: float = 0.0
-var _left_t: float = 0.0
 var _shot_i: int = 0
+var _cut: bool = false
 var _follow := Vector2.ZERO
 
 
@@ -85,6 +97,7 @@ func setup() -> bool:
 	var d = Level.getDome("team1")
 	if d == null or not is_instance_valid(d):
 		return false
+	dome_node = d
 	name = NAME
 	top_level = true
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -123,6 +136,9 @@ func start() -> void:
 	m.set_shader_parameter("col", Color(0.10, 0.10, 0.22))
 	wash.material = m
 	w.add_child(wash)
+	ruin = _Ruin.new()
+	ruin.s = self
+	_sub(Z_RUIN, ruin)
 	sweep = _Sweep.new()
 	sweep.s = self
 	_sub(Z_LIGHTS, sweep)
@@ -143,16 +159,14 @@ func start() -> void:
 	crate = _Crate.new()
 	crate.visible = false
 	folk.add_child(crate)
-	air = motes(_sub(Z_FX), 500)
+	air = motes(_sub(Z_FX), 700)
 	fx = _Fx.new()
 	fx.s = self
 	_sub(Z_FX, fx)
 	words = _sub(Z_WORDS)
 	mix = run_mix()
-	total = 0
 	var pieces: int = 0
 	for e: Array in mix:
-		total += int(e[1]) * Minerals.value_of(e[0])
 		pieces += int(e[1])
 	to_send = clampi(pieces, Quota.GEMS_MIN, Quota.GEMS_MAX)
 	for k in Keepers.getAll():
@@ -168,7 +182,7 @@ func start() -> void:
 	for sky in get_tree().get_nodes_in_group("team1.weather"):
 		if is_instance_valid(sky) and sky.has_method("stop"):
 			sky.stop()
-	j.music.play("memo", 0.0)
+	j.music.play("", 0.0, 0.0, 2.0)
 	mark("night")
 
 
@@ -257,6 +271,16 @@ func lens() -> Vector2:
 	return Vector2(dome.x, ship_y)
 
 
+# The laser's muzzle, at the end of its barrel (world).
+func muzzle() -> Vector2:
+	return ship.position + TURRET + Vector2(0, ARM * soft(arm) + 8.0)
+
+
+# Where it hits: the middle of the dome.
+func target() -> Vector2:
+	return Vector2(dome.x, dome.y - top * 0.45)
+
+
 # --- the steps ----------------------------------------------------------------------------
 
 func tick(delta: float) -> void:
@@ -270,7 +294,7 @@ func tick(delta: float) -> void:
 			if st > 1.2 and _said == 0:
 				_said = 1
 				j.say(Quota.MEMO, _mouth)
-			if st > Quota.NIGHT_S and j.shown.size() >= 2:
+			if st > Quota.NIGHT_S and j.read_out() and st > 3.6:
 				_to("rumble")
 				_Sfx.play("pact_drill", -18.0, 0.35)
 		"rumble":
@@ -279,6 +303,8 @@ func tick(delta: float) -> void:
 			if st > 2.4 and not j.speaking():
 				_to("descend")
 				j.music.play("arrive", 0.0, 0.0, 1.0)
+				# the company's song: the title theme at half speed, huge
+				j.music.vplay("hauler", j.music.TITLE_LOOP["keeper1"], {"pitch": 0.5, "lp": 1400.0, "wet": 0.5, "room": 0.95, "damp": 0.3, "db": -3.0, "fade": 6.0})
 				_Sfx.play("ship_liftoff", -10.0, 0.55)
 		"descend":
 			var u: float = ramp(st, 0.0, Quota.DESCEND_S)
@@ -300,13 +326,12 @@ func tick(delta: float) -> void:
 				_to("beam")
 				_Sfx.play("beam", -10.0, 0.7)
 				_Sfx.play("charge", -14.0, 0.5)
+				j.music.vset("hauler", "lp", 3600.0, 8.0)
+				j.music.vset("hauler", "db", 0.0, 6.0)
 		"beam":
 			beam_on = move_toward(beam_on, 1.0, delta * 2.0)
 			beam_w = move_toward(beam_w, 1.0, delta * 1.2)
 			beam_len = move_toward(beam_len, 1.0, delta * 1.4)
-			if st > 1.6 and _said == 1:
-				_said = 2
-				j.say(Quota.ARRIVED, _mouth)
 			if beam_len >= 1.0:
 				_release(delta)
 			if st > 2.2 and _shot_i == 1:
@@ -322,67 +347,108 @@ func tick(delta: float) -> void:
 				_said = j.shown.size()
 				j.say(Quota.COLLECTED, _mouth)
 		"collected":
-			_crate_rise(delta, 5.0)
+			_crate_rise(delta, 3.0)
 			if st < 0.1:
 				_frame(0.0, 185.0 + (top - 53.0) / 2.0, 640.0, 440.0, 2.5)
-			# the music stops dead on the company's answer
-			if j.shown.size() >= _said + 3 and j.music.cue == "arrive":
-				j.music.play("", 0.0, 0.0, 0.25)
+			# the music stops dead on the second line
+			if j.shown.size() >= _said + 2 and not _cut:
+				_cut = true
+				j.music.vtape("hauler", 1.8)
+				j.music.play("", 0.0, 0.0, 0.6)
 				mark("cut")
-			if j.shown.size() >= _said + 4 and j.read_out():
-				_to("grab")
-				j.music.play("left", 0.0, 1.5, 0.5)
-				j.hint = Quota.GRAB_HINT
-				climb = 8.0
-				_Sfx.play("ship_liftoff", -12.0, 0.45)
-		"grab":
-			_crate_rise(delta, 14.0)
+				_Sfx.play("seal_strain", -12.0, 0.8)
+			if j.shown.size() >= _said + 2:
+				arm = move_toward(arm, 1.0, delta / 1.6)
+			if j.shown.size() >= _said + 2 and j.read_out() and arm >= 1.0:
+				_to("aim")
+				_said = j.shown.size()
+				j.say(Quota.PANIC, _mouth)
+				_Sfx.play("ship_denied", -8.0, 0.7)
+				for d: Dictionary in pups:
+					d["panic"] = 0.001
+		"aim":
+			_crate_rise(delta, 8.0)
+			mark_on = move_toward(mark_on, 1.0, delta * 1.5)
+			charge = move_toward(charge, 0.35, delta * 0.2)
 			if st < 0.1:
-				_frame(0.0, 70.0 + (top - 53.0) / 2.0, 330.0, 220.0, 1.6)
-			ship_y -= climb * delta
-			beam_w = move_toward(beam_w, 0.5, delta * 0.08)
+				_frame(0.0, 110.0 + (top - 53.0) / 2.0, 420.0, 300.0, 1.4)
+			if st > 0.9 and j.hint == "" and not grabbed:
+				j.hint = Quota.GRAB_HINT
 			if not grabbed and st > Quota.GRAB_WINDOW_S:
 				_grab()
 			if grabbed:
 				grab_t += delta
-				if grab_t > 1.0:
-					_to("lift")
-					j.say(Quota.LIFT, _mouth)
-					j.music.play("lift", 0.0, 0.0, 1.0)
-		"lift":
-			climb = minf(climb + delta * 70.0, 260.0)
-			ship_y -= climb * delta
-			crate_v = climb
+				if grab_t > 0.9:
+					_to("rise")
+					j.music.play("laser", 0.0, 0.0, 0.5)
+					_Sfx.play("seal_strain", -10.0, 1.2)
+					_frame(0.0, 165.0 + (top - 53.0) / 2.0, 560.0, 420.0, 1.6)
+		"rise":
+			crate_v = move_toward(crate_v, 26.0, delta * 20.0)
 			crate_y = maxf(crate_y - crate_v * delta, lens().y + CRATE.y)
-			# the camera goes up with them
-			_follow = _follow.lerp(Vector2(dome.x, crate_y + 30.0), 1.0 - exp(-delta * 3.0)) if st > 0.05 else Vector2(dome.x, crate_y + 30.0)
-			_hold(_follow, 330.0, 220.0)
-			if st > 4.5:
-				_to("alone")
-				beam_on = 0.0
-				_frame(20.0, 70.0 + (top - 53.0) / 2.0, 420.0, 250.0, 0.05)
+			charge = move_toward(charge, 1.0, delta / Quota.CHARGE_S)
+			_quake(delta, 0.6 + charge * 1.6)
+			if st >= Quota.CHARGE_S:
+				_to("fire")
+				firing = 1.0
+				flash = 1.0
+				_Sfx.play("q_laser", -2.0, 0.8)
+				_Sfx.play("q_laser_hum", -6.0, 0.6)
+				InputSystem.shake(8.0, 0.6, 18.0)
+		"fire":
+			crate_y = maxf(crate_y - crate_v * delta, lens().y + CRATE.y)
+			_quake(delta, 3.0)
+			_burn(delta)
+			if st > 0.45 and not blasted:
+				_blast()
+			if st > Quota.FIRE_S:
+				_to("after")
+				firing = 0.0
+				charge = 0.0
+				mark_on = 0.0
+				_Sfx.play("ship_door_close", -14.0, 0.6)
+		"after":
+			# up into the lens with the last minerals
+			crate_v = move_toward(crate_v, 60.0, delta * 60.0)
+			crate_y = maxf(crate_y - crate_v * delta, lens().y + CRATE.y * 0.5)
+			arm = move_toward(arm, 0.0, delta / 1.2)
+			beam_on = move_toward(beam_on, 0.0, delta * 0.6)
+			if crate_y <= lens().y + CRATE.y * 0.5 + 0.5 and crate.visible:
+				crate.visible = false
 				for d: Dictionary in pups:
 					d["p"].visible = false
-				crate.visible = false
-		"alone":
-			lamps_on = move_toward(lamps_on, 0.0, delta)
-			if st > 3.6 and not j.speaking():
-				j.fade(1.0, 1.4)
-			if st > 5.2 and not j.speaking():
+				mark("aboard")
+				_Sfx.play("clang", -16.0, 0.6)
+			if st > 2.6:
+				_to("away")
+				climb = 6.0
+				_Sfx.play("ship_liftoff", -10.0, 0.5)
+		"away":
+			climb = minf(climb + delta * 50.0, 240.0)
+			ship_y -= climb * delta
+			lamps_on = move_toward(lamps_on, 0.0, delta * 0.5)
+			if st < 0.1:
+				_frame(0.0, 70.0 + (top - 53.0) / 2.0, 420.0, 260.0, 3.0)
+			if st > 3.8:
+				j.fade(1.0, 1.6)
+			if st > 5.6:
 				over = true
 	night = move_toward(night, 1.0, delta / Quota.NIGHT_S)
-	wash.material.set_shader_parameter("night", soft(night))
+	flash = move_toward(flash, 0.0, delta * 1.6)
+	wash.material.set_shader_parameter("night", soft(night) * (1.0 - flash * 0.8))
 	_place_ship()
 	ship.lights("gain", 0.6 + 0.6 * beam_on)
 	ship.lights("clock", clock)
 	_people(delta)
 	_gems(delta)
 	_crate_place()
+	_debris(delta)
 	beam.queue_redraw()
 	sweep.queue_redraw()
 	fx.queue_redraw()
+	ruin.queue_redraw()
 	air.tick(delta)
-	if randf() < delta * 2.0:
+	if randf() < delta * 2.0 and not blasted:
 		air.add(dome + Vector2(randf_range(-260, 260), -randf_range(4, 90)), Vector2(0, -4), randf_range(3, 6), 1.0, Color("bfe8ff"), "firefly")
 
 
@@ -405,12 +471,12 @@ func _quake(delta: float, k: float) -> void:
 
 
 func tap() -> void:
-	if step == "grab" and not grabbed:
+	if step == "aim" and not grabbed:
 		_grab()
 
 
 func wants_tap() -> bool:
-	return step == "grab" and not grabbed
+	return step == "aim" and not grabbed
 
 
 func follow(what: String, _data: Array) -> void:
@@ -429,7 +495,65 @@ func _grab() -> void:
 
 
 func skipped() -> void:
-	pass
+	if not blasted:
+		_blast(true)
+
+
+# --- the laser and the dome --------------------------------------------------------------
+
+# Sparks and smoke where it hits.
+func _burn(delta: float) -> void:
+	var at: Vector2 = target() if not blasted else Vector2(dome.x, dome.y - 4.0)
+	for i in int(delta * 90.0) + 1:
+		var a: float = rng.randf_range(-PI, 0.0)
+		var sp: float = rng.randf_range(40, 160)
+		air.add(at + Vector2(rng.randf_range(-8, 8), rng.randf_range(-4, 4)), Vector2(cos(a) * sp, sin(a) * sp), rng.randf_range(0.2, 0.6), [1.0, 2.0][rng.randi() % 2], [Color("fff2c0"), Color("ffb040"), Color("ff5a3c")][rng.randi() % 3])
+
+
+# The dome goes: a flash, its pieces thrown out, then only the ruin.
+func _blast(quiet: bool = false) -> void:
+	blasted = true
+	mark("blast")
+	if dome_node != null and is_instance_valid(dome_node):
+		dome_node.visible = false
+	if quiet:
+		return
+	flash = 1.0
+	_Sfx.play("q_blast", 0.0, 0.8)
+	_Sfx.play("boom", -4.0, 0.6)
+	InputSystem.shake(14.0, 1.2, 16.0)
+	var cols: Array = [Color("5f6b78"), Color("8a96a3"), Color("343c48"), Color("9fd8f0"), Color("cfeffa"), Color("a8721c")]
+	for i in 90:
+		var a: float = rng.randf_range(-PI * 0.95, -PI * 0.05)
+		var sp: float = rng.randf_range(60, 300)
+		debris.append({"p": Vector2(dome.x + rng.randf_range(-foot, foot) * 0.8, dome.y - rng.randf_range(4, top)), "v": Vector2(cos(a) * sp, sin(a) * sp), "s": float(rng.randi_range(1, 4)), "c": cols[rng.randi() % cols.size()], "life": rng.randf_range(1.6, 3.2)})
+	for i in 120:
+		var a: float = rng.randf_range(-PI, 0.0)
+		var sp: float = rng.randf_range(20, 120)
+		air.add(Vector2(dome.x + rng.randf_range(-foot, foot), dome.y - rng.randf_range(0, top)), Vector2(cos(a) * sp, sin(a) * sp * 0.6), rng.randf_range(0.5, 1.4), rng.randf_range(2.0, 4.0), [Color("fff2c0"), Color("ffb040"), Color("ff7a3c"), Color("c0442a")][rng.randi() % 4])
+
+
+func _debris(delta: float) -> void:
+	var floor_y: float = dome.y - 1.0
+	for i in range(debris.size() - 1, -1, -1):
+		var d: Dictionary = debris[i]
+		d["life"] -= delta
+		var v: Vector2 = d["v"]
+		v.y += 380.0 * delta
+		var p: Vector2 = d["p"] + v * delta
+		if p.y > floor_y:
+			p.y = floor_y
+			v = Vector2(v.x * 0.4, -absf(v.y) * 0.2)
+		d["p"] = p
+		d["v"] = v
+		if d["life"] <= 0.0:
+			debris.remove_at(i)
+	if blasted:
+		# smoke off the ruin, embers in it
+		if rng.randf() < delta * 14.0:
+			air.add(Vector2(dome.x + rng.randf_range(-foot, foot) * 0.7, dome.y - rng.randf_range(2, 10)), Vector2(rng.randf_range(-4, 8), -rng.randf_range(8, 22)), rng.randf_range(2.5, 4.5), rng.randf_range(3.0, 5.0), Color(0.16, 0.14, 0.18, 0.55))
+		if rng.randf() < delta * 10.0:
+			air.add(Vector2(dome.x + rng.randf_range(-foot, foot) * 0.6, dome.y - rng.randf_range(1, 6)), Vector2(rng.randf_range(-6, 6), -rng.randf_range(10, 30)), rng.randf_range(0.4, 1.0), 1.0, Color("ffb040"))
 
 
 # --- the minerals ------------------------------------------------------------------------
@@ -483,6 +607,7 @@ func _gems(delta: float) -> void:
 	gems.queue_redraw()
 
 
+
 # --- the crate and the keepers -----------------------------------------------------------
 
 func _crate_rise(delta: float, speed: float) -> void:
@@ -497,13 +622,21 @@ func _crate_place() -> void:
 
 
 func _people(delta: float) -> void:
-	for d: Dictionary in pups:
+	for i in pups.size():
+		var d: Dictionary = pups[i]
 		var p = d["p"]
 		if d["jump"] <= 0.0:
 			var u: float = ramp(t, 0.5, 2.6)
 			var at: Vector2 = (d["from"] as Vector2).lerp(d["to"], u)
 			p.vel = (at - p.position) / maxf(delta, 0.001) if u > 0.0 and u < 1.0 else Vector2(0, -20 if step in ["descend", "hang", "beam"] else 0)
-			p.position = at
+			# the laser comes round: they dart one way and the other, no way out
+			var pan: float = float(d.get("panic", 0.0))
+			if pan > 0.0:
+				d["panic"] = pan + delta
+				var dx: float = sin(pan * 5.2 + i * 1.7) * 10.0
+				at.x = (d["to"] as Vector2).x - 10.0 + dx
+				p.vel = Vector2(cos(pan * 5.2 + i * 1.7) * 52.0, -30.0)
+			p.position = at.round()
 		else:
 			# up to the crate, then hanging on under it
 			d["jump"] += delta
@@ -517,6 +650,114 @@ func _people(delta: float) -> void:
 
 
 # --- drawing -------------------------------------------------------------------------------
+
+# The searchlights, sweeping the ground (before the hauler and under it).
+class _Sweep extends Node2D:
+	var s
+
+	func _init() -> void:
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = m
+
+	func _draw() -> void:
+		if s.lamps_on <= 0.0:
+			return
+		var ship_at: Vector2 = s.ship.position
+		for i in 2:
+			var src: Vector2 = ship_at + s.LAMPS[i]
+			if s.step == "rumble":
+				src = Vector2(s.dome.x + (i * 2 - 1) * 170.0, s.dome.y - 760.0)
+			var aim: float = s.dome.x + sin(s.clock * (0.42 + i * 0.15) + i * 2.0) * 200.0
+			if s.step in ["beam", "collected", "aim", "rise", "fire"]:
+				aim = lerpf(aim, s.dome.x + (i * 2 - 1) * 26.0, 0.85)
+			var foot := Vector2(aim, s.dome.y)
+			var a: float = s.lamps_on
+			# a cone of dithered rows: bright in the middle, fading as it spreads
+			var y: float = src.y + 6.0
+			var n: int = 0
+			while y < foot.y:
+				var u: float = (y - src.y) / maxf(1.0, foot.y - src.y)
+				var cx: float = lerpf(src.x, foot.x, u)
+				var half: float = 4.0 + u * (34.0 + (foot.y - src.y) * 0.05)
+				var k: float = a * (0.055 + 0.03 * (1.0 - u))
+				var off: float = 1.0 if n % 2 == 0 else 0.0
+				draw_rect(Rect2(round(cx - half) + off, y, round(half * 2.0), 2), Color(1.0, 0.86, 0.6, k * 0.6))
+				draw_rect(Rect2(round(cx - half * 0.45), y, round(half * 0.9), 2), Color(1.0, 0.9, 0.7, k * 0.9))
+				y += 3.0
+				n += 1
+			# where it lands
+			for r: Array in [[60.0, 0.05], [40.0, 0.08], [22.0, 0.14]]:
+				draw_rect(Rect2(foot.x - r[0], foot.y - 3, r[0] * 2.0, 4), Color(1.0, 0.88, 0.62, r[1] * a))
+			draw_rect(Rect2(src.x - 6, src.y + 3, 12, 3), Color(1.0, 0.95, 0.8, 0.8 * a))
+
+
+# The thrusters' fire, the laser turret and its mark, the laser, the debris,
+# the flash.
+class _Fx extends Node2D:
+	var s
+
+	func _draw() -> void:
+		var o: Vector2 = s.ship.position
+		# thrusters: they burn harder going up
+		var hot: float = 0.35 + (0.65 if s.step in ["descend", "away"] else 0.0) + s.climb / 300.0
+		for th: Vector2 in s.THRUST:
+			var at: Vector2 = o + th
+			for i in 10:
+				var u: float = i / 10.0
+				var w: float = lerpf(40.0, 14.0, u) * (0.9 + 0.1 * sin(s.clock * 30.0 + i))
+				draw_rect(Rect2(round(at.x - w / 2.0), round(at.y + 1 + i * 3), round(w), 3), Color(0.62, 0.91, 1.0, hot * 0.22 * (1.0 - u)))
+		# the turret: a mount, an arm coming down, the barrel turned to the dome
+		if s.arm > 0.0:
+			var m0: Vector2 = (o + s.TURRET).round()
+			var mz: Vector2 = s.muzzle().round()
+			draw_rect(Rect2(m0.x - 9, m0.y - 2, 18, 6), Color("1d232d"))
+			draw_rect(Rect2(m0.x - 9, m0.y - 2, 18, 1), Color("5f6b78"))
+			draw_rect(Rect2(m0.x - 3, m0.y + 4, 6, mz.y - m0.y - 8), Color("262d39"))
+			draw_rect(Rect2(m0.x - 3, m0.y + 4, 1, mz.y - m0.y - 8), Color("46505e"))
+			var aim: Vector2 = (s.target() - mz).normalized()
+			var side := Vector2(-aim.y, aim.x)
+			var pts := PackedVector2Array([mz - aim * 6 + side * 5, mz + aim * 10 + side * 3, mz + aim * 10 - side * 3, mz - aim * 6 - side * 5])
+			draw_colored_polygon(pts, Color("343c48"))
+			draw_rect(Rect2(mz.x - 6, mz.y - 6, 12, 9), Color("151a22"))
+			draw_rect(Rect2(mz.x - 6, mz.y - 6, 12, 2), Color("f2b632"))
+			# the glow at its end, growing as it charges
+			var tip: Vector2 = mz + aim * 10.0
+			if s.charge > 0.0:
+				var pulse: float = 0.75 + 0.25 * sin(s.clock * (8.0 + s.charge * 30.0))
+				for r: Array in [[9.0, 0.12], [6.0, 0.25], [3.0, 0.6], [1.5, 1.0]]:
+					var rr: float = r[0] * (0.4 + s.charge)
+					draw_circle(tip, rr, Color(1.0, 0.35 + 0.5 * (1.0 if r[1] > 0.5 else 0.0), 0.25, r[1] * s.charge * pulse))
+			# the aiming mark on the glass: a red dot and its line
+			if s.mark_on > 0.0 and s.firing <= 0.0 and not s.blasted:
+				var tg: Vector2 = s.target() + Vector2(sin(s.clock * 3.1) * 2.0, cos(s.clock * 2.3) * 1.0)
+				var steps: int = int(tip.distance_to(tg) / 4.0)
+				for k in steps:
+					if k % 2 == 0:
+						var q: Vector2 = tip.lerp(tg, float(k) / steps)
+						draw_rect(Rect2(q.round(), Vector2.ONE), Color(1.0, 0.2, 0.15, 0.45 * s.mark_on))
+				var b: float = 0.6 + 0.4 * sin(s.clock * 10.0)
+				draw_rect(Rect2(tg.round() - Vector2(2, 2), Vector2(5, 5)), Color(1.0, 0.15, 0.1, 0.3 * s.mark_on))
+				draw_rect(Rect2(tg.round() - Vector2(1, 1), Vector2(3, 3)), Color(1.0, 0.3, 0.2, b * s.mark_on))
+			# the laser
+			if s.firing > 0.0:
+				var to: Vector2 = s.target() if not s.blasted else Vector2(s.dome.x, s.dome.y - 2.0)
+				var wob: float = 1.0 + 0.15 * sin(s.clock * 60.0)
+				for band: Array in [[26.0, Color(1.0, 0.18, 0.12, 0.18)], [16.0, Color(1.0, 0.35, 0.18, 0.45)], [9.0, Color(1.0, 0.75, 0.45, 0.85)], [4.0, Color(1.0, 0.98, 0.9, 1.0)]]:
+					draw_line(tip, to, band[1], band[0] * wob)
+				for r: Array in [[30.0, 0.12], [18.0, 0.3], [9.0, 0.8]]:
+					draw_circle(to, r[0] * wob, Color(1.0, 0.8, 0.55, r[1]))
+		# the dome's pieces
+		for d: Dictionary in s.debris:
+			var a: float = clampf(d["life"] / 0.6, 0.0, 1.0)
+			var c: Color = d["c"]
+			draw_rect(Rect2((d["p"] as Vector2).round(), Vector2(d["s"], d["s"])), Color(c.r, c.g, c.b, a))
+		# the flash
+		if s.flash > 0.0:
+			var at: Vector2 = Vector2(s.dome.x, s.dome.y - s.top * 0.4)
+			draw_circle(at, 40.0 + 200.0 * (1.0 - s.flash), Color(1.0, 0.92, 0.75, 0.25 * s.flash))
+			draw_circle(at, 20.0 + 90.0 * (1.0 - s.flash), Color(1.0, 0.97, 0.9, 0.6 * s.flash))
+
 
 # The beam, from the lens down to the dome's floor: an additive column of
 # dithered light with rings running up it.
@@ -566,65 +807,38 @@ class _Beam extends Node2D:
 				draw_rect(Rect2(s.dome.x - r, foot - 3, r * 2, 3), Color(c.r, c.g, c.b, a * 0.07))
 
 
-# The searchlights, sweeping the ground (before the hauler and under it).
-class _Sweep extends Node2D:
+# Where the dome stood: a scorched mound, burning low.
+class _Ruin extends Node2D:
 	var s
 
-	func _init() -> void:
-		var m := CanvasItemMaterial.new()
-		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		material = m
-
 	func _draw() -> void:
-		if s.lamps_on <= 0.0:
+		if not s.blasted:
 			return
-		var ship_at: Vector2 = s.ship.position
-		for i in 2:
-			var src: Vector2 = ship_at + s.LAMPS[i]
-			if s.step == "rumble":
-				src = Vector2(s.dome.x + (i * 2 - 1) * 170.0, s.dome.y - 760.0)
-			var aim: float = s.dome.x + sin(s.clock * (0.42 + i * 0.15) + i * 2.0) * 200.0
-			if s.step in ["beam", "collected"]:
-				aim = lerpf(aim, s.dome.x + (i * 2 - 1) * 26.0, 0.85)
-			var foot := Vector2(aim, s.dome.y)
-			var a: float = s.lamps_on
-			# a cone of dithered rows: bright in the middle, fading as it spreads
-			var y: float = src.y + 6.0
-			var n: int = 0
-			while y < foot.y:
-				var u: float = (y - src.y) / maxf(1.0, foot.y - src.y)
-				var cx: float = lerpf(src.x, foot.x, u)
-				var half: float = 4.0 + u * (34.0 + (foot.y - src.y) * 0.05)
-				var k: float = a * (0.055 + 0.03 * (1.0 - u))
-				var off: float = 1.0 if n % 2 == 0 else 0.0
-				draw_rect(Rect2(round(cx - half) + off, y, round(half * 2.0), 2), Color(1.0, 0.86, 0.6, k * 0.6))
-				draw_rect(Rect2(round(cx - half * 0.45), y, round(half * 0.9), 2), Color(1.0, 0.9, 0.7, k * 0.9))
-				y += 3.0
-				n += 1
-			# where it lands
-			for r: Array in [[60.0, 0.05], [40.0, 0.08], [22.0, 0.14]]:
-				draw_rect(Rect2(foot.x - r[0], foot.y - 3, r[0] * 2.0, 4), Color(1.0, 0.88, 0.62, r[1] * a))
-			draw_rect(Rect2(src.x - 6, src.y + 3, 12, 3), Color(1.0, 0.95, 0.8, 0.8 * a))
-
-
-# The counter on the gondola, the thrusters' fire, the lens.
-class _Fx extends Node2D:
-	var s
-
-	func _draw() -> void:
-		var o: Vector2 = s.ship.position
-		if s.step in ["beam", "collected", "grab"]:
-			var v: int = int(s.counted) if s.step == "beam" else s.total
-			var lines: Array = ["COLLECTED", s.Quota.money(v)]
-			s.panel(self, lines, o + s.PANEL, Color("ffb454"), 2)
-		# thrusters: they burn harder going up
-		var hot: float = 0.35 + (0.65 if s.step in ["descend", "lift"] else 0.0) + s.climb / 300.0
-		for th: Vector2 in s.THRUST:
-			var at: Vector2 = o + th
-			for i in 10:
-				var u: float = i / 10.0
-				var w: float = lerpf(40.0, 14.0, u) * (0.9 + 0.1 * sin(s.clock * 30.0 + i))
-				draw_rect(Rect2(round(at.x - w / 2.0), round(at.y + 1 + i * 3), round(w), 3), Color(0.62, 0.91, 1.0, hot * 0.22 * (1.0 - u)))
+		var x0: float = s.dome.x
+		var y0: float = s.dome.y
+		var w: float = s.foot
+		# the scorched ground
+		for i in range(-int(w * 1.6), int(w * 1.6), 2):
+			var u: float = absf(i) / (w * 1.6)
+			draw_rect(Rect2(x0 + i, y0 - 2.0, 2, 3), Color(0.05, 0.04, 0.05, 0.85 * (1.0 - u * u)))
+		# the stumps of the frame, black and glowing at the cuts
+		var r := RandomNumberGenerator.new()
+		r.seed = 4861
+		var x: float = -w * 0.95
+		while x < w * 0.95:
+			var h: float = r.randf_range(3.0, 14.0) * (1.0 - absf(x) / w * 0.6)
+			var ww: float = r.randf_range(3.0, 8.0)
+			draw_rect(Rect2(round(x0 + x), round(y0 - h), round(ww), round(h)), Color("151a22"))
+			draw_rect(Rect2(round(x0 + x), round(y0 - h), round(ww), 1), Color("343c48"))
+			var glow: float = 0.55 + 0.45 * sin(s.clock * 2.0 + x)
+			draw_rect(Rect2(round(x0 + x), round(y0 - h), round(ww), 1), Color(1.0, 0.45, 0.2, 0.6 * glow))
+			x += ww + r.randf_range(1.0, 7.0)
+		# low flames
+		for k in 9:
+			var fx_: float = x0 + (k - 4) * w * 0.2 + sin(k * 7.3) * 6.0
+			var fh: float = 4.0 + 3.0 * sin(s.clock * (6.0 + k) + k)
+			draw_rect(Rect2(round(fx_), round(y0 - 3.0 - fh), 2, round(fh)), Color(1.0, 0.55, 0.2, 0.8))
+			draw_rect(Rect2(round(fx_), round(y0 - 3.0 - fh * 0.5), 2, round(fh * 0.5)), Color(1.0, 0.9, 0.6, 0.9))
 
 
 # The last crate: an ore container in Halcyon's yellow.

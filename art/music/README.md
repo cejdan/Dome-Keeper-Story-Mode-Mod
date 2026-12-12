@@ -40,11 +40,11 @@ The master step gives all layers of a cue one shared gain (so their balance hold
 ../tools/music-venv/Scripts/python.exe art/music/pact_score.py song     # one
 ```
 
-## The quota (#482)
+## The quota (#482, v2 #486)
 
-`quota_score.py` writes Fill Quota's ending with the same instruments plus a few of its own (glockenspiel, music box, a cheap organ, Rhodes, brushes, the furnace's roar, belt clanks, a tape stop): `music/quota_<cue>.ogg` (`memo`, `arrive`, `left`, `lift`, `hold`, `pods`, `wall`, `reclaim`, `board`, `dial`, `coda`, `closed`, and the one-note `plink`). One motif runs through it: Halcyon's jingle, C E G C', bright for the memo and the vessel, thin as a music box when they leave the keeper, sour (C Eb Gb C') in the hold, an octave down and detuned on the reclamation deck over its pump, clanks and a wobbly organ, lounge music in the boardroom, a game show at the dial; closing the company runs it down like a tape and a warm tune takes over. The loops (`lift`, `hold`, `pods`, `reclaim`, `board`, `dial`) are listed in `quota/quota_director.gd`; the scenes don't keep time by the music.
+Fill Quota's ending is about the company, not the horror, so its music is the game's own mining music. `quota/quota_music.gd` plays vanilla tracks live through runtime buses (high pass, low pass, chorus, reverb) and moves those by the scene: The Engineer (the first keeper's mining theme, in D like the title themes) heard faint through the satellite's hull as the hauler docks, then from a broken speaker in the station, louder near it; in each tank the title theme of the keeper kind being built, drowned in liquid, louder as the keeper walks past; when the last tank drains its theme comes up clear; at the pod's launch the title theme's intro of the next keeper's kind, which runs on into its loop behind the end screen (`vplay(..., {"then": loop})`). `quota_score.py` writes the few cues of its own, all in D (`music/quota_<cue>.ogg`): `arrive` (the hauler: a pedal, its drive, the company's half-step in low brass, glass bells climbing with the minerals; under the title theme at half speed), `laser` (the charge timed to `Quota.CHARGE_S`, the blast, the embers), `lift` (up the beam into the bay, a D major arpeggio climbing), `dock` (a soft chord under the hull's muffled song) and the one-note `plink`.
 
 ```
 ../tools/art-venv/Scripts/python.exe art/music/quota_score.py           # every cue
-../tools/art-venv/Scripts/python.exe art/music/quota_score.py board     # one
+../tools/art-venv/Scripts/python.exe art/music/quota_score.py laser     # one
 ```

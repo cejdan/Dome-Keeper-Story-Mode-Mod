@@ -1,32 +1,29 @@
 extends "res://mods-unpacked/flantor-StoryMode/pact/journey.gd"
 
-# Fill Quota's ending (#482) on the pact's journey (#478): the same small
-# viewport drawn up in whole pixels, words at full size, keys, fades and
+# Fill Quota's ending (#482, v2 #486) on the pact's journey (#478): the same
+# small viewport drawn up in whole pixels, words at full size, keys, fades and
 # leader/follower, with its own scenes:
 #
-#   ascent  up the beam into the hauler's hold; the scanner prices the keeper
-#   hold    the walk through the hold: the furnace, the pods, the wall
-#   board   the boardroom: the core, the promotion, the next quota
-#   coda    the next keeper goes down, or the company closes
+#   ascent   up the beam under the last crate, into the hauler's bay
+#   dock     the hauler goes home to Deployment Satellite HS-01
+#   station  receiving, the cloning hall, the bridge and its logs, the next
+#            keeper's deployment
+#   launch   the same shot as the dock: the pod drops out of the satellite
+#   fall     the game's own fall (pact/scene_fall.gd)
 #
-# The collection at the dome (quota/collect.gd) plays before these, in the
-# level (play_world).
+# The collection at the dome (quota/collect.gd) plays before these and the
+# landing (pact/landing.gd) after, both in the level (play_world).
 
 const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
-const QSCENES := ["ascent", "hold", "reclaim", "board", "coda"]
-const QSTAGES := ["collect", "ascent", "hold", "reclaim", "board", "coda"]
-
-var quota: int = 75000                # the quota just filled
-var next_quota: int = 150000          # the one the company assigns at the dome
-var quota_set: int = -1               # the one the keeper sets in the boardroom (-1 not yet)
-var idle_set: bool = false            # nobody set it: the last quota stood
+const QSCENES := ["ascent", "dock", "station", "launch", "fall"]
+const QSTAGES := ["collect", "ascent", "dock", "station", "launch", "fall", "landing"]
 
 
 func _ready() -> void:
 	super()
 	name = "StoryQuotaJourney"
-	arrow_hints = [Quota.WALK_HINT, Quota.DIAL_HINT]
+	arrow_hints = [Quota.WALK_HINT]
 
 
 func play(from: String = "ascent") -> void:
@@ -48,7 +45,7 @@ func _play_scene(n: String) -> void:
 	set_view(360.0)
 	hud.title = ""
 	hud.title_t = 0.0
-	scene = load(Story.MOD_DIR + "quota/scene_%s.gd" % n).new()
+	scene = load(Story.MOD_DIR + ("pact/scene_fall.gd" if n == "fall" else "quota/scene_%s.gd" % n)).new()
 	scene.j = self
 	scene.V = view()
 	vp.add_child(scene)
@@ -68,14 +65,7 @@ func _play_scene(n: String) -> void:
 		clear_lines()
 		fade(1.0, 0.5)
 		await wait(0.55)
-	if n == QSCENES[-1]:
-		# Nothing follows the coda to wait for: a follower is done when its
-		# own coda is (the host waits for it). Its last picture stays
-		# behind the end screen.
-		if scene.over:
-			return
-	else:
-		await _leader_goes(n)
+	await _leader_goes(n)
 	if not is_inside_tree():
 		return
 	var old = scene
@@ -87,11 +77,6 @@ func follow(what: String, data: Array) -> void:
 	match what:
 		"scene":
 			led_at = maxi(led_at, QSTAGES.find(data[0]))
-		"quota":
-			quota_set = int(data[0])
-			idle_set = bool(data[1]) if data.size() > 1 else false
-			if scene != null and scene.has_method("follow"):
-				scene.follow(what, data)
 		_:
 			super(what, data)
 
@@ -100,13 +85,16 @@ func _past(n: String) -> bool:
 	return not leader and led_at > QSTAGES.find(n)
 
 
-# The team's words with two or more, and the numbers filled in.
+# The keeper kind the station deploys next: a copy of player one's own
+# (Quota.NEXT_IS_PLAYER), or the last tank's.
+func next_kind() -> String:
+	if Quota.NEXT_IS_PLAYER and not cast.is_empty():
+		return str(cast[0]["kind"])
+	return str(Quota.TANKS[-1][0])
+
+
+# The team's words with two or more, and the keepers' numbers filled in.
 func say(lines: Array, at: Callable, extra: float = 0.0) -> void:
 	for l: Array in lines:
 		var text: String = Quota.TEAM_LINES.get(l[1], l[1]) if cast.size() > 1 else l[1]
-		_lines.append([l[0], fill(text), at, extra])
-
-
-func fill(text: String) -> String:
-	# not set yet (a dev start at the coda): the one the company assigned
-	return Quota.fill(text, quota, next_quota, quota_set if quota_set >= 0 else next_quota, cast.size())
+		_lines.append([l[0], Quota.fill(text, maxi(1, cast.size())), at, extra])

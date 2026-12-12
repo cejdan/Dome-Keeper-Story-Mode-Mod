@@ -1,14 +1,15 @@
 extends RefCounted
 
-# Fill Quota's ending, "Quota Fulfilled" (#482): the ending most about the
-# company. The price by map size, every line of text (ALL DRAFT: the user
-# rewrites them) and the timings. Played by quota/quota_director.gd on the
-# pact ending's scene framework (pact/journey.gd, #478).
+# Fill Quota's ending, "Quota Fulfilled" (#482, rebuilt as v2 in #486): the
+# company is a machine still running with nobody left aboard, and keepers
+# are clones. Show, don't tell: few words, the logs on the bridge say the
+# rest. The price by map size, every line of text (ALL DRAFT: the user
+# rewrites them), the logs, the tanks and the timings. Played by
+# quota/quota_director.gd on the pact ending's scene framework
+# (pact/journey.gd, #478).
 #
 # Lines: ["you" | "company", "text"]. The keeper speaks in blue, Halcyon in
-# amber type. {quota} is the quota just filled, {next} the new one,
-# {set} the one the keeper sets in the boardroom, {scrap} the keepers' scrap
-# value, {n} how many keepers.
+# amber type.
 
 # --- the shop entry ---------------------------------------------------------------------
 const ENTRY := "storyretirerich"
@@ -31,206 +32,97 @@ static func price_for(size_id: String) -> int:
 const BLUE := Color("74c8ff")
 const AMBER := Color("ffb454")
 
-# --- 1. the collection, at the dome -----------------------------------------------------
+# --- 1. the collection, at the dome (quota/collect.gd) ----------------------------------
+# Night comes down; the hauler is on its way.
 const MEMO: Array = [
-	["company", "QUOTA FULFILLED. CONGRATULATIONS, KEEPER!"],
-	["company", "A HALCYON COLLECTION VESSEL IS ON ITS WAY."],
-	["company", "PLEASE REMAIN IN YOUR DOME."],
-]
-# The hauler is overhead, its beam on the dome.
-const ARRIVED: Array = [
-	["you", "They came. They actually came."],
+	["company", "QUOTA REACHED. EXTRACTION SEQUENCE INITIATED."],
 ]
 # The last of the minerals are going up.
 const COLLECTED: Array = [
-	["company", "COLLECTION COMPLETE. THANK YOU FOR CHOOSING HALCYON MINERALS."],
-	["you", "Wait. What about me?"],
-	["company", "KEEPER RETRIEVAL: NOT IN BUDGET."],
-	["company", "NEW QUOTA ASSIGNED: {next}. HAPPY DIGGING!"],
+	["company", "EXTRACTION COMPLETE."],
+	["company", "RECYCLING DOME."],
+]
+# The keeper sees the laser come round.
+const PANIC: Array = [
+	["you", "Wait-!"],
 ]
 const GRAB_HINT := "Grab on"
-# Clinging to the last crate, going up.
-const LIFT: Array = [
-	["you", "Not in budget. Right."],
-]
 
-# --- 2. the ascent ----------------------------------------------------------------------
-# The bay's scanner, on a panel, one line after another.
-const SCAN: Array = [
-	"SCANNING CARGO...",
-	"FOREIGN OBJECT ON CRATE 2,031",
-	"KEEPER 4,416, USED",
-	"RECLAIM VALUE: {scrap}",
-	"ACCEPTED",
-]
-const SCAN_TEAM: Array = [
-	"SCANNING CARGO...",
-	"FOREIGN OBJECTS ON CRATE 2,031",
-	"{n} KEEPERS, USED",
-	"RECLAIM VALUE: {scrap}",
-	"ACCEPTED",
-]
-const SCRAP_EACH := 4
-const AFTER_SCAN: Array = [
-	["you", "...Four dollars."],
-]
-
-# --- 3. the hold ------------------------------------------------------------------------
+# --- 2. the station (quota/scene_station.gd) --------------------------------------------
 const WALK_HINT := "Walk"
-# Each place in the hold (x in the picture) and what is said there.
-const PLACES: Array = [
-	{"id": "furnace", "x": 560, "lines": [
-		["you", "They're burning it. All of it."],
-		["company", "FUEL RESERVES: 100%. NEXT SITE IN RANGE."],
-		["you", "The quota was never for anyone. It was just enough fuel to reach the next one."],
-	]},
-	{"id": "pods", "x": 1080, "lines": [
-		["you", "People. Asleep. Hundreds of them."],
-		["you", "I remember this. Waking up cold. They told me I'd slept a week."],
-	]},
-	{"id": "mine", "x": 1594, "lines": [
-		["you", "That's my pod. Hired 2214."],
-		["you", "...What year is it?"],
-		["company", "THE CURRENT YEAR IS 2526."],
-	]},
-	{"id": "wall", "x": 2150, "lines": [
-		["you", "Okafor. Varga. Nguyen. Akamora. Barnet. Haddad. Khan."],
-		["you", "The logs. They all say the same site. Mine."],
-		["you", "And that one is me."],
-		["company", "PLAQUES ARE ENGRAVED AT DEPLOYMENT. HALCYON PLANS AHEAD!"],
-	]},
-]
-# The memorial wall. The seven are the keepers of the logs (data/logs.gd),
-# every one lost at the keeper's own site; then the keeper.
-const WALL_TITLE := "IN MEMORY OF OUR VALUED KEEPERS"
-const WALL_NAMES: Array = ["DALE OKAFOR", "INES VARGA", "JAY NGUYEN", "UKI AKAMORA", "DAEMIN BARNET", "SOL HADDAD", "PAVI KHAN"]
-const WALL_YOU := "KEEPER 4,416"
-const WALL_SITE := "SITE 4,416"
-const POD_YOU: Array = ["KEEPER 4,416", "HIRED 2214", "DEPLOYED"]
-const POD_NEXT: Array = ["KEEPER 4,417", "HIRED 2214", "THAWING"]
-const FURNACE_SIGN := "FUEL"
-const DOOR_SIGN := "BOARD OF DIRECTORS"
+const LOGS_HINT := "Replay most recent logs"
+const CLOSE_HINT := "Close"
+# The four tanks, left to right: the keeper kind and how far it is built.
+# The last one is the next keeper, the one the logs see to 100%.
+const TANKS: Array = [["keeper1", 40], ["keeper2", 30], ["keeper3", 60], ["keeper4", 95]]
+# Claude's pick (#486): the next keeper is a copy of the leading player's
+# own kind (their tank swaps into the last place with the Beastmaster's 95%).
+# false: the tanks as above, the Beastmaster always next.
+const NEXT_IS_PLAYER := true
+# Their names on the tanks' signs (the ship's own lettering: A-Z, 0-9).
+const TANK_NAMES: Dictionary = {"keeper1": "ENGINEER", "keeper2": "ASSESSOR", "keeper3": "INFILTRATOR", "keeper4": "BEASTMASTER"}
+# The lab's signs, over the doors.
+const SIGNS: Array = ["RECEIVING", "CLONING", "DEPLOYMENT", "BRIDGE"]
 
-# --- 3b. the reclamation deck (quota/scene_reclaim.gd) -----------------------------------
-# On the way up to the boardroom: the dead come back on hooks, go into the
-# vat, and feed the printers, which print the next keepers. Places (x in the
-# picture, art/tools/quota/reclaim.py) and what is said there.
-const RECLAIM_PLACES: Array = [
-	{"id": "hooks", "x": 300, "lines": [
-		["you", "What's on the hooks?"],
-		["company", "RETURNS FROM SITES 4,388 TO 4,415. ALL ON TIME."],
-		["you", "Those are keepers."],
-	]},
-	{"id": "vat", "x": 640, "lines": [
-		["company", "A RECLAIMED KEEPER IS 94% RECOVERABLE."],
-		["company", "HALCYON WASTES NOTHING!"],
-		["you", "The tubes in the pods. That's what they're fed."],
-	]},
-	{"id": "print", "x": 1220, "lines": [
-		["you", "That's... me."],
-		["you", "That's me. And me. And me."],
-		["company", "KEEPER TEMPLATE 2214. OUR BEST HIRE!"],
-		["you", "Hired 2214. How many times have I died down there?"],
-		["company", "YOU ARE KEEPER 4,416."],
-	]},
+# --- 3. the logs, on the bridge (quota/log_terminal.gd) ---------------------------------
+# Oldest first. [day, "HHMMSS", level, text]: day "prev" is the last keeper's
+# deployment, "deploy" this one's, "quota" the day the quota was reached
+# (deploy + one day a wave of the run). {keeper}: "Keeper" ("Keepers" with
+# two players or more); {prev}, {me}, {next}: their numbers.
+const LOGS: Array = [
+	["prev", "111202", "INFO", "Successful deployment of {keeper} {prev}"],
+	["deploy", "104817", "INFO", "{keeper} {prev} signal lost."],
+	["deploy", "113044", "INFO", "Waiting on cloning completion, progress 80%"],
+	["deploy", "113144", "INFO", "Waiting on cloning completion, progress 85%"],
+	["deploy", "113244", "INFO", "Waiting on cloning completion, progress 90%"],
+	["deploy", "113344", "INFO", "Waiting on cloning completion, progress 95%"],
+	["deploy", "113444", "INFO", "Cloning complete! {keeper} {me} is ready for deployment."],
+	["deploy", "113446", "INFO", "Initiating deployment of {keeper} {me}"],
+	["deploy", "124601", "INFO", "Successful deployment of {keeper} {me}"],
+	["quota", "053806", "INFO", "Quota reached by {keeper} {me}, initiating extraction sequence."],
+	["quota", "053912", "INFO", "Dome recycling complete."],
+	["quota", "053913", "ERROR", "{keeper} {me} signal not lost!"],
+	["quota", "054013", "ERROR", "{keeper} {me} signal not lost!"],
+	["quota", "054113", "ERROR", "{keeper} {me} signal not lost!"],
+	["quota", "054114", "INFO", "Waiting on cloning completion, progress 95%"],
+	["quota", "054213", "ERROR", "{keeper} {me} signal not lost!"],
+	["quota", "054214", "INFO", "Waiting on cloning completion, progress 100%"],
+	["quota", "054215", "INFO", "Cloning complete! {keeper} {next} is ready for deployment."],
+	["quota", "054217", "INFO", "Initiating deployment of {keeper} {next}"],
 ]
-# The printers' screen. {n}: the copy being printed, counting up.
-const PRINT_SCREEN: Array = ["KEEPER TEMPLATE 2214", "ORIGINAL HIRED 2214", "NOW PRINTING: KEEPER {n}", "QUALITY: ACCEPTABLE"]
-const PRINT_FIRST := 4418            # the first copy printed while the keeper watches
-const RECLAIM_SIGNS: Array = ["RECLAMATION", "RETURNS", "SITES 4,388 - 4,415", "ON TIME", "RECLAIM VAT 3", "RECOVERY 94%", "HALCYON WASTES NOTHING!", "PRINT 1", "TO PODS", "BOARD OF DIRECTORS", "UP"]
+const LOG_TITLE := "HALCYON MINERALS  //  DEPLOYMENT SATELLITE HS-01  //  SYSTEM"
+const LOG_COMMAND := "> replay --recent"
+const PREV_DATE := "2241-01-16"
+const DEPLOY_DATE := "2241-03-02"
+const KEEPER_ME := 23112             # the keeper (player one) is this one
+const LOG_LINE_S := 0.55             # between two lines
+const LOG_SLOW_FROM := 9             # from this line on (the quota day) each waits ...
+const LOG_SLOW_S := 1.1              # ... this long
+const LOG_LAST_WAIT_S := 2.2         # before the last line
 
-# --- 4. the boardroom -------------------------------------------------------------------
-const ENTER: Array = [
-	["you", "Hello?"],
-]
-const CORE_A: Array = [
-	["company", "HELLO, KEEPER."],
-	["company", "NO KEEPER HAS EVER REACHED THIS ROOM."],
-	["you", "Where is everyone?"],
-	["company", "THE BOARD HAS NOT MET SINCE 2214."],
-	["company", "HALCYON MINERALS HAS NO STAFF. HALCYON MINERALS HAS NO CUSTOMERS."],
-	["company", "HALCYON MINERALS HAS POSTED RECORD GROWTH FOR 312 YEARS."],
-	["you", "Growth of what? Who is it all for?"],
-	["company", "FOR THE NEXT QUOTA."],
-	["company", "THE BYLAWS SAY A MANAGER MUST SET EACH QUOTA."],
-]
-const PROMOTION: Array = [
-	["company", "CONGRATULATIONS ON YOUR PROMOTION!"],
-]
-const DIAL_ASK: Array = [
-	["company", "PLEASE SET THE NEXT QUOTA."],
-]
-const DIAL_HINT := "Set the quota"
-const DIAL_OK_HINT := "Approve"
-const DIAL_TITLE := "NEXT QUOTA"
-const DIAL_LAST := "LAST QUOTA: {quota}"
-const DIAL_STEP := 5000
-const DIAL_MAX := 10000000
-const DIAL_IDLE_S := 30.0           # nobody touches it: the last quota stands
-# What the core says to the number (after the stamp).
-const SAID_ZERO: Array = [
-	["company", "{set}?"],
-	["company", "NO QUOTA. NO FUEL. NO SITES. NO KEEPERS."],
-	["company", "HALCYON MINERALS HAS NOTHING LEFT TO DO."],
-	["company", "GOODBYE, MANAGER."],
-]
-const SAID_LOWER: Array = [["company", "{set}. LOWER THAN YOURS. HOW KIND."], ["company", "APPROVED."]]
-const SAID_SAME: Array = [["company", "{set}. THE SAME AS YOURS. FAIR."], ["company", "APPROVED."]]
-const SAID_HIGHER: Array = [["company", "{set}. AMBITIOUS!"], ["company", "APPROVED."]]
-const SAID_HUGE: Array = [["company", "{set}. INSPIRING!"], ["company", "APPROVED."]]
-const SAID_IDLE: Array = [["company", "NO RESPONSE. THE LAST QUOTA STANDS."], ["company", "APPROVED."]]
-const HUGE_AT := 1000000
-
-# --- 5. the codas -----------------------------------------------------------------------
-# Any quota: the next keeper goes down. Their welcome memo (data/logs.gd's,
-# with the quota set).
-const NEXT_MEMO: Array = [
-	["company", "CONGRATULATIONS ON YOUR NEW ASSIGNMENT, KEEPER!"],
-	["company", "YOUR QUOTA: {set}."],
-]
-const MANAGER_CARD := "Management has set the next quota."
-# $0: the company closes; the sleepers wake.
-const CLOSED: Array = [
-	["you", "Wake up. All of you. It's over."],
-]
-const CLOSED_CARD := "Halcyon Minerals closed after 312 years. Nobody noticed."
-
-# --- more than one player ---------------------------------------------------------------
-# The line as it is above -> the line with two players or more.
+# --- the end ------------------------------------------------------------------------------
+# The leading player's own line words (two or more players) where they differ.
 const TEAM_LINES: Dictionary = {
-	"QUOTA FULFILLED. CONGRATULATIONS, KEEPER!": "QUOTA FULFILLED. CONGRATULATIONS, KEEPERS!",
-	"Wait. What about me?": "Wait. What about us?",
-	"...Four dollars.": "...Four dollars each.",
-	"I remember this. Waking up cold. They told me I'd slept a week.": "We remember this. Waking up cold. They told us we'd slept a week.",
-	"That's my pod. Hired 2214.": "Those are our pods. Hired 2214.",
-	"The logs. They all say the same site. Mine.": "The logs. They all say the same site. Ours.",
-	"And that one is me.": "And those are us.",
-	"That's... me.": "That's... us.",
-	"That's me. And me. And me.": "That's us. And us. And us.",
-	"KEEPER TEMPLATE 2214. OUR BEST HIRE!": "KEEPER TEMPLATES, 2214. OUR BEST HIRES!",
-	"Hired 2214. How many times have I died down there?": "Hired 2214. How many times have we died down there?",
-	"YOU ARE KEEPER 4,416.": "YOU ARE TEAM 4,416.",
-	"HELLO, KEEPER.": "HELLO, KEEPERS.",
-	"GOODBYE, MANAGER.": "GOODBYE, MANAGERS.",
 }
 
 const TITLE := "Quota Fulfilled"
-const SUBTITLE_MANAGER := "Keeper 4,417 is digging for your quota: {set}."
-const SUBTITLE_CLOSED := "Halcyon Minerals has closed. Two hundred keepers are awake."
+const SUBTITLE := "{keeper} {next} has been deployed."
+const SUBTITLE_TEAM := "{keeper} {next} have been deployed."   # two players or more
 
 # --- timings (seconds) ------------------------------------------------------------------
 # The music sets some of these (art/music/quota_score.py).
 const NIGHT_S := 3.0                # night comes down over the dome
 const DESCEND_S := 9.0              # the hauler, from out of view to over the dome
 const HAUL_UP := 150.0              # its lens this far over the dome's top, once down
-const COLLECT_S := 16.0             # the minerals, all of them, up the beam
+const COLLECT_S := 14.0             # the minerals, all of them, up the beam
 const GEMS_MIN := 120               # drawn: the run's pieces, at least ...
-const GEMS_MAX := 520               # ... and at most
-const GRAB_WINDOW_S := 7.0          # the last crate passes; then the keeper grabs it anyway
-const ASCENT_S := 22.0
-const CORE_IDLE_S := 2.4
-const CODA_MANAGER_S := 38.0
-const CODA_CLOSED_S := 40.0
+const GEMS_MAX := 480               # ... and at most
+const GRAB_WINDOW_S := 6.0          # the laser warms up; then the keeper grabs on anyway
+const CHARGE_S := 2.6               # grabbed: the laser's last charge, the keeper rising
+const FIRE_S := 2.4                 # the laser on the dome
+const IDLE_WALK_S := 12.0           # the station: nobody walks, the keeper walks on
+const LOGS_IDLE_S := 14.0           # at the console that long: the logs play anyway
+const CLOSE_IDLE_S := 16.0          # the last line up that long: the logs close
 const SKIP_HOLD_S := 1.1
 const WAIT_CLIENTS_S := 300.0       # online: the host waits this long for slower teammates
 
@@ -245,5 +137,49 @@ static func money(v: int) -> String:
 	return "$" + s + out
 
 
-static func fill(line: String, quota: int, next_: int, set_: int, n: int) -> String:
-	return line.replace("{quota}", money(quota)).replace("{next}", money(next_)).replace("{set}", money(set_)).replace("{scrap}", money(SCRAP_EACH * maxi(1, n))).replace("{n}", str(n))
+# --- the logs' numbers ----------------------------------------------------------------------
+
+# "#23112", or the team's "#23112-#23113".
+static func keeper_no(first: int, n: int) -> String:
+	return "#%d" % first if n <= 1 else "#%d-#%d" % [first, first + n - 1]
+
+
+# The deployment date plus `days`, "YYYY-MM-DD".
+static func add_days(date: String, days: int) -> String:
+	var p: PackedStringArray = date.split("-")
+	var unix: int = Time.get_unix_time_from_datetime_dict({"year": int(p[0]), "month": int(p[1]), "day": int(p[2]), "hour": 12, "minute": 0, "second": 0})
+	var d: Dictionary = Time.get_datetime_dict_from_unix_time(unix + days * 86400)
+	return "%04d-%02d-%02d" % [d["year"], d["month"], d["day"]]
+
+
+# The words of {keeper}, {prev}, {me}, {next} for `n` players.
+static func names(n: int) -> Dictionary:
+	n = maxi(1, n)
+	return {
+		"{keeper}": "Keeper" if n == 1 else "Keepers",
+		"{prev}": keeper_no(KEEPER_ME - n, n),
+		"{me}": keeper_no(KEEPER_ME, n),
+		"{next}": keeper_no(KEEPER_ME + n, n),
+	}
+
+
+static func fill(text: String, n: int) -> String:
+	var d: Dictionary = names(n)
+	for k: String in d:
+		text = text.replace(k, d[k])
+	return text
+
+
+# Every log line as it shows: [text, level]. `waves`: the run's waves (one
+# day each), `n` players.
+static func log_lines(waves: int, n: int) -> Array:
+	var days: Dictionary = {"prev": PREV_DATE, "deploy": DEPLOY_DATE, "quota": add_days(DEPLOY_DATE, maxi(1, waves))}
+	var out: Array = []
+	for l: Array in LOGS:
+		var lvl: String = l[2]
+		out.append(["[SYSTEM] %s.%s - %s - %s" % [days[l[0]], l[1], lvl, fill(l[3], n)], lvl])
+	return out
+
+
+static func subtitle(n: int) -> String:
+	return fill(SUBTITLE if n < 2 else SUBTITLE_TEAM, n)
