@@ -106,6 +106,7 @@ func _run_quota(pid: String, from: String) -> void:
 		await get_tree().process_frame
 		left -= get_process_delta_time()
 	var q: int = price()
+	_note_clients_in()
 	mode._to_clients(_net_qstart.bind(pid, q, from))
 	_ghost_monsters()
 	await mode._stop_play()
