@@ -25,7 +25,10 @@ func _recalc() -> void:
 
 func buttonEvent(event) -> bool:
 	if justPressed(event, "escape"):
-		var k = Keepers.getLocalKeeperByDeviceId(deviceId) if deviceId >= 0 else null
+		# the menu is for whoever pressed it (splitscreen: any player's device)
+		var k = Keepers.getLocalKeeperByDeviceId(InputSystem.getDeviceIndex(event))
+		if k == null and deviceId >= 0:
+			k = Keepers.getLocalKeeperByDeviceId(deviceId)
 		if k == null and owner_node != null:
 			k = owner_node.local_keeper()
 		if k != null and Level.stage != null:
