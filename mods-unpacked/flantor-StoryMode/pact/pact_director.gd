@@ -42,6 +42,7 @@ var waited: float = 0.0              # host: how long it waited for teammates
 var _offer_t: float = 0.0
 var _clients_done: Dictionary = {}   # host: peer id -> true
 var _clients_in: Array = []          # host: the peers told the ending started (in the level then)
+var _clients_in_set: bool = false    # host: _clients_in was recorded (else wait for every peer)
 var _ghosts: Array = []
 var _led: Array = []                 # client: the host's moves from before our journey began
 var _walk_t: float = 0.0
@@ -154,13 +155,7 @@ func _run(pid: String, from: String) -> void:
 		await get_tree().process_frame
 		left -= get_process_delta_time()
 	var chains: int = _EndGame.chains_broken()
-	# Only the peers in the level get the ending; one still loading (or joining
-	# later) never plays it, so the host doesn't wait for it at the end.
-	_clients_in.clear()
-	if not Network.is_offline_mode():
-		for c in Network.clients:
-			if c.connection_state == Network.ConnectionState.LEVEL_STAGE_SYNC:
-				_clients_in.append(c.peer_id)
+	_note_clients_in()
 	mode._to_clients(_net_start.bind(pid, chains, from))
 	_ghost_monsters()
 	await mode._stop_play()
@@ -179,10 +174,22 @@ func _all_done() -> bool:
 	if Network.is_offline_mode():
 		return true
 	var peers: PackedInt32Array = multiplayer.get_peers()
-	for p: int in _clients_in:
+	for p: int in (_clients_in if _clients_in_set else Array(peers)):
 		if peers.has(p) and not _clients_done.has(p):
 			return false
 	return true
+
+
+# Host, right before an ending's start goes out: only the peers in the level get
+# it; one still loading (or joining later) never plays it, so the host doesn't
+# wait for it at the end. Subclasses with their own start (quota) call it too.
+func _note_clients_in() -> void:
+	_clients_in.clear()
+	_clients_in_set = true
+	if not Network.is_offline_mode():
+		for c in Network.clients:
+			if c.connection_state == Network.ConnectionState.LEVEL_STAGE_SYNC:
+				_clients_in.append(c.peer_id)
 
 
 # Host to clients: the ending starts here too (play stops with the host's
