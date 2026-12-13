@@ -24,7 +24,6 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_director.gd"
 const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
 var collect = null
-var _price_t: float = 0.0
 
 
 static func find():

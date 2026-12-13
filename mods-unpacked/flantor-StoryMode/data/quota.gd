@@ -28,10 +28,6 @@ static func price_for(size_id: String) -> int:
 	return int(PRICE_BY_SIZE.get(size_id, PRICE_BY_SIZE["regular-huge"]))
 
 
-# --- colours ----------------------------------------------------------------------------
-const BLUE := Color("74c8ff")
-const AMBER := Color("ffb454")
-
 # --- 1. the collection, at the dome (quota/collect.gd) ----------------------------------
 # Night comes down; the hauler is on its way.
 const MEMO: Array = [
@@ -136,7 +132,6 @@ const DRONE_AFTER_S := 3.2          # it rises away; the room, empty
 const IDLE_WALK_S := 12.0           # the station: nobody walks, the keeper walks on
 const LOGS_IDLE_S := 14.0           # at the console that long: the logs play anyway
 const CLOSE_IDLE_S := 16.0          # the last line up that long: the logs close
-const SKIP_HOLD_S := 1.1
 const WAIT_CLIENTS_S := 300.0       # online: the host waits this long for slower teammates
 
 

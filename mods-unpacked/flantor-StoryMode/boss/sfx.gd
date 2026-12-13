@@ -57,7 +57,6 @@ const SOUNDS := {
 	"q_drone": ["res://content/sounds/Locations/Transportdrone/DoorOpenDrone.wav"],
 	"q_charge": ["res://content/sounds/Weapons/Laser/laser_init_2.wav"],
 	"q_unmake": ["res://content/sounds/Weapons/tesla/Monsterdisintegrate.wav"],
-	"q_splash": ["res://content/sounds/Resources/Water/waterimpact_01.wav", "res://content/sounds/Resources/Water/waterimpact_02.wav"],
 }
 
 static var played: Dictionary = {}   # name -> times played (for playtests)

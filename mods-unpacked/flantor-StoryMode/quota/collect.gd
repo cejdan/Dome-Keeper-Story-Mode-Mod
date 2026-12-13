@@ -56,8 +56,6 @@ var sweep: Node2D
 var lamps_on: float = 0.0
 var gems: Gems
 var mix: Array = []
-var total: int = 0
-var counted: float = 0.0
 var to_send: int = 0
 var sent: int = 0
 var arrived: int = 0
@@ -91,7 +89,6 @@ var _pct_i: int = 0                  # the extraction's lines said
 var _done_said: bool = false
 var _prep_at: int = -1               # lines shown when PREPARING was queued
 var _fade_at: float = -1.0
-var _follow := Vector2.ZERO
 
 
 static func find():
@@ -512,6 +509,9 @@ func _grab() -> void:
 func skipped() -> void:
 	if not blasted:
 		_blast(true)
+	# the hauler's song stops with the cut, as it does at the line
+	if j != null and is_instance_valid(j.music) and j.music.has_method("vstop"):
+		j.music.vstop("hauler", 0.6)
 
 
 # --- the laser and the dome --------------------------------------------------------------
@@ -611,7 +611,6 @@ func _gems(delta: float) -> void:
 		if p.y <= lens_p.y + 2.0:
 			gems.gs.remove_at(i)
 			arrived += 1
-			counted += float(total) / maxf(1.0, to_send)
 			_plink -= 1.0
 			if _plink <= 0.0:
 				_plink = 3.0

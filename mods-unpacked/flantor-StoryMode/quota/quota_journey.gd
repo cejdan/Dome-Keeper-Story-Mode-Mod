@@ -73,6 +73,14 @@ func _play_scene(n: String) -> void:
 	old.queue_free()
 
 
+# The collection cut short (skipped, or the leader moved on): it tidies up
+# the way a scene does (the pact's play_world doesn't ask).
+func play_world(p, n: String = "parley") -> void:
+	await super(p, n)
+	if is_inside_tree() and is_instance_valid(p) and not p.over and p.has_method("skipped"):
+		p.skipped()
+
+
 func follow(what: String, data: Array) -> void:
 	match what:
 		"scene":

@@ -754,6 +754,13 @@ func skipped() -> void:
 			t_.queue_free()
 	term = null
 	after_term = null
+	# the speaker's song and the tanks' themes go with the room, as the drone
+	# would have stopped them (else they play on into the launch)
+	var m = j.music
+	if m != null and is_instance_valid(m) and m.has_method("vstop"):
+		m.vstop("pa", 0.6)
+		for i in tanks.size():
+			m.vstop("tank%d" % i, 0.6)
 
 
 func _exit_tree() -> void:
