@@ -8,10 +8,11 @@ extends RefCounted
 # the run save either: an ending outlives the run. Dev runs write to the dev
 # profile (override.cfg: %APPDATA%\StoryModeDev).
 #
-# Every end screen of a Story Mode ending is retitled by
-# endings/ending_director.gd retitle(), on every instance (online each peer
-# runs its own end screen), so that is where an ending is recorded: each
-# player keeps their own.
+# Every win of Story Mode (the flee, the saved ending, the pact, the quota, v1
+# and v2 alike) ends in gamemode/Storymode.gd _end_won(), on every instance
+# (online the host calls it on each peer), so that is where an ending is
+# recorded, at its start: each player keeps their own. The failures end in
+# _end_fallen / too_late and never come through it.
 
 const FILE := "user://storymode_endings.json"
 

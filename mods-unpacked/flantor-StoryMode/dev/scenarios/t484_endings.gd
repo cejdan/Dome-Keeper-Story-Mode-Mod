@@ -1,7 +1,7 @@
 ﻿extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 484: Endings Achieved on the loadout. Forgets every ending reached,
-# plays Fill Quota's ending from its coda (the quickest ending to reach), checks
+# plays Fill Quota's ending from its last scene (the quickest ending to reach), checks
 # the end screen recorded "quota" in the profile's endings file, presses the end
 # screen's Another Run, and shoots Story Mode's loadout block: the quota icon
 # lit, the other three dark. t484_relaunch checks it after a relaunch.
@@ -30,9 +30,15 @@ func run(h) -> void:
 	await h.until(func(): return not StageManager.isSwitchingStage(), 20.0)
 	await h.wait(1.0)
 	h.disable_waves()
-	Level.mode.get_node("StoryQuota").begin("", "coda")
-	var r: Dictionary = await Play.play(h, {"until": "coda", "every": 4.0})
-	h.check("the coda played out", r.get("done", false), r.get("last", ""))
+	# From the journey's last scene: "coda" in v1 (#482), "fall" in v2 (#486).
+	var last_scene: String = load("res://mods-unpacked/flantor-StoryMode/quota/quota_journey.gd").QSCENES[-1]
+	Level.mode.get_node("StoryQuota").begin("", last_scene)
+	var r: Dictionary = await Play.play(h, {"every": 4.0})
+	h.check("the last scene played out", r.get("done", false), [last_scene, r.get("last", "")])
+	# Recorded as the run is won, not 6.5 s later at the end screen.
+	await h.until(func(): return GameWorld.won, 120.0)
+	await h.frames(1)
+	h.check("quota recorded as the run is won", Seen.has("quota") and Level.stage.endingPanel == null, Seen.all())
 	await h.until(func(): return Level.stage.endingPanel != null, 60.0)
 	await h.wait(1.0)
 	h.check("quota recorded at the end screen", Seen.has("quota"), Seen.all())
