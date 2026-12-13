@@ -47,6 +47,17 @@ func run(h) -> void:
 	await h.wait(1.0)
 	h.check("client: its keeper died: \"You died\" here, the run goes on, the keeper gone", shown and not Level.mode.is_ending() and not k.visible and k.disabled, [Level.mode.you_died_shown, Level.mode.is_ending(), k.visible])
 	await h.shot("client_you_died")
+	# A load's view of it: the keeper back, alive, no line; escapedead (Data) makes it dead again.
+	var cam0 = Level.viewports.getPlayerCam(k.playerId)
+	if cam0 != null and cam0.get_node_or_null("StoryYouDied") != null:
+		cam0.get_node("StoryYouDied").free()
+	Level.mode._gone.clear()
+	Level.mode._dead_seen.clear()
+	k.visible = true
+	k.disabled = false
+	var again: bool = await h.until(func(): return not k.visible and k.disabled and Level.mode.you_died_shown.size() == 2, 4.0)
+	h.check("client: as after a load, escapedead makes this keeper dead again, \"You died\" again, no moment", again and Level.mode.too_late_shown.size() == 1, [k.visible, k.disabled, Level.mode.you_died_shown, Level.mode.too_late_shown])
+	await h.shot("client_you_died_again")
 	var lifting: bool = await h.until(func(): return ship.mode == "lifting", 60.0)
 	var lift: Array = _Ship.events.filter(func(e): return e["what"] == "lift_off")
 	h.check("client: the host's keeper boards: one lift-off without this keeper", lifting and lift.size() == 1 and lift[0]["player"] != k.playerId and not k.visible, _Ship.events)

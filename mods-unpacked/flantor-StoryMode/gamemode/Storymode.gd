@@ -374,6 +374,10 @@ func _process(_delta: float) -> void:
 		_settle -= 1
 	if not _aboard.is_empty():
 		_check_aboard()
+	_dead_acc += _delta
+	if _dead_acc >= 0.5:
+		_dead_acc = 0.0
+		_check_dead()
 
 
 # Host to clients: an ending starts; this player's controls go too.
@@ -566,16 +570,20 @@ func _net_keeper_died(pid: String, cause: String) -> void:
 # too-late moment for it alone; then it's gone (hidden, out of play, kept at
 # the dome so its camera stays on the dome and the ship), and its player sees
 # "You died" until the ending takes the cameras.
+# `cause` "": a load or late join with it already dead (_check_dead): no moment, no wait.
 func _keeper_died(pid: String, cause: String) -> void:
-	_too_late_fx(cause, pid)
 	var k = Keepers.getKeeper(pid) if Keepers.hasKeeper(pid) else null
-	if k == null or not is_instance_valid(k):
+	if k == null or not is_instance_valid(k) or _gone.has(k):
 		return
+	_gone[k] = true
+	if cause != "":
+		_too_late_fx(cause, pid)
 	k.disabled = true
 	if k.focussedUsable != null and is_instance_valid(k.focussedUsable):
 		k.focussedUsable.unfocusUse(k)
 	k.focussedUsable = null
-	await get_tree().create_timer(1.4).timeout
+	if cause != "":
+		await get_tree().create_timer(1.4).timeout
 	if not is_instance_valid(k):
 		return
 	k.visible = false
@@ -611,6 +619,33 @@ func _keeper_died(pid: String, cause: String) -> void:
 
 # "You died" lines shown on this instance (playtests).
 var you_died_shown: Array = []
+# Keeper nodes made dead here (#479).
+var _gone: Dictionary = {}
+var _dead_acc: float = 0.0
+var _dead_seen: Dictionary = {}
+
+
+# Every instance, twice a second while the rise's rule is on: a keeper the
+# host has in escapedead but this instance still shows alive (a load, a late
+# join) is made dead, quietly. Past the rise (the lair) it's ignored.
+func _check_dead() -> void:
+	if str(Data.ofOr(ESCAPE_DEAD, "")) == "" or is_ending():
+		return
+	if not load(Story.MOD_DIR + "endgame/rising_lava.gd").ends_run():
+		return
+	var dead: Array = escape_dead()
+	for k in Keepers.getAll():
+		if k != null and is_instance_valid(k) and dead.has(k.playerId) and not _gone.has(k):
+			# Seen twice first: a live death's own moment (its RPC) comes first.
+			if not _dead_seen.has(k):
+				_dead_seen[k] = true
+				continue
+			ModLoaderLog.info("Too late for %s (dead before the load)" % k.playerId, Story.LOG)
+			_keeper_died(k.playerId, "")
+	# Everyone listed dead (a load of a co-op save with fewer players): the loss.
+	if multiplayer.is_server() and _living().is_empty() and _can_end():
+		_lost = true
+		_too_late_run("lava", "")
 
 
 # Host to clients: the "too late" moment.

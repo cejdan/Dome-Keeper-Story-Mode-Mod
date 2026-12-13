@@ -68,6 +68,15 @@ func run(h) -> void:
 		[Level.mode.escape_dead(), Level.mode.is_ending(), ship.mode, ck.visible if ck else null])
 	h.check("host: the death is in Data (team1.story.escapedead)", str(Data.ofOr("team1.story.escapedead", "")) == client_pid, Data.ofOr("team1.story.escapedead", ""))
 	share("died_seen", true)
+	# A load's view of it (the keeper back, alive, escapedead in Data): the
+	# instance makes it dead again on its own, quietly (Storymode._check_dead).
+	Level.mode._gone.clear()
+	Level.mode._dead_seen.clear()
+	ck.visible = true
+	ck.disabled = false
+	var again: bool = await h.until(func(): return not ck.visible and ck.disabled, 4.0)
+	h.check("host: as after a load, escapedead makes the keeper dead again (no moment)", again and Level.mode.too_late_shown.size() == 1, [ck.visible, ck.disabled, Level.mode.too_late_shown])
+	await h.wait(3.0)
 	h.check("host: its keeper, the last one living, boards", Level.mode.board_ship(k.playerId))
 	var lifting: bool = await h.until(func(): return ship.mode == "lifting" or ship.mode == "gone", 10.0)
 	var lift: Array = _Ship.events.filter(func(e): return e["what"] == "lift_off")
