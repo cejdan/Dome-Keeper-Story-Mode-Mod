@@ -221,8 +221,8 @@ func _ship_wait(pid: String) -> bool:
 
 func _ship_waiting_for() -> Array:
 	var out: Array = []
-	for k in Keepers.getAll():
-		if k != null and is_instance_valid(k) and not _aboard.has(k.playerId):
+	for k in _living():
+		if not _aboard.has(k.playerId):
 			out.append(k.playerId)
 	return out
 
@@ -511,6 +511,19 @@ func keeper_lost() -> void:
 func too_late(cause: String, pid: String = "") -> bool:
 	if not multiplayer.is_server() or not _can_end():
 		return false
+	# #479 (co-op): a keeper's suit death in the rise only takes that keeper
+	# while another lives; the rest can still escape (the ship waits only for
+	# the living). The last one dying, or the surface window, is the loss.
+	if cause != "surface" and pid != "" and Keepers.getAll().size() > 1:
+		var dead: Array = escape_dead()
+		if not dead.has(pid):
+			dead.append(pid)
+			Data.apply(ESCAPE_DEAD, ",".join(PackedStringArray(dead)))
+		if not _living().is_empty():
+			ModLoaderLog.info("Too late for %s (%s): the others can still escape" % [pid, cause], Story.LOG)
+			_keeper_died(pid, cause)
+			_to_clients(_net_keeper_died.bind(pid, cause))
+			return false
 	_lost = true
 	ModLoaderLog.info("Too late (%s%s): the run ends in failure" % [cause, ", " + pid if pid != "" else ""], Story.LOG)
 	_too_late_run(cause, pid)
@@ -527,6 +540,77 @@ func _too_late_run(cause: String, pid: String) -> void:
 	if endings != null:
 		await endings.play_too_late(cause)
 	await _end_too_late()
+
+
+# #479: the keepers who died in the rise (co-op), host's word, kept in Data
+# so a save keeps them dead.
+const ESCAPE_DEAD := "team1.story.escapedead"
+
+
+static func escape_dead() -> Array:
+	var s: String = str(Data.ofOr(ESCAPE_DEAD, ""))
+	return [] if s == "" else Array(s.split(","))
+
+
+func _living() -> Array:
+	var dead: Array = escape_dead()
+	return Keepers.getAll().filter(func(k): return k != null and is_instance_valid(k) and not dead.has(k.playerId))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _net_keeper_died(pid: String, cause: String) -> void:
+	_keeper_died(pid, cause)
+
+
+# Every instance: keeper `pid` died in the rise while others live (#479). The
+# too-late moment for it alone; then it's gone (hidden, out of play, kept at
+# the dome so its camera stays on the dome and the ship), and its player sees
+# "You died" until the ending takes the cameras.
+func _keeper_died(pid: String, cause: String) -> void:
+	_too_late_fx(cause, pid)
+	var k = Keepers.getKeeper(pid) if Keepers.hasKeeper(pid) else null
+	if k == null or not is_instance_valid(k):
+		return
+	k.disabled = true
+	if k.focussedUsable != null and is_instance_valid(k.focussedUsable):
+		k.focussedUsable.unfocusUse(k)
+	k.focussedUsable = null
+	await get_tree().create_timer(1.4).timeout
+	if not is_instance_valid(k):
+		return
+	k.visible = false
+	if k.isInsideStation:
+		k.exitStation()
+	k.global_position = Level.getDome("team1").global_position
+	if "velocity" in k:
+		k.velocity = Vector2.ZERO
+	if k.is_multiplayer_authority() and Level.viewports != null:
+		var cam = Level.viewports.getPlayerCam(pid)
+		if cam != null:
+			var layer := CanvasLayer.new()
+			layer.name = "StoryYouDied"
+			layer.layer = 50
+			var label := Label.new()
+			label.text = load(Story.MOD_DIR + "data/endings.gd").YOU_DIED
+			label.set_anchors_preset(Control.PRESET_FULL_RECT)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			label.add_theme_font_size_override("font_size", 24)
+			label.add_theme_color_override("font_color", Color("ffb0a8"))
+			label.add_theme_color_override("font_outline_color", Color("1a0606"))
+			label.add_theme_constant_override("outline_size", 6)
+			layer.add_child(label)
+			cam.add_child(layer)
+			you_died_shown.append(pid)
+			# Gone once the ending takes the cameras (it plays for everyone).
+			while is_instance_valid(layer) and not is_ending():
+				await get_tree().process_frame
+			if is_instance_valid(layer):
+				layer.queue_free()
+
+
+# "You died" lines shown on this instance (playtests).
+var you_died_shown: Array = []
 
 
 # Host to clients: the "too late" moment.

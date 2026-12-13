@@ -1217,7 +1217,8 @@ func _process_aboard(delta: float) -> void:
 	if _wait_cd > 0.0:
 		return
 	_wait_cd = ShipData.WAIT_LINE_EVERY
-	var n: int = Keepers.getAll().filter(func(k): return k != null and is_instance_valid(k)).size()
+	# The living only (#479: a keeper who died in the rise isn't waited for).
+	var n: int = Level.mode._living().size() if Level.mode != null and Level.mode.has_method("_living") else Keepers.getAll().size()
 	_say_at(to_global(hatch_at), Endings.SHIP_WAITING % [aboard.size(), maxi(n, aboard.size())])
 
 
