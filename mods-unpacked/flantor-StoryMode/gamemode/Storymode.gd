@@ -179,8 +179,11 @@ var _ending: bool = false
 # (ship_home) unless a keeper reaches the hatch first, and takes every keeper.
 # Between the two (the chase, the final battle) the ship is locked and this
 # refuses. Online a client's keeper asks
-# through StoryNet.ship_board; any keeper boarding ends the run for everyone.
-# Returns whether the ending started.
+# through StoryNet.ship_board. The escape waits for the whole team (#479): a
+# keeper who boards before the rest is held aboard (Ship.hold_aboard) and the
+# ending starts once every player's keeper is in (_process: a player who
+# leaves isn't waited for). Returns whether the keeper boarded (the ending
+# started, or it waits aboard).
 func board_ship(pid: String) -> bool:
 	if not multiplayer.is_server() or not _can_end():
 		return false
@@ -189,11 +192,70 @@ func board_ship(pid: String) -> bool:
 	if kind == "":
 		ModLoaderLog.info("Ship: %s can't board now (%s)" % [pid, Ship.phase()], Story.LOG)
 		return false
+	if kind == "doom" and _ship_wait(pid):
+		return true
 	_ending = true
 	ModLoaderLog.info("Ship: %s boarded: the %s ending" % [pid, kind], Story.LOG)
 	# The way home takes the whole team (#435), whoever reached the hatch.
 	_ship_ending(Ship.ALL_ABOARD if kind == "saved" else pid, kind)
 	return true
+
+
+# Keepers held aboard for the escape (#479), host's list.
+var _aboard: Array = []
+
+
+# The escape (#479): `pid` is aboard; true while the ship still waits for
+# someone (`pid` is then held aboard on every instance). Single-player, or
+# the last one in: false, and it lifts off with `pid` as ever.
+func _ship_wait(pid: String) -> bool:
+	if not _aboard.has(pid):
+		_aboard.append(pid)
+	if _ship_waiting_for().is_empty():
+		return false
+	ModLoaderLog.info("Ship: %s aboard, waiting for %s" % [pid, _ship_waiting_for()], Story.LOG)
+	_net_ship_aboard(pid)
+	_to_clients(_net_ship_aboard.bind(pid))
+	return true
+
+
+func _ship_waiting_for() -> Array:
+	var out: Array = []
+	for k in Keepers.getAll():
+		if k != null and is_instance_valid(k) and not _aboard.has(k.playerId):
+			out.append(k.playerId)
+	return out
+
+
+# Host: while someone waits aboard, the escape goes once nobody else is
+# needed (a player left); if it can't be boarded any more (locked, or the run
+# ended), whoever waited steps back out.
+func _check_aboard() -> void:
+	if _aboard.is_empty() or not multiplayer.is_server():
+		return
+	if not _can_end() or load(Story.MOD_DIR + "endgame/ship.gd").board_kind() != "doom":
+		_aboard.clear()
+		if _can_end():
+			_net_ship_release()
+			_to_clients(_net_ship_release)
+		return
+	if _ship_waiting_for().is_empty():
+		board_ship(_aboard[-1])
+
+
+# Host to clients (and the host itself): keeper `pid` is held aboard.
+@rpc("authority", "call_remote", "reliable")
+func _net_ship_aboard(pid: String) -> void:
+	var ship = load(Story.MOD_DIR + "endgame/ship.gd").find()
+	if ship != null:
+		ship.hold_aboard(pid)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _net_ship_release() -> void:
+	var ship = load(Story.MOD_DIR + "endgame/ship.gd").find()
+	if ship != null:
+		ship.release_aboard()
 
 
 # The way home on its own (#435): the final battle won and the monsters'
@@ -310,6 +372,8 @@ func settling() -> bool:
 func _process(_delta: float) -> void:
 	if _settle > 0:
 		_settle -= 1
+	if not _aboard.is_empty():
+		_check_aboard()
 
 
 # Host to clients: an ending starts; this player's controls go too.

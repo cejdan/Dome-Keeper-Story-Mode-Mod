@@ -31,6 +31,8 @@ const SAVED_SUBTITLE := "Saved by the hands that nearly ended it."
 # locked (after the horror's body dies, until the final dome battle is won).
 const SHIP_BOARD := "Board the ship"
 const SHIP_LOCKED := "Can't escape with that thing here!"
+# #479 (co-op): the escape waits for every keeper; the hatch says how many are aboard.
+const SHIP_WAITING := "Aboard: %d of %d"
 
 # Too late (#369, endgame/rising_lava.gd): the run lost to the rising lava,
 # when a keeper's suit gives out after the last chain (lava, the heat or gas:

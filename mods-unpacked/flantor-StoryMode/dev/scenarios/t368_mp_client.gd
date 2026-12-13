@@ -4,9 +4,10 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 # ocean. The host's last chain reaches it live: the last-chain cutscene
 # (#367) plays here too and the ship stands at the dome. Its keeper walks into the dome to
 # the hatch by real input (the hatch's focus and prompt are this instance's
-# own) and holds the use key: it asks the host, which boards it; the lift-off
-# plays here with this keeper aboard, then the host's doom ending (the cards)
-# and the end screen "You Saved Yourself". Pair: t368_mp_host.
+# own) and holds the use key: it asks the host, which boards it and (#479)
+# holds it aboard: hidden, out of play, the ship waiting for the host's keeper.
+# Once that one boards the lift-off plays here, then the host's doom ending
+# (the cards) and the end screen "You Saved Yourself". Pair: t368_mp_host.
 
 const Ship = preload("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
 static var _Ship = Ship  # calls go through this: lazy_preload makes const-preload calls slow
@@ -46,11 +47,17 @@ func run(h) -> void:
 	h.check("client: its keeper walks to the hatch: focus and prompt here", got and ship._prompt.visible, [str(k.focussedUsable), k.global_position - Level.getDome("team1").global_position])
 	await h.shot("client_prompt")
 	h.down("ui_select")
-	var lifting: bool = await h.until(func(): return ship.mode == "lifting", 6.0)
+	var held: bool = await h.until(func(): return ship.aboard.has(k.playerId), 6.0)
 	h.up("ui_select")
 	var asked: Array = _Ship.events.filter(func(e): return e["what"] == "board_asked")
+	h.check("client: holding the use key asks the host, which holds this keeper aboard: the ship waits", held and asked.size() == 1 and ship.mode == "dome"
+		and not _Ship.events.any(func(e): return e["what"] == "lift_off"), _Ship.events)
+	await h.wait(1.5)
+	h.check("client: this keeper is hidden and out of play, its camera at the hatch", not k.visible and k.disabled and not Level.mode.is_ending(), [k.visible, k.disabled])
+	await h.shot("client_held_aboard")
+	var lifting: bool = await h.until(func(): return ship.mode == "lifting", 60.0)
 	var lift: Array = _Ship.events.filter(func(e): return e["what"] == "lift_off")
-	h.check("client: holding the use key asks the host, which lifts off with this keeper aboard", lifting and asked.size() == 1 and lift.size() == 1 and lift[0]["player"] == k.playerId, _Ship.events)
+	h.check("client: the host's keeper boards last: one lift-off, everyone aboard", lifting and lift.size() == 1 and lift[0]["player"] != k.playerId, _Ship.events)
 	await h.wait(2.5)
 	await h.shot("client_liftoff")
 	var gone: bool = await h.until(func(): return ship.mode == "gone", 10.0)

@@ -3,10 +3,12 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 # #368: host half of the online check for the ship. The host breaks all ten
 # chains (the last live): the ship leaves the ocean and stands at the dome on
 # both. The host's keeper is out in the mine. The client's keeper walks to the
-# hatch in the dome and holds the use key: the host takes its word (once),
-# stops play for everyone and lifts off with the client's keeper aboard, then
-# plays the doom ending; one keeper boarding ends the run for both (the end
-# screen "You Saved Yourself" on each). Pair: t368_mp_client.
+# hatch in the dome and holds the use key: the host takes its word (once)
+# and, since #479, holds it aboard: the ship waits for the host's keeper too
+# (no lift-off, no ending, the client's keeper hidden and out of play). Then
+# the host's keeper boards (from the mine, through the API): play stops for
+# everyone, the ship lifts off with the last one in, the doom ending plays
+# (the end screen "You Saved Yourself" on each). Pair: t368_mp_client.
 
 const EndGame = preload("res://mods-unpacked/flantor-StoryMode/endgame/end_game.gd")
 static var _EndGame = EndGame  # calls go through this: lazy_preload makes const-preload calls slow
@@ -57,13 +59,27 @@ func run(h) -> void:
 	k.teleport(Level.getDome("team1").global_position + Vector2(0, 24 * 12))
 	h.snap_camera(k)
 	share("landed", true)
-	var lifting: bool = await h.until(func(): return ship.mode == "lifting" or ship.mode == "gone", 120.0)
 	var client_pid: String = ""
+	var ck = null
 	for kk in Keepers.getAll():
 		if kk != k:
 			client_pid = kk.playerId
+			ck = kk
+	# #479: the client's keeper boards first: held aboard, the ship waits.
+	var held: bool = await h.until(func(): return ship.aboard.has(client_pid), 120.0)
+	h.check("host: the client's keeper boarded first: held aboard, no lift-off, no ending", held and ship.mode == "dome" and not Level.mode.is_ending()
+		and not _Ship.events.any(func(e): return e["what"] == "lift_off"), [ship.aboard, ship.mode, _Ship.events])
+	await h.wait(3.0)
+	h.check("host: 3 s on the ship still waits for the host's keeper; the client's is hidden and out of play", ship.mode == "dome" and not Level.mode.is_ending()
+		and ck != null and not ck.visible and ck.disabled, [ship.mode, ck.visible if ck else null, ck.disabled if ck else null])
+	h.snap_camera(ck)
+	await h.wait(0.3)
+	await h.shot("host_waiting_at_hatch")
+	h.snap_camera(k)
+	h.check("host: its own keeper boards too (the last one in)", Level.mode.board_ship(k.playerId))
+	var lifting: bool = await h.until(func(): return ship.mode == "lifting" or ship.mode == "gone", 10.0)
 	var lift: Array = _Ship.events.filter(func(e): return e["what"] == "lift_off")
-	h.check("host: the client's keeper boarded: the lift-off, with it aboard", lifting and lift.size() == 1 and lift[0]["player"] == client_pid, [lift, client_pid])
+	h.check("host: everyone aboard: one lift-off, with the last one in", lifting and lift.size() == 1 and lift[0]["player"] == k.playerId, [lift, k.playerId])
 	h.check("host: its own keeper never asked", not _Ship.events.any(func(e): return e["what"] == "board_asked"), _Ship.events)
 	h.check("host: play stops for everyone (the host's keeper too, out in the mine)", Level.mode.is_ending(), Level.mode.is_ending())
 	await h.wait(2.5)

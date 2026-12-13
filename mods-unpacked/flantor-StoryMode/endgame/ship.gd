@@ -55,7 +55,10 @@ extends Node2D
 # host's: a client's keeper that holds the use key asks it
 # (StoryNet.ship_board); the host checks the phase, stops play for everyone
 # and sends the lift-off (Storymode._net_ship_lift), then plays the ending.
-# Any keeper boarding ends the run for the whole team.
+# The escape waits for the whole team (#479): a keeper who boards before the
+# rest is held aboard (hold_aboard, on every peer) and the ship lifts off once
+# every player's keeper is in (a player who leaves isn't waited for). The way
+# home takes every keeper at once, whoever reached the hatch.
 #
 # The API for #367 (the last-chain cutscene sets the ship down by the dome):
 #   Ship.find()                        the node (under the map, every peer)
@@ -213,7 +216,10 @@ var _boarder_fade: Array = []     # [{"k", "from", "walk", "delay"}]
 var _walk_s: float = ShipData.WALK_S
 var _cams: Dictionary = {}        # playerId -> lean applied
 var _holds: Dictionary = {}       # playerId -> {"p": seconds held, "last": msec}
-var _asked: float = -100.0
+var _asked: Dictionary = {}      # playerId -> when it last asked to board (#479: per keeper, splitscreen)
+var aboard: Array = []           # #479: playerIds held aboard, waiting for the team (escape only)
+var _aboard_fade: Array = []     # [{"k", "at", "t"}]
+var _wait_cd: float = 0.0
 var _locked_cd: Dictionary = {}   # playerId -> seconds until the locked line may repeat
 var _flash: float = 0.0           # the hatch's red flash
 var _nudge: float = 0.0           # the prompt's "hold it" nudge
@@ -908,6 +914,8 @@ func _process_all(delta: float) -> void:
 		_process_dome(delta)
 	if mode == "lifting":
 		_process_lift(delta)
+	if not _aboard_fade.is_empty() or not aboard.is_empty():
+		_process_aboard(delta)
 	if mode == "wreck":
 		_process_wreck(delta)
 	_process_dust(delta)
@@ -1141,15 +1149,76 @@ func _locked(k) -> void:
 
 # A keeper of this instance boards: the host decides (Storymode.board_ship).
 func request_board(pid: String) -> void:
-	if _t - _asked < 2.0:
+	if _t - float(_asked.get(pid, -100.0)) < 2.0:
 		return
-	_asked = _t
+	_asked[pid] = _t
 	events.append({"what": "board_asked", "player": pid, "t": _t})
 	ModLoaderLog.info("Ship: %s boards" % pid, _Story.LOG)
 	if Network.is_client():
 		_StoryNet.ship_board(pid)
 	elif Level.mode != null and Level.mode.has_method("board_ship"):
 		Level.mode.board_ship(pid)
+
+
+# --- held aboard (#479) ----------------------------------------------------------------
+
+# Every peer (the host's Storymode.board_ship sends it): keeper `pid` boarded
+# the escape before the rest of the team. It goes into the tube and stays
+# there, out of play: no input, hidden, kept at the hatch (so its camera stays
+# on the dome and the ship) until the last keeper boards and the ship lifts off.
+func hold_aboard(pid: String) -> void:
+	if aboard.has(pid):
+		return
+	aboard.append(pid)
+	events.append({"what": "aboard", "player": pid, "t": _t})
+	ModLoaderLog.info("Ship: %s is aboard, waiting for the team" % pid, _Story.LOG)
+	_wait_cd = 0.0
+	var k = Keepers.getKeeper(pid) if Keepers.hasKeeper(pid) else null
+	if k == null or not is_instance_valid(k):
+		return
+	if k.focussedUsable != null and is_instance_valid(k.focussedUsable):
+		k.focussedUsable.unfocusUse(k)
+	k.focussedUsable = null
+	k.disabled = true
+	_aboard_fade.append({"k": k, "at": k.global_position, "t": 0.0})
+
+
+# Every peer: the escape is off (the ship is locked or gone without lifting
+# off): whoever was held aboard steps back out.
+func release_aboard() -> void:
+	for b: Dictionary in _aboard_fade:
+		var k = b["k"]
+		if is_instance_valid(k):
+			k.disabled = false
+			k.visible = true
+			k.modulate.a = 1.0
+	if not aboard.is_empty():
+		events.append({"what": "aboard_released", "players": aboard.duplicate(), "t": _t})
+	aboard.clear()
+	_aboard_fade.clear()
+
+
+func _process_aboard(delta: float) -> void:
+	for b: Dictionary in _aboard_fade:
+		var k = b["k"]
+		if not is_instance_valid(k):
+			continue
+		b["t"] = float(b["t"]) + delta
+		k.global_position = b["at"]
+		if "velocity" in k:
+			k.velocity = Vector2.ZERO
+		k.modulate.a = 1.0 - clampf(float(b["t"]) / (ShipData.WALK_S * 0.6), 0.0, 1.0)
+		if k.modulate.a <= 0.0:
+			k.visible = false
+	if aboard.is_empty() or mode != "dome":
+		return
+	# Who it waits for, over the hatch now and then (every keeper on this instance sees it).
+	_wait_cd -= delta
+	if _wait_cd > 0.0:
+		return
+	_wait_cd = ShipData.WAIT_LINE_EVERY
+	var n: int = Keepers.getAll().filter(func(k): return k != null and is_instance_valid(k)).size()
+	_say_at(to_global(hatch_at), Endings.SHIP_WAITING % [aboard.size(), maxi(n, aboard.size())])
 
 
 # --- lift-off ------------------------------------------------------------------------
@@ -1501,6 +1570,10 @@ func _process_dust(delta: float) -> void:
 
 # A short line over the keeper's head, like its heat lines (hud/heat_talk.gd).
 func _say(k, text: String) -> void:
+	_say_at(k.global_position, text)
+
+
+func _say_at(at: Vector2, text: String) -> void:
 	if _line != null and is_instance_valid(_line):
 		_line.queue_free()
 	var label := Label.new()
@@ -1521,7 +1594,7 @@ func _say(k, text: String) -> void:
 	holder.add_child(label)
 	label.reset_size()
 	label.position = Vector2(-label.size.x * 0.5, -label.size.y)
-	holder.position = (to_local(k.global_position) + Vector2(0, -30)).round()
+	holder.position = (to_local(at) + Vector2(0, -30)).round()
 	var tw: Tween = holder.create_tween()
 	holder.modulate.a = 0.0
 	tw.tween_property(holder, "modulate:a", 1.0, 0.15)
