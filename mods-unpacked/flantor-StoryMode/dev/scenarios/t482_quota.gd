@@ -4,7 +4,7 @@ const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
 # Ticket 482 (v2 #486): Fill Quota's ending, "Quota Fulfilled". Buys Fill
 # Quota in the shop (its price by the map's size), then plays all of it by
-# real input: the use key grabs the crate, right walks the station, the use
+# real input: the use key grabs a mineral going up, right walks the station, the use
 # key replays the logs at the console and closes them, and shoots it as it
 # goes; the landing, the end screen.
 # `-Extra "--from=collect|ascent|dock|station|launch|fall|landing"` starts there

@@ -16,6 +16,14 @@ key of the title themes and of The Engineer:
                  the dock at RISE_S
   dock    once   the hauler goes home to HS-01: a wide, soft D chord under
                  The Engineer heard faint from inside the satellite
+  purge   once   the station's climax (#486 notes 2): the cleanup robot. 120
+                 bpm, D minor, every hit on the scene's clock (data/quota.gd
+                 PURGE_*): the field slams down, a ticking heartbeat and
+                 spiccato under the panic, the robot's landing, its visor,
+                 war drums on its steps and the company's half-step in the
+                 horns, then the charge (a snare roll and the strings
+                 climbing), half a second of nothing, the blast, and a bell
+                 tolling over the smoke
 Run from the Dome Keeper folder: ../tools/art-venv/Scripts/python.exe art/music/quota_score.py [cue ...]
 """
 import os
@@ -32,6 +40,14 @@ OUT = "mods-unpacked/flantor-StoryMode/music/"
 
 D_UP = [50, 54, 57, 62, 64, 66, 69, 74, 76, 78, 81, 86]       # D major, add9, climbing
 CHARGE_S = 2.6       # data/quota.gd: the laser fires this long after its cue starts
+# data/quota.gd PURGE_*: the robot's timeline, seconds from the logs closing
+P_LAND = 6.5
+P_EYE = 8.0
+P_WALK = 9.0
+P_AIM = 15.0
+P_CHARGE = 16.0
+P_HUSH = 19.0
+P_FIRE = 19.5
 RISE_S = 10.5        # quota/scene_ascent.gd: the crate reaches the bay
 
 
@@ -173,7 +189,138 @@ def dock():
     once(T, "dock", 4.2, 0.09, 4.0, 4.0)
 
 
-CUES = {"arrive": arrive, "plink": plink, "laser": laser, "lift": lift, "dock": dock}
+def purge():
+    """In seconds: 120 bpm, so a beat is half a second (T.put takes beats)."""
+    T = S.Track(120, 16, ["m"])
+
+    def at(sec, snd, send=0.3):
+        T.put("m", sec * 2.0, snd, send)
+
+    # --- the field slams down: the lock ---------------------------------
+    at(0.0, S.boom(1.0), 0.4)
+    at(0.0, S.braam(38, 2.2, 0.9), 0.5)
+    at(0.0, S.crash(0.8), 0.6)
+    at(0.0, S.taiko(1.0, 0.8, 1.3), 0.5)
+    at(0.0, S.sub(26, 2.0, 0.9), 0)
+    # the panic: a heartbeat, a clock, the spiccato pacing the cage
+    pace = [50, 50, 50, 51, 50, 50, 50, 48]
+    for i, sec in enumerate(np.arange(0.5, 6.45, 0.125)):
+        u = (sec - 0.5) / 6.0
+        at(sec, S.strings_stacc(pace[i % 8], 0.35 + 0.5 * u, 0.1, 1400 + 1800 * u), 0.15)
+    for sec in np.arange(1.0, 6.4, 1.0):
+        at(sec, S.taiko(0.55, 0.85), 0.3)
+        at(sec + 0.22, S.taiko(0.38, 0.95), 0.3)
+    for sec in np.arange(0.5, 6.45, 0.25):
+        at(sec, S.tick(0.5, 0.35 if int(sec * 4) % 2 else -0.35), 0.05)
+    for sec, m in ((2.0, 38), (3.0, 39), (4.0, 38), (4.5, 39), (5.0, 38), (5.5, 39)):
+        at(sec, S.brass([m, m + 12], 0.35, 0.7, 0.02, 0.2, 500, 1600), 0.4)
+    at(3.0, S.tremolo([74, 75, 81], 3.4, 0.45), 0.4)
+    at(3.1, S.riser(3.4, 0.9), 0.2)
+    for k in range(8):
+        at(5.5 + k * 0.125, S.tom(0.5 + 0.06 * k, 1.3 - 0.06 * k, -0.4 + 0.1 * k), 0.3)
+
+    # --- it lands ---------------------------------------------------------
+    at(P_LAND, S.boom(1.3), 0.5)
+    at(P_LAND, S.braam(38, 2.6, 1.1), 0.6)
+    at(P_LAND, S.braam(26, 2.6, 0.6), 0.4)
+    at(P_LAND, S.gong(1.1, 8.0), 0.6)
+    at(P_LAND, S.taiko(1.2, 0.6, 1.6), 0.5)
+    at(P_LAND + 0.04, S.taiko(1.0, 0.7, 1.4), 0.5)
+    at(P_LAND, S.crash(1.0), 0.6)
+    at(P_LAND, S.sub(26, 2.4, 1.1), 0)
+    at(P_LAND + 0.4, S.strings_long([38, 45], 2.0, 0.4, bright=600, attack=0.6), 0.5)
+    # its eye opens
+    at(P_EYE, S.anvil(1.0), 0.5)
+    at(P_EYE, S.brass([38, 45, 50], 1.0, 0.8, 0.25, 0.3, 600, 2200), 0.5)
+    at(P_EYE, S.choir([50, 57], 1.0, 0.5, 0.3, 0.4, "oh"), 0.6)
+    for k in range(4):
+        at(P_EYE + 0.5 + k * 0.125, S.snare(0.5 + 0.12 * k), 0.3)
+
+    # --- it comes: a step every second -------------------------------------
+    chords = [(P_WALK, 2.0, [50, 53, 57], 38), (P_WALK + 2, 2.0, [51, 55, 58], 39),
+              (P_WALK + 4, 1.0, [50, 53, 58], 46), (P_WALK + 5, 1.0, [49, 52, 57], 45)]
+    for sec0, dur, ch, root in chords:
+        at(sec0, S.choir(ch, dur * 0.97, 0.7, 0.15, 0.4, "oh"), 0.45)
+        at(sec0, S.strings_long(ch, dur * 0.97, 0.4, bright=2400, attack=0.1), 0.4)
+        at(sec0, S.reese(root, dur * 0.95, 0.8), 0.1)
+        for sec in np.arange(sec0, sec0 + dur - 0.01, 0.125):
+            at(sec, S.strings_stacc(root + 12 if int(sec * 8) % 2 == 0 else root + 24, 0.8, 0.09, 3200), 0.12)
+    for sec in np.arange(P_WALK, P_AIM - 0.01, 1.0):
+        # the step: the floor taking its weight
+        at(sec, S.taiko(1.15, 0.7, 1.4), 0.4)
+        at(sec, S.boom(0.45), 0.2)
+        at(sec + 0.375, S.taiko(0.6, 1.0), 0.3)
+        at(sec + 0.5, S.snare(0.9), 0.3)
+        at(sec + 0.75, S.taiko(0.7, 1.05), 0.3)
+        at(sec + 0.875, S.tom(0.5, 1.2, 0.3), 0.3)
+        for e in range(8):
+            at(sec + e * 0.125, S.tick(0.45 if e % 2 else 0.7, 0.4 if e % 2 else -0.4), 0.05)
+    at(P_WALK, S.crash(0.9), 0.5)
+    at(P_WALK + 4, S.crash(0.9), 0.5)
+    # the company in the horns: its half-step, then down to the dark fifth
+    for sec, m, d in ((P_WALK, 62, 0.9), (P_WALK + 1.0, 63, 0.4), (P_WALK + 1.5, 62, 0.4), (P_WALK + 2.0, 63, 1.4),
+                      (P_WALK + 3.5, 65, 0.4), (P_WALK + 4.0, 62, 0.9), (P_WALK + 5.0, 57, 0.9)):
+        at(sec, S.brass([m - 12, m], d, 0.95, 0.04, 0.3, 900, 2800), 0.4)
+    at(P_WALK + 5.0, S.tremolo([69, 73, 76], 1.0, 0.5), 0.4)
+
+    # --- the aim and the charge -------------------------------------------
+    at(P_AIM, S.braam(38, 1.6, 0.9), 0.5)
+    at(P_AIM, S.taiko(1.0, 0.7, 1.3), 0.4)
+    at(P_AIM, S.strings_long([38, 45, 50], 1.0, 0.45, bright=900, attack=0.05), 0.4)
+    span = P_HUSH - P_CHARGE
+    at(P_CHARGE, whine(span, 50, 86, 1.0), 0.2)
+    at(P_CHARGE, S.riser(span, 1.1), 0.25)
+    at(P_CHARGE, S.choir([62, 69, 74], span, 0.4, 2.0, 0.05, "ah"), 0.5)
+    for k in range(6):
+        b = [62, 65, 69]
+        at(P_CHARGE + k * span / 6, S.tremolo([m + k for m in b], span / 6, 0.35 + 0.08 * k), 0.4)
+    # the snare roll closing in
+    sec = P_AIM + 0.5
+    gap = 0.25
+    while sec < P_HUSH - 0.03:
+        u = (sec - P_AIM) / (P_HUSH - P_AIM)
+        at(sec, S.snare(0.35 + 0.6 * u), 0.25)
+        sec += gap
+        gap = max(0.045, gap * 0.94)
+    for sec in np.arange(P_CHARGE, P_HUSH - 0.01, 0.5):
+        at(sec, S.sub(26, 0.4, 0.4 + 0.4 * (sec - P_CHARGE) / span), 0)
+        at(sec, S.taiko(0.5 + 0.3 * (sec - P_CHARGE) / span, 0.9), 0.3)
+
+    # --- it fires ---------------------------------------------------------
+    at(P_FIRE, S.boom(1.5), 0.5)
+    at(P_FIRE + 0.02, S.boom(1.2), 0.5)
+    at(P_FIRE, S.braam(38, 3.2, 1.3), 0.6)
+    at(P_FIRE, S.braam(26, 3.2, 0.8), 0.5)
+    at(P_FIRE, S.braam(50, 2.4, 0.7), 0.6)
+    at(P_FIRE, S.gong(1.3, 10.0), 0.7)
+    at(P_FIRE, S.crash(1.3), 0.7)
+    at(P_FIRE, S.taiko(1.3, 0.55, 1.8), 0.5)
+    at(P_FIRE, S.sub(26, 4.5, 1.3), 0)
+    at(P_FIRE, S.choir([50, 57, 62, 65, 69, 74], 2.4, 1.1, 0.03, 1.6, "ah"), 0.7)
+    at(P_FIRE, S.tremolo([74, 77, 81], 2.0, 0.6), 0.5)
+
+    # --- the smoke --------------------------------------------------------
+    at(P_FIRE + 2.0, S.strings_long([38, 39, 45], 8.5, 0.35, bright=520, attack=1.5, release=2.5), 0.7)
+    at(P_FIRE + 3.0, S.choir([50, 51], 6.5, 0.25, 2.5, 2.5, "oh"), 0.8)
+    for sec in (P_FIRE + 2.5, P_FIRE + 6.5):
+        at(sec, S.bell(38, 0.45, 7.0), 0.9)
+
+    mix = sum(T.dry[k] + S.reverb(T.wet[k], 3.4) for k in T.dry)
+    n = min(mix.shape[0], int((P_FIRE + 12.0) * SR))
+    x = S.hp(mix[:n].T, 28).T
+    g = 0.18 / max(1e-9, np.sqrt((x[: int(P_FIRE * SR)] ** 2).mean()))
+    x = np.tanh(x * g / 0.93) * 0.93
+    # the breath before it fires: nothing at all
+    a, b = int(P_HUSH * SR), int(P_FIRE * SR)
+    ramp = int(0.03 * SR)
+    x[a:a + ramp] *= np.linspace(1, 0, ramp)[:, None]
+    x[a + ramp:b] = 0.0
+    f = int(5.0 * SR)
+    x[-f:] *= (np.linspace(1, 0, f) ** 1.5)[:, None]
+    save("purge", x)
+
+
+CUES = {"arrive": arrive, "plink": plink, "laser": laser, "lift": lift, "dock": dock, "purge": purge}
 
 if __name__ == "__main__":
     for c in sys.argv[1:] or list(CUES):

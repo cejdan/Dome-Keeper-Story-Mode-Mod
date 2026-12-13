@@ -1,19 +1,19 @@
 extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 
-# Up the beam (#482, v2 #486): the keeper (every player's) hanging under the
-# last crate, from over the dome, through the cloud, up through the hatch in
-# the hauler's belly into the bay. The hatch shuts under them; they climb onto
-# the crate, and the belt takes it on toward the transfer, with them on it.
+# Up the beam (#482, v2 #486): every player's keeper hanging on to one of the
+# run's last minerals (#486 notes 2: no crate), from over the dome, through
+# the cloud, up through the hatch in the hauler's belly into the bay. The
+# hatch shuts under them; they let go, the minerals pile up on the doors with
+# the keepers on top, and the belt takes the heap on toward the transfer.
 # Art: art/tools/quota/ascent.py (asc_sky, asc_cloud, asc_belly, asc_bay).
 
 const BAY_FLOOR := 340.0             # the bay's floor in the column (bay picture y)
 const HULL := 64.0                   # the hull's thickness under it
 const DOCK_X := 320.0
 const HATCH_W := 90.0
-const CRATE := Vector2(30, 20)
-const START_Y := 1800.0              # the crate's middle at the start, in the column
+const START_Y := 1800.0              # the minerals they hold, at the start, in the column
 const RISE_S := 10.5
-const BELT_AT := 2.2                 # after the climb onto the crate
+const BELT_AT := 2.2                 # after the drop onto the heap
 const BELT_S := 4.2
 
 var sky
@@ -29,8 +29,10 @@ var beam: Node2D
 var gems: Gems
 var air: Motes
 var team: Array = []
-var crate_y: float = START_Y
-var crate_x: float = DOCK_X
+var rides: Gems                      # the mineral each keeper holds
+var heap: Heap
+var crate_y: float = START_Y         # the minerals they hold (the first row's)
+var crate_x: float = DOCK_X          # the heap on the belt
 var cam := Vector2.ZERO
 var step: String = "rise"            # rise, dock, belt, out
 var st: float = 0.0
@@ -65,7 +67,16 @@ func start() -> void:
 	world.add_child(gems)
 	folk = Node2D.new()
 	world.add_child(folk)
+	heap = Heap.new()
+	heap.make(mix, 2032, 34)
+	heap.fill = 0.0
+	folk.add_child(heap)
 	team = troupe(folk)
+	rides = Gems.new()
+	folk.add_child(rides)
+	var best: String = mix[-1][0]
+	for i in team.size():
+		rides.add(Vector2.ZERO, Vector2.ZERO, best)
 	fx = _Fx.new()
 	fx.s = self
 	world.add_child(fx)
@@ -84,13 +95,14 @@ func tick(delta: float) -> void:
 	match step:
 		"rise":
 			var u: float = clampf(t / RISE_S, 0.0, 1.0)
-			crate_y = lerpf(START_Y, BAY_FLOOR - CRATE.y / 2.0, 1.0 - pow(1.0 - u, 2.2))
+			crate_y = lerpf(START_Y, _ride_end(), 1.0 - pow(1.0 - u, 2.2))
 			if u >= 1.0:
 				_to("dock")
 				_Sfx.play("clang", -8.0, 0.6)
 				_Sfx.play("ship_door_close", -10.0, 0.8)
 		"dock":
 			doors = clampf(st / 0.9, 0.0, 1.0)
+			heap.fill = clampf((st - 0.5) / 0.7, 0.0, 1.0)
 			beam_a = maxf(0.0, beam_a - delta * 2.0)
 			if st > BELT_AT:
 				_to("belt")
@@ -139,7 +151,7 @@ func _rising(delta: float) -> void:
 
 
 func _place(delta: float) -> void:
-	var want := Vector2((640.0 - V.x) / 2.0, maxf(0.0, crate_y - V.y * 0.46))
+	var want := Vector2((640.0 - V.x) / 2.0, maxf(0.0, crate_y + 12.0 - V.y * 0.46))
 	if step != "rise":
 		want.y = 0.0
 	cam = want if delta <= 0.0 or step == "rise" else cam.lerp(want, 1.0 - exp(-delta * 2.0))
@@ -158,27 +170,43 @@ func _place(delta: float) -> void:
 	cloud_front.visible = cloud_front.position.y < V.y and cloud_front.position.y > -100.0
 
 
+# Where the first row holds its minerals once in the bay: their feet just
+# over the doors.
+func _ride_end() -> float:
+	var tall: float = 0.0
+	for p in team:
+		tall = maxf(tall, p.tall)
+	return BAY_FLOOR - 6.0 - 3.0 - tall
+
+
 func _team(delta: float) -> void:
-	var crate := Vector2(crate_x, crate_y)
+	heap.position = Vector2(round(crate_x), BAY_FLOOR)
 	for i in team.size():
 		var p = team[i]
-		var grip := Vector2(-CRATE.x / 2.0 + 4.0 + (i % 4) * ((CRATE.x - 8.0) / 3.0), CRATE.y / 2.0 + 16.0 + (i / 4) * 12.0)
-		var top := Vector2(-6.0 + (i % 3) * 6.0, -CRATE.y / 2.0 - (i / 3) * 3.0)
-		var at: Vector2 = crate + grip
+		var g: Dictionary = rides.gs[i]
+		var hold := Vector2(DOCK_X - 15.0 + (i % 4) * 10.0, crate_y - (i / 4) * 30.0) + Vector2(sin(clock * 1.3 + i) * 1.0, 0)
+		var at: Vector2 = hold + Vector2(0, 3.0 + p.tall)
 		if step in ["dock", "belt", "out"]:
-			var k: float = clampf(((st if step == "dock" else 9.0) - 0.5 - i * 0.12) / 0.7, 0.0, 1.0)
-			at = (crate + grip).lerp(crate + top, soft(k)) + Vector2(0, -sin(k * PI) * 18.0)
+			# they let go: the minerals drop onto the doors, the keepers onto the heap
+			var k: float = clampf(((st if step == "dock" else 9.0) - 0.3 - i * 0.1) / 0.6, 0.0, 1.0)
+			var x: float = crate_x - 12.0 + (i % 4) * 8.0 - (i / 4) * 4.0
+			var land := Vector2(x, BAY_FLOOR + heap.top_at(x - crate_x))
+			at = at.lerp(land, k * k) + Vector2(0, -sin(k * PI) * 6.0)
 			p.hover = 0.0 if k >= 1.0 else 1.0
+			g["p"] = hold.lerp(Vector2(hold.x, BAY_FLOOR - 3.0), k * k)
+			g["a"] = 1.0 - clampf((k - 0.8) / 0.2, 0.0, 1.0)
 		else:
-			at += Vector2(sin(clock * 1.3 + i) * 1.0, 0)
 			p.hover = 1.0
+			g["p"] = hold
+			g["a"] = 1.0
 		p.vel = Vector2(30, 0) if step == "belt" else Vector2(0, -20)
 		p.position = at.round()
 		p.tick(delta)
+	rides.queue_redraw()
 
 
 func _mouth(_who: String) -> Vector2:
-	return Vector2(crate_x, crate_y) - cam + Vector2(0, -44)
+	return Vector2(crate_x, crate_y) - cam + Vector2(0, -20)
 
 
 class _Beam extends Node2D:
@@ -212,16 +240,7 @@ class _Fx extends Node2D:
 	var s
 
 	func _draw() -> void:
-		# the crate
-		var r := Rect2(round(s.crate_x - s.CRATE.x / 2.0), round(s.crate_y - s.CRATE.y / 2.0), s.CRATE.x, s.CRATE.y)
-		draw_rect(r.grow(1), Color("05060a"))
-		draw_rect(r, Color("a8721c"))
-		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), Color("f2b632"))
-		draw_rect(Rect2(r.position + Vector2(0, r.size.y - 3), Vector2(r.size.x, 3)), Color("6b4512"))
-		for x in range(3, int(r.size.x) - 2, 4):
-			draw_rect(Rect2(r.position + Vector2(x, 4), Vector2(1, r.size.y - 8)), Color("6b4512"))
-		s.pixel_text(self, "2,031", r.position + Vector2(5, 7), Color("2e1d0e"))
-		# the hatch's doors, sliding shut under the crate
+		# the hatch's doors, sliding shut under them
 		var half: float = s.HATCH_W / 2.0
 		var w: float = half * s.doors
 		for side in [-1.0, 1.0]:

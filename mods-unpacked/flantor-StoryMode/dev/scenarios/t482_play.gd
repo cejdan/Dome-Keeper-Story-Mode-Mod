@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Plays Fill Quota's ending (#482, v2 #486) by real input, for the t482_* and
-# t486_* scenarios: the use key grabs the crate, right walks the station, the
+# t486_* scenarios: the use key grabs a mineral going up, right walks the station, the
 # use key at the console replays the logs and, once they have all come, closes
 # them; shoots every `every` seconds of a scene (every 0.2 s between `fine`'s
 # seconds). `watch` is the same for a player who doesn't lead: no keys but

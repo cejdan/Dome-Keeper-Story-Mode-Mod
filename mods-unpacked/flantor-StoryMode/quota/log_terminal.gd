@@ -33,7 +33,7 @@ var flare: float = 0.0               # an error just came in
 var clock: float = 0.0
 var mono: Font
 var fs: int = 20
-var live: bool = false               # no command: the system writing as it happens (after the drone)
+var live: bool = false               # no command: the system writing as it happens (after the robot)
 
 
 func setup(journey, ls: Array, live_: bool = false) -> void:

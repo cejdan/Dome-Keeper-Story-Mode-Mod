@@ -34,18 +34,19 @@ const MEMO: Array = [
 	["company", "QUOTA REACHED. EXTRACTION SEQUENCE INITIATED."],
 ]
 # The minerals going up the beam, as they go: [share of the minerals up, text].
-# The crate (the last of them) is still to come.
+# The last of them (the ones the keepers ride up on) are still to come.
 const EXTRACTION: Array = [
-	[0.25, "EXTRACTION 50%"],
-	[0.5, "EXTRACTION 60%"],
-	[0.75, "EXTRACTION 70%"],
+	[0.45, "EXTRACTION 80%"],
+	[0.72, "EXTRACTION 90%"],
+	[0.94, "EXTRACTION 95%"],
 ]
-# The last crate rising; the laser unfolds.
+# The last minerals rising slowly; the laser unfolds.
 const PREPARING: Array = [
 	["company", "PREPARING TO RECYCLE DOME."],
 ]
-# The crate (and the keeper) aboard, the dome burning below.
+# The last minerals (and the keepers) aboard, the dome burning below.
 const COMPLETE: Array = [
+	["company", "EXTRACTION 100%"],
 	["company", "EXTRACTION COMPLETE."],
 ]
 # The keeper sees the laser come round.
@@ -53,6 +54,9 @@ const PANIC: Array = [
 	["you", "Wait-!"],
 ]
 const GRAB_HINT := "Grab on"
+# The last of the run's minerals, rising slowly up the beam after the count:
+# one for each keeper to ride, and this many more.
+const LAST_EXTRA := 5
 
 # --- 2. the station (quota/scene_station.gd) --------------------------------------------
 const WALK_HINT := "Walk"
@@ -69,6 +73,25 @@ const NEXT_IS_PLAYER := true
 const TANK_NAMES: Dictionary = {"keeper1": "ENGINEER", "keeper2": "ASSESSOR", "keeper3": "INFILTRATOR", "keeper4": "BEASTMASTER"}
 # The lab's signs, over the doors.
 const SIGNS: Array = ["RECEIVING", "CLONING", "DEPLOYMENT", "BRIDGE"]
+# The keeper's words on the walk, said once each as the leader passes: [where
+# (station x: the belt's end 290, the first tank 430, the last 790, the
+# bridge 1040), who, text]. ALL DRAFT.
+const WALK_LINES: Array = [
+	[300.0, "you", "Hello?"],
+	[410.0, "you", "Is that... a keeper?"],
+	[770.0, "you", "That's me."],
+	[1060.0, "you", "Where is everyone?"],
+]
+
+# --- the cleanup robot (quota/scene_station.gd), once the logs close ----------------------
+# The keepers' words in the cage: [seconds after the logs close, who, text].
+# ALL DRAFT.
+const PURGE_LINES: Array = [
+	[0.7, "you", "What-?!"],
+	[3.0, "you", "Let me out!"],
+	[9.6, "you", "No... no, no, no."],
+	[16.3, "you", "Please-!"],
+]
 
 # --- 3. the logs, on the bridge (quota/log_terminal.gd) ---------------------------------
 # Oldest first. [day, "HHMMSS", level, text]: day "prev" is the last keeper's
@@ -86,7 +109,7 @@ const LOGS: Array = [
 	["quota", "054113", "ERROR", "{keeper} {me} signal not lost!"],
 	["quota", "054114", "INFO", "Cleanup Drone dispatched."],
 ]
-# After the drone, on black, in the same terminal: the last word, then the
+# After the robot, on black, in the same terminal: the last word, then the
 # pod drops. Empty: straight to the pod.
 const AFTER_LOGS: Array = [
 	["quota", "055208", "INFO", "{keeper} {me} signal lost."],
@@ -105,6 +128,7 @@ const LOG_LAST_WAIT_S := 2.6         # before the last line
 # --- the end ------------------------------------------------------------------------------
 # The leading player's own line words (two or more players) where they differ.
 const TEAM_LINES: Dictionary = {
+	"Let me out!": "Let us out!",
 }
 
 const TITLE := "Quota Fulfilled"
@@ -122,13 +146,21 @@ const GEMS_MAX := 480               # ... and at most
 const GRAB_WINDOW_S := 6.0          # the laser warms up; then the keeper grabs on anyway
 const CHARGE_S := 2.6               # grabbed: the laser's last charge, the keeper rising
 const FIRE_S := 2.4                 # the laser on the dome
-# The cleanup drone, from the logs closing (quota/scene_station.gd).
-const DRONE_ALARM_S := 1.6          # the room goes red, the music dies
-const DRONE_DOWN_S := 2.4           # out of the ceiling to over the keeper
-const DRONE_SCAN_S := 2.2           # its eye looks the keeper over
-const DRONE_CHARGE_S := 1.4
-const DRONE_ZAP_S := 1.3            # the beam on one keeper (each after the first 0.55 s later)
-const DRONE_AFTER_S := 3.2          # it rises away; the room, empty
+# The cleanup robot, seconds from the logs closing (quota/scene_station.gd).
+# The music's cue `purge` is cut to these (art/music/quota_score.py P_*):
+# change them there too.
+const PURGE_FIELD_S := 0.3          # the alarm; the field slams down round the keepers
+const PURGE_DROP_S := 6.0           # the ceiling opens over the far side of the bridge
+const PURGE_LAND_S := 6.5           # the robot lands
+const PURGE_EYE_S := 8.0            # its visor lights
+const PURGE_WALK_S := 9.0           # it comes, a step a second
+const PURGE_AIM_S := 15.0           # it stops, braces, its cannon unfolds
+const PURGE_CHARGE_S := 16.0
+const PURGE_HUSH_S := 19.0          # nothing: half a second of silence
+const PURGE_FIRE_S := 19.5          # the beam, through the field and every keeper
+const PURGE_BEAM_S := 2.0
+const PURGE_BLACK_S := 26.0         # the fade to black
+const PURGE_END_S := 28.0           # the last lines, on black
 const IDLE_WALK_S := 12.0           # the station: nobody walks, the keeper walks on
 const LOGS_IDLE_S := 14.0           # at the console that long: the logs play anyway
 const CLOSE_IDLE_S := 16.0          # the last line up that long: the logs close

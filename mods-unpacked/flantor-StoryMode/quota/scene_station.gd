@@ -3,8 +3,9 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 # The station (#486): aboard Deployment Satellite HS-01, walked left to
 # right. Nobody is left aboard; the machine runs on.
 #
-#   receiving  the crate comes in from the dock on the belt, the team on it,
-#              under the company's mining music from a broken speaker
+#   receiving  the last minerals come in from the dock on the belt, a heap
+#              with the team on it, under the company's mining music from a
+#              broken speaker
 #   cloning    four tanks, one of each keeper, built from the bottom up (the
 #              signs give how far: Quota.TANKS); what is built floats in the
 #              liquid, the rest is a hologram; each tank hums its keeper's own
@@ -15,11 +16,12 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 #              system console: the use key replays the most recent logs
 #              (quota/log_terminal.gd)
 #
-# Once the logs are closed: the alarm, the music dies, a hatch opens in the
-# ceiling and the cleanup drone comes down on its cable, looks the keepers
-# over, and its laser unmakes them one by one, top to bottom, the way the
-# tanks make them (clone.gdshader run backwards). It goes back up; the room
-# is empty. On black, the system writes the last lines (Quota.AFTER_LOGS).
+# The keeper says a few words on the walk (Quota.WALK_LINES). Once the logs
+# are closed: the cleanup robot (#486 notes 2; below, "the cleanup robot"):
+# the field round the keepers, the robot's drop, its advance, the beam that
+# unmakes them all, top to bottom, the way the tanks make them (clone.gdshader
+# run backwards), to its own music. On black, the system writes the last
+# lines (Quota.AFTER_LOGS).
 # Player one walks (online the leader's walk comes from quota_director.gd);
 # "logs" and "close" go to the other games. Art: art/tools/quota/station.py
 # (its constants are mirrored here).
@@ -46,9 +48,8 @@ const STAND_X := 1426.0                 # where the keeper stands to use it
 const PA := Vector2(232, 50)
 const DOCK := Vector2(44, 150)
 const BELT_TOP := 203.0
-const CRATE := Vector2(30, 20)
-const CRATE_FROM := 64.0
-const CRATE_TO := 252.0
+const HEAP_FROM := 64.0
+const HEAP_TO := 252.0
 const BELT_S := 3.4
 const SPEED := 50.0
 const POD := Vector2(40, 40)
@@ -74,16 +75,16 @@ var fx: Node2D
 var air: Motes
 var team: Array = []
 var tx: Array = []
-var hop: Array = []                     # each keeper's hop off the crate, 0..1
+var hop: Array = []                     # each keeper's hop off the heap, 0..1
 var apart: float = 16.0
 var tanks: Array = []                   # {"kind", "pct", "x", "group", "p", "mat", "back", "front", "h", "feet", "lift"}
-var step: String = "arrive"             # arrive, walk, logs, drone, after
+var step: String = "arrive"             # arrive, walk, logs, purge, after
 var st: float = 0.0
-var kx: float = CRATE_TO + 34.0
+var kx: float = HEAP_TO + 34.0
 var kv: float = 0.0
 var cam: float = 0.0
-var crate_x: float = CRATE_FROM
-var iris: float = 1.0                   # the dock's hatch closing behind the crate
+var crate_x: float = HEAP_FROM
+var iris: float = 1.0                   # the dock's hatch closing behind the heap
 var idle: float = 0.0
 var walked: float = 0.0
 var term = null                         # log_terminal.gd while open
@@ -93,14 +94,31 @@ var shake: float = 0.0
 # the deployment room, at rest
 var arm_x: float = PARK_X
 var claw_y: float = RAIL_Y + 10.0
-# the cleanup drone
-var drone: Node2D
-var lid: float = 0.0                    # the ceiling's hatch, open 0..1
+var heap: Heap                          # the last minerals, on the belt
+# the cleanup robot
+var robot: _Robot
+var field_node: _Field
+var purge_t: float = 0.0                # since the logs closed (the music's time)
+var cage := Vector2.ZERO                # the field's two walls, x
+var emit: float = 0.0                   # its emitters, down 0..1
+var field: float = 0.0                  # the field, on 0..1
+var hits: Array = []                    # where keepers hit it: {"p", "t"}
+var pk: Array = []                      # per keeper in the cage: {"v", "goal", "stun", "jy", "hop", "seed", "hit", "n"}
+var beam: float = 0.0                   # the robot's beam, 0..1
+var beam_reach: float = 0.0             # how far its front has gone, 0..1
+var wall_heat: float = 0.0              # the end wall where it hit
+var flash: float = 0.0                  # the screen going white
+var cracks: Array = []                  # where it landed: x
+var shot_zoom: int = 1
+var _shot_z_fit: int = 0
+var shot_on: String = "wide"
+var _shot_was: String = ""
+var tint: ColorRect                     # the alarm's red over the picture
+var white: ColorRect                    # the flashes
 var red: float = 0.0                    # the alarm's light
-var dead: Array = []                    # per keeper: {"g": CanvasGroup, "m": ShaderMaterial, "t": since hit, "x", "h"}
+var dead: Array = []                    # per keeper: {"i", "g": CanvasGroup, "m": ShaderMaterial, "t": since hit, "x", "h", "jy"}
 var scorch: Array = []                  # floor marks: x
 var after_term = null                   # the last lines, on black
-var close: bool = false                 # cut in close on the drone
 var rng := RandomNumberGenerator.new()
 var _said: Dictionary = {}              # one-shots of the deployment
 var _spark_t: float = 0.0
@@ -136,6 +154,9 @@ func start() -> void:
 	pod = _Layer.make("pod", V.x, false, PACT_ART)
 	world.add_child(pod)
 	pod.position = Vector2(CRADLE_X - POD.x / 2.0, GY - POD_FEET)
+	heap = Heap.new()
+	heap.make(run_mix(), 23114, 30)
+	world.add_child(heap)
 	folk = Node2D.new()
 	world.add_child(folk)
 	team = troupe(folk)
@@ -144,14 +165,27 @@ func start() -> void:
 		tx.append(crate_x)
 		hop.append(0.0)
 		team[i].hover = 0.0
-	drone = _Drone.new()
-	drone.s = self
-	drone.visible = false
-	world.add_child(drone)
+	robot = _Robot.new()
+	robot.s = self
+	robot.visible = false
+	world.add_child(robot)
+	field_node = _Field.new()
+	field_node.s = self
+	world.add_child(field_node)
 	fx = _Fx.new()
 	fx.s = self
 	world.add_child(fx)
-	air = motes(world, 500)
+	air = motes(world, 900)
+	tint = ColorRect.new()
+	tint.size = V
+	tint.color = Color(1.0, 0.08, 0.04, 0.0)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tint)
+	white = ColorRect.new()
+	white.size = V
+	white.color = Color(1, 1, 1, 0)
+	white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(white)
 	_music_in()
 	_Sfx.play("q_servo", -20.0, 0.7)
 	mark("arrive")
@@ -275,8 +309,8 @@ func tick(delta: float) -> void:
 			_walk(delta)
 		"logs":
 			_logs(delta)
-		"drone":
-			_drone(delta)
+		"purge":
+			_purge(delta)
 		"after":
 			_after(delta)
 	_clones(delta)
@@ -286,6 +320,16 @@ func tick(delta: float) -> void:
 	under.queue_redraw()
 	over_.queue_redraw()
 	fx.queue_redraw()
+	field_node.queue_redraw()
+	robot.queue_redraw()
+	for hh: Dictionary in hits:
+		hh["t"] += delta
+	hits = hits.filter(func(hh): return hh["t"] < 0.4)
+	flash = move_toward(flash, 0.0, delta * 1.4)
+	white.color.a = clampf(flash, 0.0, 1.0)
+	var pulse: float = 0.55 + 0.45 * sin(clock * 5.0)
+	var hush: bool = step == "purge" and purge_t >= Quota.PURGE_HUSH_S and purge_t < Quota.PURGE_FIRE_S
+	tint.color = Color(0, 0, 0, 0.45) if hush else Color(1.0, 0.08, 0.04, 0.14 * red * pulse)
 
 
 func _to(s: String) -> void:
@@ -297,7 +341,7 @@ func _to(s: String) -> void:
 # --- receiving -------------------------------------------------------------------------------
 
 func _arrive(delta: float) -> void:
-	crate_x = lerpf(CRATE_FROM, CRATE_TO, soft(clampf(st / BELT_S, 0.0, 1.0)))
+	crate_x = lerpf(HEAP_FROM, HEAP_TO, soft(clampf(st / BELT_S, 0.0, 1.0)))
 	iris = clampf(1.0 - st / 1.4, 0.0, 1.0)
 	if st >= BELT_S and not _said.has("stop"):
 		_said["stop"] = true
@@ -305,7 +349,7 @@ func _arrive(delta: float) -> void:
 	for i in team.size():
 		hop[i] = clampf((st - BELT_S - 0.3 - i * 0.14) / 0.55, 0.0, 1.0)
 	if st > BELT_S + 0.95 + team.size() * 0.14:
-		kx = CRATE_TO + 34.0
+		kx = HEAP_TO + 34.0
 		_to("walk")
 
 
@@ -322,7 +366,7 @@ func _walk(delta: float) -> void:
 	var x0: float = kx
 	if j.leader:
 		kv = move_toward(kv, d * SPEED, 200.0 * delta)
-		kx = clampf(kx + kv * delta, CRATE_TO + 24.0, STAND_X)
+		kx = clampf(kx + kv * delta, HEAP_TO + 24.0, STAND_X)
 	elif j.led_x >= 0.0:
 		kx = lerpf(kx, j.led_x, 1.0 - exp(-delta * 9.0))
 		kv = lerpf(kv, clampf((kx - x0) / maxf(delta, 0.001), -SPEED, SPEED), 1.0 - exp(-delta * 10.0))
@@ -350,6 +394,13 @@ func _walk(delta: float) -> void:
 	if not _said.has("bridge") and kx > WIN.position.x:
 		_said["bridge"] = true
 		mark("bridge")
+	# what the keeper says on the way
+	for k in Quota.WALK_LINES.size():
+		var l: Array = Quota.WALK_LINES[k]
+		if not _said.has("wl%d" % k) and kx > float(l[0]):
+			_said["wl%d" % k] = true
+			if not j.speaking():
+				j.say([[l[1], l[2]]], _mouth)
 
 
 func wants_tap() -> bool:
@@ -420,128 +471,400 @@ func _close_logs() -> void:
 	if term != null:
 		term.close()
 	j.lead("close")
-	_to("drone")
 	_said.clear()
 	_said["bridge"] = true
+	_purge_start()
 
 
-# --- the cleanup drone ------------------------------------------------------------------------
+# --- the cleanup robot (#486 notes 2) ---------------------------------------------------
+#
+# The logs close: the alarm, and a field slams down round the keepers at the
+# console. They run, throw themselves at it, beat on it. The ceiling opens at
+# the far side of the bridge and the robot drops in, lands, its visor lights;
+# it comes a step a second while they back into the corner and the leader
+# goes at the field again. It braces, its cannon unfolds and charges, half a
+# second of nothing, and its beam goes through the field and every keeper at
+# once. Smoke; it powers down. All on Quota.PURGE_* and the music's `purge`
+# cue, which keeps the time.
 
-const HATCH_X := 1398.0                 # the ceiling's hatch, over the keepers
 const CEIL_Y := 14.0
-const HANG := Vector2(1398, 124)        # where the drone hangs to look and shoot
+const CAGE_R := 1482.0                  # the field's far wall, before the end wall
+const ROBOT_H := 78.0                   # its height (_Robot: 58 at K 1.35)
+
+# The shots: [from (s), zoom, what]. Cut, not panned: whole-pixel zooms.
+const SHOTS: Array = [
+	[0.0, 3, "cage"], [2.4, 2, "cage"], [4.3, 3, "lead"], [6.0, 2, "two"], [7.4, 3, "head"],
+	[9.0, 2, "two"], [11.8, 3, "huddle"], [13.3, 2, "two"], [15.0, 3, "robot"], [16.7, 3, "huddle"],
+	[17.9, 4, "muzzle"], [19.0, 2, "two"], [23.0, 3, "cage"], [24.6, 1, "wide"],
+]
 
 
-func _drone(delta: float) -> void:
+func _purge_start() -> void:
+	_to("purge")
+	purge_t = 0.0
+	var lo: float = INF
+	for x: float in tx:
+		lo = minf(lo, x)
+	cage = Vector2(minf(lo - 26.0, CAGE_R - 64.0), CAGE_R)
+	var stop: float = cage.x - 58.0
+	robot.at = Vector2(stop - 84.0, -ROBOT_H - 30.0)
+	robot.stop_x = stop
+	robot.from_x = robot.at.x
+	robot.target = Vector2(CAGE_R - 10.0, GY - 7.0)   # into the huddle in the far corner, down to the floor
+	for i in team.size():
+		pk.append({"v": 0.0, "goal": -1.0, "stun": 0.0, "jy": 0.0, "hop": 0.0, "seed": 37.0 * i + 11.0, "hit": 0.0, "n": 0})
+	var m = j.music
+	if m.has_method("vplay"):
+		m.vtape("pa", 1.2)
+		for i in tanks.size():
+			m.vstop("tank%d" % i, 0.8)
+	m.play("purge", 0.0, 0.0, 0.3)
+	_Sfx.play("q_alarm", 2.0, 0.8)
+	mark("purge")
+
+
+func _purge(delta: float) -> void:
 	if term != null:
 		term.tick(delta)
 		if term.gone():
 			term.queue_free()
 			term = null
-	var t_down: float = Quota.DRONE_ALARM_S
-	var t_scan: float = t_down + 0.5 + Quota.DRONE_DOWN_S
-	var t_charge: float = t_scan + Quota.DRONE_SCAN_S
-	var t_fire: float = t_charge + Quota.DRONE_CHARGE_S
-	var n: int = team.size()
-	var t_done: float = t_fire + Quota.DRONE_ZAP_S + 0.55 * (n - 1)
-	# the alarm; the music dies
-	red = move_toward(red, 1.0 if st < t_fire + Quota.DRONE_ZAP_S else 0.35, delta * 1.5)
-	if _once("alarm", 0.35):
-		_Sfx.play("q_alarm", 2.0, 0.8)
-		mark("alarm")
-		var m = j.music
-		if m.has_method("vplay"):
-			m.vtape("pa", 2.2)
-			for i in tanks.size():
-				m.vstop("tank%d" % i, 1.6)
-	if _once("alarm2", 1.15):
-		_Sfx.play("q_alarm", 2.0, 0.8)
-	# the hatch, and down it comes on its cable
-	if st > t_down:
-		lid = move_toward(lid, 1.0, delta * 2.5)
-		if _once("hatch", t_down):
-			_Sfx.play("q_drone", -12.0, 0.8)
-	if st > t_down + 0.5:
-		drone.visible = true
-		var u: float = clampf((st - t_down - 0.5) / Quota.DRONE_DOWN_S, 0.0, 1.0)
-		# falls fast, brakes, bobs once on the cable
-		var e: float = 1.0 - pow(1.0 - u, 3.0)
-		var bob: float = sin(clampf((u - 0.7) / 0.3, 0.0, 1.0) * PI) * 4.0
-		drone.at = Vector2(HANG.x, lerpf(CEIL_Y - 10.0, HANG.y, e) + bob)
-		if _once("down", t_down + 0.5):
-			_Sfx.play("q_servo", -16.0, 1.4)
-			mark("drone")
-	# cut in close as it comes to a stop; it looks them over
-	if _once("close", t_scan - 0.35):
-		close = true
-		mark("close")
-	drone.look = _aim(0)
-	if st > t_scan and st < t_charge:
-		drone.scan = (st - t_scan) / Quota.DRONE_SCAN_S
-		if _once("scan", t_scan) or _once("scan2", t_scan + Quota.DRONE_SCAN_S * 0.5):
-			_Sfx.play("pact_beep", -14.0, 0.7)
+	# the music keeps the time (and it is the same on every game)
+	purge_t += delta
+	if j.music.cue == "purge":
+		var a: float = j.music.at()
+		if a >= 0.0 and absf(a - purge_t) > 0.12:
+			purge_t = a
+	var t_: float = purge_t
+	var Q = Quota
+	for l: Array in Q.PURGE_LINES:
+		if _once("line_%s" % l[0], l[0]):
+			j.say([[l[1], l[2]]], _mouth)
+	# the alarm, and the field slamming down
+	red = move_toward(red, 0.0 if t_ >= Q.PURGE_HUSH_S and t_ < Q.PURGE_FIRE_S else 1.0, delta * (8.0 if t_ < Q.PURGE_FIRE_S else 0.5))
+	if _once("alarm2", 1.1) or _once("alarm3", 2.9):
+		_Sfx.play("q_alarm", 0.0, 0.8)
+	emit = clampf(t_ / Q.PURGE_FIELD_S, 0.0, 1.0)
+	if t_ >= Q.PURGE_FIELD_S and t_ < Q.PURGE_FIRE_S:
+		field = move_toward(field, 1.0, delta * 8.0)
+	if _once("field", Q.PURGE_FIELD_S):
+		_Sfx.play("seal_strain", -4.0, 1.4)
+		_Sfx.play("seal_zap", -2.0, 0.7)
+		shake = 3.0
+		flash = 0.35
+		mark("field")
+	_robot(t_, delta)
+	_keepers_in_cage(t_, delta)
+	# the beam
+	if t_ >= Q.PURGE_FIRE_S:
+		var u: float = t_ - Q.PURGE_FIRE_S
+		beam_reach = clampf(u / 0.12, 0.0, 1.0)
+		beam = 1.0 if u < Q.PURGE_BEAM_S else clampf(1.0 - (u - Q.PURGE_BEAM_S) / 0.5, 0.0, 1.0)
+		if _once("fire", Q.PURGE_FIRE_S):
+			_fire()
+		if u < Q.PURGE_BEAM_S:
+			shake = maxf(shake, 3.0 + 3.0 * (1.0 - u / Q.PURGE_BEAM_S))
+			# the end wall taking it
+			var hit: Vector2 = robot.beam_end()
+			for k in 3:
+				var a2: float = PI + rng.randf_range(-1.2, 1.2)
+				air.add(hit + Vector2(0, rng.randf_range(-8, 8)), Vector2(cos(a2), sin(a2)) * rng.randf_range(40, 160), rng.randf_range(0.3, 0.8), 1.0, [Color("fff4e0"), Color("ffb070"), Color("ff6a3c")][rng.randi() % 3])
+		wall_heat = maxf(wall_heat, beam)
+	wall_heat = move_toward(wall_heat, 0.25 if t_ > Q.PURGE_FIRE_S else 0.0, delta * 0.12)
+	_dead(delta)
+	# the smoke
+	if t_ > Q.PURGE_FIRE_S + 0.3 and rng.randf() < delta * 16.0:
+		air.add(Vector2(rng.randf_range(cage.x, cage.y), GY - rng.randf_range(2, 30)), Vector2(rng.randf_range(-4, 6), -rng.randf_range(6, 16)), rng.randf_range(2.5, 4.5), rng.randf_range(2.0, 4.0), Color(0.2, 0.18, 0.2, 0.5))
+	if _once("black", Q.PURGE_BLACK_S):
+		j.fade(1.0, 1.8)
+		mark("black")
+	if t_ >= Q.PURGE_END_S:
+		_to("after")
+	_shot(t_)
+	robot.queue_redraw()
+
+
+func _shot(t_: float) -> void:
+	for s_: Array in SHOTS:
+		if t_ >= float(s_[0]):
+			shot_zoom = int(s_[1])
+			shot_on = s_[2]
+	if shot_on == "two":
+		# both in it, the robot's back to the end wall: wider if a big team's cell needs it
+		# (fitted where it stands as the shot opens, so a shot never jumps)
+		if shot_on != _shot_was or _shot_z_fit == 0:
+			var z: int = shot_zoom
+			while z > 1 and CAGE_R + 12.0 - (robot.at.x - 34.0) > V.x / z:
+				z -= 1
+			_shot_z_fit = z
+		shot_zoom = _shot_z_fit
 	else:
-		drone.scan = -1.0
-	if _once("scanned", t_scan + Quota.DRONE_SCAN_S * 0.2):
-		mark("scan")
+		_shot_z_fit = 0
+	if shot_on != _shot_was:
+		_shot_was = shot_on
+		mark("shot_" + shot_on)
+
+
+# Where a shot looks.
+func _shot_at(what: String) -> Vector2:
+	match what:
+		"cage":
+			return Vector2((cage.x + cage.y) / 2.0, GY - 34.0)
+		"two":
+			return Vector2((robot.at.x - 34.0 + CAGE_R + 12.0) / 2.0, GY - 52.0)
+		"lead":
+			return Vector2(tx[0] - 6.0, GY - 30.0) if not tx.is_empty() else Vector2(cage.x, GY - 30.0)
+		"head":
+			return Vector2(robot.at.x + 10.0, GY - ROBOT_H + 12.0)
+		"robot":
+			return Vector2(robot.at.x + 14.0, GY - ROBOT_H * 0.5)
+		"muzzle":
+			return robot.muzzle() + Vector2(-4, 0)
+		"huddle":
+			var lo: float = INF
+			for x: float in tx:
+				lo = minf(lo, x)
+			return Vector2((lo + CAGE_R) / 2.0, GY - 26.0)
+	return Vector2(W - V.x / 2.0, V.y / 2.0)
+
+
+# --- the robot ---------------------------------------------------------------------------
+
+func _robot(t_: float, delta: float) -> void:
+	var Q = Quota
+	# the ceiling opens over the far side of the bridge
+	if t_ > Q.PURGE_DROP_S - 0.5:
+		robot.lid = move_toward(robot.lid, 1.0 if t_ < Q.PURGE_EYE_S + 1.0 else 0.0, delta * 3.0)
+		if _once("hatch", Q.PURGE_DROP_S - 0.5):
+			_Sfx.play("ship_door_open", -6.0, 0.6)
+			_Sfx.play("q_drone", -8.0, 0.6)
+	robot.visible = t_ > Q.PURGE_DROP_S
+	# it drops, hits the floor, crouched from the fall; rises
+	if t_ < Q.PURGE_LAND_S:
+		var u: float = clampf((t_ - Q.PURGE_DROP_S) / (Q.PURGE_LAND_S - Q.PURGE_DROP_S), 0.0, 1.0)
+		robot.at.y = lerpf(-30.0, GY, u * u)
+		robot.crouch = 0.0
+	else:
+		robot.at.y = GY
+		if t_ < Q.PURGE_WALK_S:
+			robot.crouch = 1.0 - soft(clampf((t_ - Q.PURGE_LAND_S - 0.5) / 1.0, 0.0, 1.0))
+	if _once("land", Q.PURGE_LAND_S):
+		_landed()
+	# its visor lights
+	robot.visor = clampf((t_ - Q.PURGE_EYE_S) / 0.35, 0.0, 1.0) * (1.0 if t_ < Q.PURGE_FIRE_S + 4.0 else 0.35)
+	robot.flare = clampf(1.0 - (t_ - Q.PURGE_EYE_S) / 0.8, 0.0, 1.0) if t_ >= Q.PURGE_EYE_S else 0.0
+	if _once("eye", Q.PURGE_EYE_S):
+		_Sfx.play("q_charge", -6.0, 0.55)
+		_Sfx.play("open", -10.0, 0.7)
+		mark("eye")
+	# a step a second
+	if t_ >= Q.PURGE_WALK_S and t_ < Q.PURGE_AIM_S:
+		var n: int = int(Q.PURGE_AIM_S - Q.PURGE_WALK_S)
+		var k: float = (t_ - Q.PURGE_WALK_S)
+		var i: int = int(k)
+		var f: float = k - i
+		var stride: float = (robot.stop_x - robot.from_x) / n
+		robot.at.x = robot.from_x + stride * (i + soft(clampf(f / 0.6, 0.0, 1.0)))
+		robot.lift = sin(clampf(f / 0.6, 0.0, 1.0) * PI)
+		robot.leg = i % 2
+		robot.crouch = 0.12 * robot.lift
+		if _once("step%d" % i, Q.PURGE_WALK_S + i + 0.6):
+			_stomp()
+		if _once("walk", Q.PURGE_WALK_S):
+			mark("walk")
+	elif t_ >= Q.PURGE_AIM_S:
+		robot.at.x = robot.stop_x - robot.recoil
+		robot.lift = 0.0
+		# braced, the cannon unfolding, then folding away when it is done
+		robot.crouch = move_toward(robot.crouch, 0.35 if t_ < Q.PURGE_FIRE_S + 3.0 else 0.0, delta * 1.2)
+		robot.cannon = clampf((t_ - Q.PURGE_AIM_S - 0.2) / 0.8, 0.0, 1.0) if t_ < Q.PURGE_FIRE_S + 3.5 else maxf(0.0, robot.cannon - delta * 1.2)
+		if _once("aim", Q.PURGE_AIM_S):
+			_Sfx.play("q_servo", -6.0, 0.8)
+			_Sfx.play("seal_strain", -10.0, 0.7)
+			mark("aim")
+		if _once("clunk", Q.PURGE_AIM_S + 1.0):
+			_Sfx.play("clang", -6.0, 0.55)
+			shake = 1.5
 	# the charge
-	if st > t_charge and st < t_fire:
-		drone.charge = (st - t_charge) / Quota.DRONE_CHARGE_S
-		if _once("charge", t_charge):
-			_Sfx.play("q_charge", -14.0, 0.9)
-		if rng.randf() < delta * 50.0:
+	if t_ >= Q.PURGE_CHARGE_S and t_ < Q.PURGE_FIRE_S:
+		robot.charge = clampf((t_ - Q.PURGE_CHARGE_S) / (Q.PURGE_HUSH_S - Q.PURGE_CHARGE_S), 0.0, 1.0)
+		if _once("charge", Q.PURGE_CHARGE_S):
+			_Sfx.play("q_charge", -4.0, 0.8)
+			_Sfx.play("seal_strain", -6.0, 0.9)
+		if t_ < Q.PURGE_HUSH_S and rng.randf() < delta * 60.0 * robot.charge:
+			# the air pulled into the muzzle
 			var a: float = rng.randf() * TAU
-			var eye: Vector2 = drone.eye()
-			air.add(eye + Vector2(cos(a), sin(a)) * rng.randf_range(10, 18), -Vector2(cos(a), sin(a)) * rng.randf_range(16, 30), 0.4, 1.0, [Color("ff5a3c"), Color("ffd0a0")][rng.randi() % 2])
-	# the beam: each keeper in turn, nearest the console first
-	drone.firing = -1
+			var mz: Vector2 = robot.muzzle()
+			var r: float = rng.randf_range(16, 40)
+			air.add(mz + Vector2(cos(a), sin(a)) * r, -Vector2(cos(a), sin(a)) * r * 2.2, 0.45, 1.0, [Color("ff5a3c"), Color("ffd0a0"), Color("fff4e0")][rng.randi() % 3])
+		if t_ < Q.PURGE_HUSH_S:
+			shake = maxf(shake, robot.charge * 1.2)
+	elif t_ >= Q.PURGE_FIRE_S:
+		robot.charge = beam
+	robot.recoil = move_toward(robot.recoil, 0.0, delta * 3.0)
+	if t_ > Q.PURGE_FIRE_S + 2.6 and rng.randf() < delta * 10.0:
+		# it vents
+		air.add(robot.muzzle() + Vector2(-2, -2), Vector2(rng.randf_range(-4, 4), -rng.randf_range(10, 22)), rng.randf_range(1.0, 2.0), rng.randf_range(2.0, 3.0), Color(0.7, 0.7, 0.75, 0.35))
+	robot.clock = clock
+
+
+func _landed() -> void:
+	shake = 9.0
+	flash = 0.25
+	_Sfx.play("ship_land", -2.0, 0.6)
+	_Sfx.play("boom", -2.0, 0.5)
+	_Sfx.play("drop", -4.0, 0.45)
+	cracks.append(robot.at.x)
+	for i in 70:
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		air.add(Vector2(robot.at.x + side * rng.randf_range(6, 20), GY - rng.randf_range(0, 4)), Vector2(side * rng.randf_range(40, 160), -rng.randf_range(4, 50)), rng.randf_range(0.5, 1.4), [1.0, 2.0][rng.randi() % 2], [Color(0.55, 0.55, 0.62, 0.7), Color("ffd08a"), Color(0.4, 0.4, 0.46, 0.6)][rng.randi() % 3])
+	# every keeper flinches
+	for d: Dictionary in pk:
+		d["hop"] = 0.001
+	mark("land")
+
+
+func _stomp() -> void:
+	shake = maxf(shake, 3.0)
+	_Sfx.play("drop", -6.0, 0.4)
+	_Sfx.play("q_servo", -18.0, 1.6)
+	var fx_: float = robot.at.x + (8.0 if robot.leg == 1 else -6.0)
+	for i in 10:
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		air.add(Vector2(fx_ + side * rng.randf_range(2, 8), GY - 1.0), Vector2(side * rng.randf_range(20, 60), -rng.randf_range(2, 14)), rng.randf_range(0.4, 0.9), 1.0, Color(0.55, 0.55, 0.62, 0.6))
+
+
+func _fire() -> void:
+	flash = 1.0
+	shake = 7.0
+	field = 0.0
+	robot.recoil = 7.0
+	_Sfx.play("q_laser", 2.0, 0.6)
+	_Sfx.play("q_blast", 0.0, 0.7)
+	_Sfx.play("q_laser_hum", -2.0, 0.5)
+	_Sfx.play("seal_shatter", -2.0, 0.8)
+	# the field's near wall, in pieces
+	for i in 60:
+		air.add(Vector2(cage.x + rng.randf_range(-2, 2), rng.randf_range(CEIL_Y, GY)), Vector2(rng.randf_range(20, 180), rng.randf_range(-60, 60)), rng.randf_range(0.3, 0.9), 1.0, [Color("7fe0ff"), Color("e8fff6"), Color("3aa8ff")][rng.randi() % 3])
+	mark("fire")
+
+
+# --- the keepers in the cage -------------------------------------------------------------
+
+func _keepers_in_cage(t_: float, delta: float) -> void:
+	var Q = Quota
+	var lo: float = cage.x + 6.0
+	var hi: float = cage.y - 6.0
+	var n: int = team.size()
 	for i in n:
-		var t0: float = t_fire + 0.55 * i
-		if st >= t0 and st < t0 + Quota.DRONE_ZAP_S:
-			drone.firing = i
-			drone.charge = 1.0
-		if _once("zap%d" % i, t0):
-			_unmake(i)
+		var d: Dictionary = pk[i]
+		if i < dead.size() and _is_dead(i):
+			continue
+		var x: float = tx[i]
+		var v: float = d["v"]
+		var sd: float = d["seed"]
+		d["stun"] = maxf(0.0, d["stun"] - delta)
+		var want: float = -1.0
+		var speed: float = 80.0 + fposmod(sd * 7.3, 20.0)
+		var pound: bool = false
+		if t_ < Q.PURGE_FIELD_S + 0.25:
+			want = x
+		elif t_ < Q.PURGE_LAND_S:
+			# run for it: a wall, mostly the other one next; the leader beats on the near one
+			if i == 0 and t_ > 4.2:
+				want = cage.x - 4.0
+				pound = true
+			else:
+				if d["goal"] < 0.0:
+					d["n"] += 1
+					var near_lo: bool = x < (lo + hi) / 2.0
+					var away: bool = (int(sd) + int(d["n"])) % 3 != 0
+					d["goal"] = (cage.y + 4.0 if near_lo else cage.x - 4.0) if away else (cage.x - 4.0 if near_lo else cage.y + 4.0)
+				want = d["goal"]
+		else:
+			# back into the corner, the leader in front; then the leader goes at it again
+			var rank: int = n - 1 - i
+			want = hi - rank * (8.0 if n > 4 else 11.0)
+			speed = 40.0
+			if i == 0 and t_ > 10.4 and t_ < 13.8:
+				want = cage.x - 4.0
+				pound = true
+				speed = 95.0
+			if i == 0 and _once("thrown", 13.8) and tx[0] < lo + 14.0:
+				_zap(Vector2(cage.x, GY - 10.0), 1.0)
+				d["v"] = 160.0
+				v = 160.0
+				d["stun"] = 0.6
+				d["hop"] = 0.001
+		if d["stun"] <= 0.0:
+			var dir: float = signf(want - x)
+			v = move_toward(v, dir * speed if absf(want - x) > 2.0 else 0.0, 600.0 * delta)
+		else:
+			v = move_toward(v, 0.0, 300.0 * delta)
+		x += v * delta
+		# the field throws back whoever touches it
+		if field > 0.5 and (x <= lo or x >= hi):
+			var wall: float = cage.x if x <= lo else cage.y
+			x = clampf(x, lo, hi)
+			d["goal"] = -1.0
+			if d["hit"] <= 0.0:
+				d["hit"] = 0.32 if pound else 0.5
+				_zap(Vector2(wall, GY - 9.0 - fposmod(sd * 3.1 + t_ * 13.0, 8.0)), 0.6 if pound else 0.8)
+				v = -signf(v) * (70.0 if not pound else 45.0)
+				d["stun"] = 0.22 if pound else 0.4
+		x = clampf(x, lo, hi)
+		d["hit"] = maxf(0.0, d["hit"] - delta)
+		d["v"] = v
+		tx[i] = x
+		# hops: the field coming down, the landing, the throw
+		if d["hop"] > 0.0:
+			d["hop"] += delta
+			d["jy"] = -sin(clampf(d["hop"] / 0.35, 0.0, 1.0) * PI) * 7.0
+			if d["hop"] > 0.35:
+				d["hop"] = 0.0
+				d["jy"] = 0.0
+		if _once("flinch%d" % i, Q.PURGE_FIELD_S + 0.05 * i):
+			d["hop"] = 0.001
+
+
+func _is_dead(i: int) -> bool:
+	for dd: Dictionary in dead:
+		if dd["i"] == i:
+			return true
+	return false
+
+
+# Somebody hits the field: it lights where they touched, sparks, a crackle.
+func _zap(at: Vector2, k: float) -> void:
+	hits.append({"p": at, "t": 0.0})
+	for n in int(10 * k) + 4:
+		var a: float = rng.randf() * TAU
+		air.add(at, Vector2(cos(a), sin(a)) * rng.randf_range(20, 70) * k, rng.randf_range(0.15, 0.4), 1.0, [Color("7fe0ff"), Color("e8fff6")][rng.randi() % 2])
+	_Sfx.play("seal_zap", -10.0 + 6.0 * k, rng.randf_range(0.9, 1.2))
+	shake = maxf(shake, 1.2 * k)
+
+
+# The beam's front reaching each keeper: unmade, top to bottom, fast.
+func _dead(delta: float) -> void:
+	if beam_reach > 0.0:
+		var mz: Vector2 = robot.muzzle()
+		var front: float = lerpf(mz.x, robot.beam_end().x, beam_reach)
+		for i in team.size():
+			if not _is_dead(i) and front >= tx[i] - 4.0:
+				_unmake(i)
 	for d: Dictionary in dead:
 		d["t"] += delta
-		var k: float = clampf(d["t"] / (Quota.DRONE_ZAP_S * 0.85), 0.0, 1.0)
-		var top: float = GY - float(d["h"]) - 1.0
+		var k: float = clampf(d["t"] / 0.45, 0.0, 1.0)
+		var top: float = GY - float(d["h"]) - 1.0 + float(d["jy"])
 		d["cut"] = lerpf(top, GY + 1.0, k * k * (3.0 - 2.0 * k))
-		# the shader counts in the view's pixels: through the close shot's scale
 		d["m"].set_shader_parameter("cut", round(world.position.y + d["cut"] * world.scale.y))
 		d["m"].set_shader_parameter("clock", clock)
-		# the outline of what was there lingers, then goes
-		d["m"].set_shader_parameter("ghost", clampf(1.0 - (d["t"] - Quota.DRONE_ZAP_S) / 1.4, 0.0, 1.0) * 0.8)
-		if k < 1.0 and rng.randf() < delta * 70.0:
-			air.add(Vector2(d["x"] + rng.randf_range(-6, 6), d["cut"]), Vector2(rng.randf_range(-24, 24), -rng.randf_range(10, 40)), rng.randf_range(0.4, 1.1), 1.0, [Color("ffd08a"), Color("ff7a40"), Color("fff4e0")][rng.randi() % 3])
-		if d["t"] > Quota.DRONE_ZAP_S and rng.randf() < delta * 6.0:
+		d["m"].set_shader_parameter("ghost", clampf(1.0 - (d["t"] - 1.2) / 2.2, 0.0, 1.0) * 0.8)
+		if k < 1.0:
+			for n in 3:
+				air.add(Vector2(d["x"] + rng.randf_range(-6, 6), d["cut"] + rng.randf_range(-3, 3)), Vector2(rng.randf_range(60, 200), rng.randf_range(-40, 20)), rng.randf_range(0.4, 1.2), 1.0, [Color("ffd08a"), Color("ff7a40"), Color("fff4e0")][rng.randi() % 3])
+		if d["t"] > 0.6 and rng.randf() < delta * 5.0:
 			air.add(Vector2(d["x"] + rng.randf_range(-5, 5), GY - 2.0), Vector2(rng.randf_range(-3, 3), -rng.randf_range(6, 14)), rng.randf_range(1.2, 2.2), 1.0, Color(0.55, 0.55, 0.6, 0.5))
-	if drone.firing >= 0:
-		drone.charge = 1.0
-	elif st >= t_fire:
-		drone.charge = move_toward(drone.charge, 0.0, delta * 2.0)
-	# it goes back up; the room, empty
-	if st > t_done + 0.8:
-		var u2: float = clampf((st - t_done - 0.8) / 1.8, 0.0, 1.0)
-		drone.at.y = lerpf(HANG.y, CEIL_Y - 12.0, u2 * u2)
-		if _once("up", t_done + 0.8):
-			_Sfx.play("q_servo", -18.0, 1.2)
-			mark("gone")
-		if u2 >= 1.0:
-			drone.visible = false
-			lid = move_toward(lid, 0.0, delta * 2.0)
-	if _once("black", t_done + Quota.DRONE_AFTER_S):
-		j.fade(1.0, 1.8)
-	if st > t_done + Quota.DRONE_AFTER_S + 2.0:
-		_to("after")
-	drone.queue_redraw()
-
-
-# Where the drone aims at keeper `i`: its chest.
-func _aim(i: int) -> Vector2:
-	if i >= team.size():
-		return Vector2(STAND_X, GY - 10.0)
-	return Vector2(round(tx[i]), GY - 10.0)
 
 
 # Keeper `i` hit: from now on drawn through the clone shader, its line coming
@@ -556,18 +879,24 @@ func _unmake(i: int) -> void:
 	m.set_shader_parameter("view_w", V.x)
 	m.set_shader_parameter("wet", 0.0)
 	m.set_shader_parameter("seed", 9.0 + i)
-	m.set_shader_parameter("line_col", Color("ffe2b0"))
+	m.set_shader_parameter("line_col", Color("fff4e0"))
 	m.set_shader_parameter("holo", Color("ff8a5c"))
 	m.set_shader_parameter("cut", round(world.position.y + (GY - p.tall - 1.0) * world.scale.y))
 	g.material = m
 	folk.add_child(g)
 	p.reparent(g)
-	dead.append({"g": g, "m": m, "t": 0.0, "x": tx[i], "h": p.tall, "cut": GY - p.tall})
+	var jy: float = pk[i]["jy"] if i < pk.size() else 0.0
+	dead.append({"i": i, "g": g, "m": m, "t": 0.0, "x": tx[i], "h": p.tall, "jy": jy, "cut": GY - p.tall})
 	scorch.append(tx[i])
-	shake = 2.5
-	_Sfx.play("q_laser", -10.0, 1.3)
-	_Sfx.play("q_unmake", -12.0, 0.9)
 	mark("zap%d" % i)
+
+
+# The keeper's (player one's) words, over their head, wherever the shot is.
+func _mouth(_who: String) -> Vector2:
+	if team.is_empty():
+		return V / 2.0
+	var p: Vector2 = Vector2(tx[0], GY - team[0].tall - 6.0)
+	return (world.position + p * world.scale).clamp(Vector2(40, 30), V - Vector2(40, 30))
 
 
 # On black: the system's last word, then on to the pod.
@@ -648,17 +977,21 @@ func _place(delta: float) -> void:
 			goal = 0.0
 		"logs":
 			goal = W - V.x
-		"drone", "after":
+		"purge", "after":
 			goal = W - V.x
 	var rate: float = 1.8
 	cam = goal if delta <= 0.0 else lerpf(cam, goal, 1.0 - exp(-delta * rate))
 	shake = maxf(0.0, shake - delta * 5.0)
 	var sh := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * shake if shake > 0.05 else Vector2.ZERO
-	if close:
-		# the close shot on the drone and the keepers, twice the size
-		var f := Vector2(minf(HANG.x + 4.0, W - V.x / 4.0), 162.0)
-		world.scale = Vector2(2, 2)
-		world.position = (V / 2.0 - f * 2.0 + sh * 2.0).round()
+	if step in ["purge", "after"]:
+		# the robot's shots: cut, whole-pixel zooms, kept inside the room
+		var z: float = float(shot_zoom)
+		var f: Vector2 = _shot_at(shot_on)
+		var half: Vector2 = V / (2.0 * z)
+		f.x = clampf(f.x, half.x, W - half.x)
+		f.y = clampf(f.y, half.y, 240.0 - half.y)
+		world.scale = Vector2(z, z)
+		world.position = (V / 2.0 - f * z + sh * z).round()
 	else:
 		world.scale = Vector2.ONE
 		world.position = (Vector2(-cam, 0) + sh).round()
@@ -673,9 +1006,13 @@ func _place(delta: float) -> void:
 	main.lights("near_x", kx)
 	main.lights("near_gain", 0.25)
 	pod.position = Vector2(CRADLE_X - POD.x / 2.0, GY - POD_FEET)
+	heap.position = Vector2(round(crate_x), BELT_TOP)
 
 
 func _team(delta: float) -> void:
+	if step in ["purge", "after"]:
+		_team_caged(delta)
+		return
 	var near_tank: float = 0.0
 	for x: float in TANK_X:
 		near_tank = maxf(near_tank, clampf(1.0 - absf(kx - x) / 70.0, 0.0, 1.0))
@@ -685,8 +1022,9 @@ func _team(delta: float) -> void:
 		var x0: float = tx[i]
 		var y: float = GY
 		if step == "arrive":
-			var on := Vector2(crate_x - 6.0 + (i % 3) * 6.0, BELT_TOP - CRATE.y - (i / 3) * 3.0)
-			var off := Vector2(CRATE_TO + 34.0 - i * apart, GY)
+			var hx: float = -9.0 + (i % 4) * 6.0 + (i / 4) * 3.0
+			var on := Vector2(crate_x + hx, BELT_TOP + heap.top_at(hx) + 1.0 - (i / 4) * 2.0)
+			var off := Vector2(HEAP_TO + 34.0 - i * apart, GY)
 			var h: float = soft(hop[i])
 			var at: Vector2 = on.lerp(off, h) + Vector2(0, -sin(hop[i] * PI) * 14.0)
 			tx[i] = at.x
@@ -701,12 +1039,32 @@ func _team(delta: float) -> void:
 				tx[i] = tx[i - 1] - signf(gap) * apart
 			elif absf(kv) < 4.0 and absf(gap) < apart - 1.0:
 				tx[i] -= (1.0 if gap >= 0.0 else -1.0) * 26.0 * delta
-			tx[i] = maxf(tx[i], CRATE_TO + 10.0)
+			tx[i] = maxf(tx[i], HEAP_TO + 10.0)
 			p.vel = Vector2(clampf((tx[i] - x0) / maxf(delta, 0.001), -SPEED, SPEED), 0)
-		if step in ["logs", "drone", "after"]:
+		if step == "logs":
 			p.vel = Vector2.ZERO
 		p.position = Vector2(round(tx[i]), round(y))
 		p.tick(delta)
+
+
+# In the cage: where _keepers_in_cage put them, facing the robot once it is
+# down, trembling while it comes.
+func _team_caged(delta: float) -> void:
+	var t_: float = purge_t
+	var landed: bool = t_ >= Quota.PURGE_LAND_S
+	var hush: bool = t_ >= Quota.PURGE_HUSH_S
+	var near_r: float = robot.charge if t_ >= Quota.PURGE_CHARGE_S else 0.0
+	folk.modulate = Color(0.86, 0.88, 0.94).lerp(Color(1.0, 0.55, 0.45), near_r * 0.7)
+	for i in team.size():
+		var p = team[i]
+		var d: Dictionary = pk[i] if i < pk.size() else {"v": 0.0, "jy": 0.0}
+		var shiver: float = 0.0
+		if landed and not hush and absf(d["v"]) < 5.0:
+			shiver = round(sin(clock * 38.0 + i * 2.3) * 0.6)
+		p.position = Vector2(round(tx[i] + shiver), round(GY + float(d["jy"])))
+		var v: float = d["v"]
+		p.vel = Vector2(v, 0) if absf(v) > 6.0 else (Vector2(-7.0 if p.flies else 0.0, 0) if landed else Vector2.ZERO)
+		p.tick(delta if not hush else delta * 0.2)
 
 
 # --- the music ------------------------------------------------------------------------------
@@ -738,7 +1096,7 @@ func _sound() -> void:
 	var ear: float = kx if step in ["arrive", "walk", "logs"] else cam + V.x / 2.0
 	if step == "arrive":
 		ear = crate_x
-	if step in ["drone", "after"]:
+	if step in ["purge", "after"]:
 		return
 	var pa: float = clampf(1.0 - (absf(ear - PA.x) - 40.0) / 520.0, 0.0, 1.0)
 	m.vset("pa", "db", lerpf(-48.0, -5.0, pow(pa, 1.3)) if pa > 0.0 else -60.0)
@@ -754,13 +1112,15 @@ func skipped() -> void:
 			t_.queue_free()
 	term = null
 	after_term = null
-	# the speaker's song and the tanks' themes go with the room, as the drone
+	# the speaker's song and the tanks' themes go with the room, as the robot
 	# would have stopped them (else they play on into the launch)
 	var m = j.music
 	if m != null and is_instance_valid(m) and m.has_method("vstop"):
 		m.vstop("pa", 0.6)
 		for i in tanks.size():
 			m.vstop("tank%d" % i, 0.6)
+	if m != null and is_instance_valid(m) and m.cue == "purge":
+		m.play("", 0.0, 0.0, 0.6)
 
 
 func _exit_tree() -> void:
@@ -829,7 +1189,7 @@ class _Over extends Node2D:
 			s.pixel_text(self, n, Vector2(x + 23.0 - s.text_w(n), r.position.y + 10.0), col)
 
 
-# Over everything in the ship: the crate, the belt, the dock, the arm, the
+# Over everything in the ship: the belt, the dock, the arm, the
 # hatch, the console's screen.
 class _Fx extends Node2D:
 	var s
@@ -840,7 +1200,7 @@ class _Fx extends Node2D:
 			draw_rect(Rect2(c.x - hw, c.y + y, hw * 2.0 + 1.0, 1), col)
 
 	func _draw() -> void:
-		# the dock's iris closing behind the crate
+		# the dock's iris closing behind the heap
 		if s.iris > 0.0:
 			_disc(s.DOCK, round(29.0 * s.iris), Color("020306"))
 			if s.iris > 0.1:
@@ -850,15 +1210,6 @@ class _Fx extends Node2D:
 		for x in range(74, 280, 10):
 			var ph: int = int(s.clock * 12.0) % 2 if turning else 0
 			draw_rect(Rect2(x + 1 + ph * 2, s.GY - 7, 1, 1), Color("a9b3bd"))
-		# the crate
-		var cr := Rect2(round(s.crate_x - s.CRATE.x / 2.0), s.BELT_TOP - s.CRATE.y, s.CRATE.x, s.CRATE.y)
-		draw_rect(cr.grow(1), Color("05060a"))
-		draw_rect(cr, Color("a8721c"))
-		draw_rect(Rect2(cr.position, Vector2(cr.size.x, 3)), Color("f2b632"))
-		draw_rect(Rect2(cr.position + Vector2(0, cr.size.y - 3), Vector2(cr.size.x, 3)), Color("6b4512"))
-		for x in range(3, int(cr.size.x) - 2, 4):
-			draw_rect(Rect2(cr.position + Vector2(x, 4), Vector2(1, cr.size.y - 8)), Color("6b4512"))
-		s.pixel_text(self, "HM", cr.position + Vector2(8, 8), Color("2e1d0e"))
 		# the speaker, buzzing
 		var pa: float = 0.5 + 0.5 * sin(s.clock * 13.0)
 		draw_rect(Rect2(s.PA.x - 7, s.PA.y + 5, 15, 1), Color(1.0, 0.7, 0.3, 0.12 * pa))
@@ -881,7 +1232,7 @@ class _Fx extends Node2D:
 			var x0: float = s.HATCH.x if side == 0 else s.HATCH.y - dw
 			draw_rect(Rect2(x0, s.GY, dw, 4), Color("2a313d"))
 			draw_rect(Rect2(x0, s.GY, dw, 1), Color("76828f"))
-		# where the drone's beam left the keepers: a burn on the floor
+		# where the robot's beam left the keepers: a burn on the floor
 		for x: float in s.scorch:
 			draw_rect(Rect2(round(x) - 7, s.GY - 1, 14, 2), Color(0.04, 0.03, 0.03, 0.75))
 			draw_rect(Rect2(round(x) - 4, s.GY - 2, 8, 1), Color(0.04, 0.03, 0.03, 0.6))
@@ -896,25 +1247,160 @@ class _Fx extends Node2D:
 			draw_rect(Rect2(sr.position.x + 2, sr.position.y + 3 + row * 4, lw, 1), Color(0.37, 0.96, 0.66, 0.55 if on else 0.25))
 		if fposmod(s.clock, 1.0) < 0.5:
 			draw_rect(Rect2(sr.position.x + 2, sr.position.y + 18, 2, 2), Color(0.62, 0.96, 0.78, 0.9))
-		# the alarm's light over the room
-		if s.red > 0.0:
-			var pulse: float = 0.55 + 0.45 * sin(s.clock * 5.0)
-			draw_rect(Rect2(s.cam - 4.0, 0, s.V.x + 8.0, s.V.y), Color(1.0, 0.08, 0.04, 0.13 * s.red * pulse))
+		# where the robot landed: the floor cracked
+		for x: float in s.cracks:
+			var xi: float = round(x)
+			for k: Array in [[-14, 0], [-9, 1], [-4, 0], [3, 1], [8, 0], [13, 1]]:
+				draw_rect(Rect2(xi + k[0], s.GY + k[1], 3, 1), Color("07080d"))
+			draw_rect(Rect2(xi - 16, s.GY, 32, 1), Color(0.03, 0.03, 0.05, 0.6))
+		# the end wall where the beam hit
+		if s.wall_heat > 0.0:
+			var he: Vector2 = s.robot.beam_end()
+			for r: Array in [[22.0, 0.10], [13.0, 0.25], [6.0, 0.6]]:
+				draw_rect(Rect2(he.x + 2.0 - r[0] * 0.4, he.y - r[0], r[0] * 0.8, r[0] * 2.0), Color(1.0, 0.45, 0.2, r[1] * s.wall_heat))
 
 
-# The cleanup drone (#486): a Halcyon machine on a cable out of the ceiling,
-# one red eye. Drawn in code, in the ship's pixels; also draws the hatch it
-# comes out of.
-class _Drone extends Node2D:
+# The field round the keepers (#486 notes 2): an emitter at the ceiling and
+# one on the floor for each wall, a sheet of light between them, lit where a
+# keeper hits it.
+class _Field extends Node2D:
+	var s
+
+	const BOX_H := 46.0                  # the cell's height over the floor
+
+	func _draw() -> void:
+		if s.emit <= 0.0:
+			return
+		var top: float = s.CEIL_Y
+		var floor_: float = s.GY
+		var lid: float = floor_ - BOX_H
+		var x0: float = round(s.cage.x)
+		var x1: float = round(s.cage.y)
+		var drop: float = round(lerpf(-BOX_H, 0.0, s.soft(s.emit)))
+		var lit: float = s.field
+		if s.emit >= 1.0 and lit <= 0.0 and s.purge_t < s.Quota.PURGE_FIRE_S:
+			lit = 0.25 * (0.5 + 0.5 * sin(s.clock * 40.0))
+		var fl: float = lit * (0.85 + 0.15 * sin(s.clock * 23.0))
+		var y0: float = lid + drop
+		# the cell: a pale sheet over all of it, a honeycomb running over the sheet
+		if lit > 0.0:
+			draw_rect(Rect2(x0, y0, x1 - x0, floor_ - y0), Color(0.3, 0.75, 1.0, 0.07 * fl))
+			var sweep: float = fposmod(s.clock * 60.0, (x1 - x0) + 60.0) - 30.0 + x0
+			var row: int = 0
+			var y: float = y0 + 3.0
+			while y < floor_ - 2.0:
+				var x: float = x0 + 3.0 + (3.0 if row % 2 == 0 else 0.0)
+				while x < x1 - 3.0:
+					var near: float = clampf(1.0 - absf(x - sweep) / 22.0, 0.0, 1.0)
+					draw_rect(Rect2(x, y, 3, 1), Color(0.55, 0.9, 1.0, (0.12 + 0.4 * near) * fl))
+					x += 6.0
+				y += 4.0
+				row += 1
+			# its edges: a bright core and a glow, the top and both walls
+			for e: Array in [[2.0, 0.14], [1.0, 0.3]]:
+				var g: float = e[0]
+				var c := Color(0.45, 0.85, 1.0, e[1] * fl)
+				draw_rect(Rect2(x0 - g, y0 - g, x1 - x0 + g * 2.0 + 1.0, g * 2.0 + 1.0), c)
+				draw_rect(Rect2(x0 - g, y0, g * 2.0 + 1.0, floor_ - y0), c)
+				draw_rect(Rect2(x1 - g, y0, g * 2.0 + 1.0, floor_ - y0), c)
+			var core := Color(0.85, 0.97, 1.0, 0.85 * fl)
+			draw_rect(Rect2(x0, y0, x1 - x0 + 1.0, 1), core)
+			draw_rect(Rect2(x0, y0, 1, floor_ - y0), core)
+			draw_rect(Rect2(x1, y0, 1, floor_ - y0), core)
+			var band: float = y0 + fposmod(s.clock * 50.0, (floor_ - y0) + 30.0) - 15.0
+			if band > y0 and band < floor_ - 5.0:
+				for xx: float in [x0, x1]:
+					draw_rect(Rect2(xx - 2, round(band), 5, 5), Color(0.8, 0.97, 1.0, 0.4 * fl))
+		# the emitters: rods out of the ceiling to the cell's top corners, plates on the floor
+		for xx: float in [x0, x1]:
+			draw_rect(Rect2(xx - 1, 0, 3, y0 - 2.0), Color("1d232d"))
+			draw_rect(Rect2(xx, 0, 1, y0 - 2.0), Color("2a313d"))
+			draw_rect(Rect2(xx - 4, y0 - 5, 9, 4), Color("151a22"))
+			draw_rect(Rect2(xx - 4, y0 - 5, 9, 1), Color("76828f"))
+			draw_rect(Rect2(xx - 4, floor_ - 3, 9, 3), Color("151a22"))
+			draw_rect(Rect2(xx - 4, floor_ - 3, 9, 1), Color("76828f"))
+			var on := Color(0.5, 0.9, 1.0, 0.95 * lit)
+			draw_rect(Rect2(xx - 2, y0 - 2, 5, 1), on)
+			draw_rect(Rect2(xx - 2, floor_ - 4, 5, 1), on)
+		# where it was hit
+		for h: Dictionary in s.hits:
+			var k: float = clampf(h["t"] / 0.4, 0.0, 1.0)
+			var p: Vector2 = (h["p"] as Vector2).round()
+			var r: float = 2.0 + k * 12.0
+			draw_rect(Rect2(p.x - 1, p.y - r, 3, r * 2.0), Color(0.8, 0.97, 1.0, 0.7 * (1.0 - k)))
+			for a in 6:
+				var ang: float = a * TAU / 6.0
+				draw_rect(Rect2((p + Vector2(cos(ang) * r * 0.5, sin(ang) * r)).round(), Vector2(2, 1)), Color(0.6, 0.92, 1.0, 0.8 * (1.0 - k)))
+
+
+# The cleanup robot (#486 notes 2): a Halcyon machine four keepers tall, on
+# two thick legs, a turret head with a red visor slit, a cannon for its near
+# arm. Drawn in code in the ship's pixels, facing right; `at` is between its
+# feet. Also draws the ceiling's hatch it drops through and its beam.
+class _Robot extends Node2D:
 	var s
 	var at: Vector2 = Vector2.ZERO
-	var look: Vector2 = Vector2.ZERO
-	var scan: float = -1.0               # 0..1 while it looks the keepers over
-	var charge: float = 0.0              # 0..1
-	var firing: int = -1                 # the keeper the beam is on
+	var from_x: float = 0.0
+	var stop_x: float = 0.0
+	var target: Vector2 = Vector2.ZERO    # where the cannon points once levelled
+	var lid: float = 0.0                 # the ceiling's hatch, open 0..1
+	var crouch: float = 0.0              # 0 standing .. 1 down from the fall
+	var lift: float = 0.0                # the stepping foot's lift 0..1
+	var leg: int = 0                     # which foot steps
+	var visor: float = 0.0
+	var flare: float = 0.0
+	var cannon: float = 0.0              # 0 down by its side .. 1 on the keepers
+	var charge: float = 0.0
+	var recoil: float = 0.0
+	var clock: float = 0.0
 
-	func eye() -> Vector2:
-		return (at + Vector2(0, 5)).round()
+	const K := 1.35                      # its drawing's scale, over the numbers below
+	const OUT := Color("05060a")
+	const HULL := Color("2a313d")
+	const HULL_D := Color("1d232d")
+	const HULL_L := Color("46505e")
+	const EDGE := Color("8a96a3")
+	const AMBER := Color("f2b632")
+	const AMBER_D := Color("a8721c")
+
+	# A point of the drawing: from the feet, the hip's points sink with the crouch.
+	func q(x: float, y: float, on_hip: bool = true) -> Vector2:
+		var base := Vector2(at.x, at.y + (crouch * 7.0 - 26.0) * K if on_hip else at.y)
+		return (base + Vector2(x, y) * K).round()
+
+	func shoulder() -> Vector2:
+		return q(9, -15)
+
+	func aim() -> Vector2:
+		var down := Vector2(cos(PI * 0.45), sin(PI * 0.45))
+		var on: Vector2 = (target - shoulder()).normalized() if target != Vector2.ZERO else Vector2.RIGHT
+		var u: float = s.soft(cannon)
+		return down.slerp(on, u).normalized()
+
+	func muzzle() -> Vector2:
+		return (shoulder() + aim() * (12.0 + 12.0 * s.soft(cannon)) * K).round()
+
+	# Where the beam stops: the end wall, or the floor.
+	func beam_end() -> Vector2:
+		var m: Vector2 = muzzle()
+		var d: Vector2 = aim()
+		var tx_: float = (s.CAGE_R + 6.0 - m.x) / maxf(0.001, d.x)
+		var ty: float = (s.GY - 2.0 - m.y) / d.y if d.y > 0.001 else INF
+		return m + d * minf(tx_, ty)
+
+	func _limb(a: Vector2, b: Vector2, w: float, col: Color, lit: Color) -> void:
+		draw_line(a, b, OUT, round(w * K) + 2.0)
+		draw_line(a, b, col, round(w * K))
+		draw_line(a + Vector2(-1, -1), b + Vector2(-1, -1), lit, 1.0)
+
+	func _box(r: Rect2, col: Color, top: Color) -> void:
+		draw_rect(r.grow(1), OUT)
+		draw_rect(r, col)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), top)
+
+	func _rq(x: float, y: float, w: float, h: float) -> Rect2:
+		var a: Vector2 = q(x, y)
+		return Rect2(a, (Vector2(w, h) * K).round())
 
 	func _disc(c: Vector2, r: float, col: Color) -> void:
 		for y in range(-int(r), int(r) + 1):
@@ -922,68 +1408,135 @@ class _Drone extends Node2D:
 			draw_rect(Rect2(c.x - hw, c.y + y, hw * 2.0 + 1.0, 1), col)
 
 	func _draw() -> void:
-		var hx: float = s.HATCH_X
-		var cy: float = s.CEIL_Y
-		# the hatch: a slot in the ceiling, its doors sliding apart
-		if s.lid > 0.0:
-			draw_rect(Rect2(hx - 13, 0, 26, cy + 1), Color("020306"))
-			var dw: float = round(13.0 * (1.0 - s.lid))
-			draw_rect(Rect2(hx - 13, cy - 2, dw, 3), Color("2a313d"))
-			draw_rect(Rect2(hx + 13 - dw, cy - 2, dw, 3), Color("2a313d"))
-			draw_rect(Rect2(hx - 14, cy + 1, 28, 1), Color(1.0, 0.25, 0.15, 0.5 * s.lid * (0.6 + 0.4 * sin(s.clock * 5.0))))
+		_hatch()
 		if not visible:
 			return
-		var p: Vector2 = at.round()
-		# the cable
-		draw_rect(Rect2(p.x, 0, 1, p.y - 8), Color("5f6b78"))
-		draw_rect(Rect2(p.x - 1, 0, 1, p.y - 8), Color("2a313d"))
-		draw_rect(Rect2(p.x - 3, p.y - 9, 6, 3), Color("46505e"))
-		# the thrusters' flicker, under the side pods
-		for side in [-1.0, 1.0]:
-			var tx: float = p.x + side * 12.0 - 1.0
-			var fl: float = 2.0 + float(int(s.clock * 30.0 + side) % 3)
-			draw_rect(Rect2(tx, p.y + 4, 2, fl), Color(0.75, 0.92, 1.0, 0.55))
-			draw_rect(Rect2(tx, p.y + 4, 2, 1), Color("e8fff6"))
-		# the body: a dark hull, a light top edge, the company's amber band
-		draw_rect(Rect2(p.x - 11, p.y - 6, 22, 11), Color("05060a"))
-		draw_rect(Rect2(p.x - 10, p.y - 5, 20, 9), Color("2a313d"))
-		draw_rect(Rect2(p.x - 10, p.y - 5, 20, 1), Color("8a96a3"))
-		draw_rect(Rect2(p.x - 10, p.y - 2, 20, 2), Color("f2b632"))
-		draw_rect(Rect2(p.x - 10, p.y, 20, 1), Color("a8721c"))
-		draw_rect(Rect2(p.x - 10, p.y + 3, 20, 1), Color("1d232d"))
-		# side pods
-		for side in [-1.0, 1.0]:
-			var sx: float = p.x + (11.0 if side > 0.0 else -15.0)
-			draw_rect(Rect2(sx, p.y - 3, 4, 7), Color("05060a"))
-			draw_rect(Rect2(sx + 1, p.y - 2, 2, 5), Color("46505e"))
-		# the eye: a lens under the hull, looking at the keepers
-		var e: Vector2 = eye()
-		_disc(e, 3.0, Color("05060a"))
-		_disc(e, 2.0, Color("3a0d0a"))
-		var d: Vector2 = (look - e).normalized() if look != e else Vector2.DOWN
-		var pupil: Vector2 = (e + d * 1.0).round()
-		var hot: float = clampf(maxf(charge, 0.35 if scan >= 0.0 else 0.2), 0.0, 1.0)
-		draw_rect(Rect2(pupil, Vector2.ONE), Color(1.0, 0.35 + 0.6 * charge, 0.25 + 0.6 * charge))
-		for r in range(1, 5):
-			_disc(pupil, r + charge * 3.0, Color(1.0, 0.2, 0.1, 0.06 * hot * (5 - r)))
-		# the scan: a red sheet of light run down over the keepers and back up
-		if scan >= 0.0 and not s.team.is_empty():
-			var xs: Array = []
-			for i in s.team.size():
-				xs.append(s.tx[i])
-			var x0: float = xs.min() - 9.0
-			var x1: float = xs.max() + 9.0
-			var q: float = absf(fposmod(scan * 2.0, 2.0) - 1.0)
-			var y: float = round(lerpf(s.GY - 26.0, s.GY - 1.0, 1.0 - q))
-			draw_colored_polygon(PackedVector2Array([pupil, Vector2(x0, y), Vector2(x1, y)]), Color(1.0, 0.15, 0.08, 0.10))
-			draw_rect(Rect2(x0, y, x1 - x0, 1), Color(1.0, 0.3, 0.2, 0.8))
+		# the far leg and the far arm, darker
+		_leg(0, HULL_D, HULL)
+		var fs: Vector2 = q(-7, -19)
+		var el: Vector2 = q(-10, -6)
+		var hand: Vector2 = q(-9, 4 - crouch * 2.0)
+		_limb(fs, el, 4.0, HULL_D, HULL)
+		_limb(el, hand, 3.0, HULL_D, HULL)
+		draw_rect(Rect2(hand + Vector2(-4, 0), Vector2(2, 6)), EDGE)
+		draw_rect(Rect2(hand + Vector2(2, 0), Vector2(2, 6)), EDGE)
+		# the pack on its back, an exhaust
+		_box(_rq(-21, -26, 6, 18), HULL_D, HULL_L)
+		var ex: Vector2 = q(-20, -31)
+		draw_rect(Rect2(ex, Vector2(3, 6)), HULL_L)
+		var puff: float = 0.5 + 0.5 * sin(clock * 6.0)
+		draw_rect(Rect2(ex + Vector2(0, -1), Vector2(3, 1)), Color(1.0, 0.5, 0.25, 0.6 * puff))
+		# the hips and the chest
+		_box(_rq(-10, -5, 20, 7), HULL_D, HULL_L)
+		var c: Rect2 = _rq(-15, -29, 28, 25)
+		_box(c, HULL, EDGE)
+		draw_rect(Rect2(c.position + Vector2(0, 1), Vector2(c.size.x, 4)), HULL_L)
+		draw_rect(Rect2(c.position + Vector2(c.size.x - 3, 1), Vector2(3, c.size.y - 1)), HULL_D)
+		# the company's band, striped
+		var band: Rect2 = _rq(-15, -13, 28, 4)
+		draw_rect(band, AMBER)
+		for k in range(0, int(band.size.x) + 6, 5):
+			draw_line(Vector2(band.position.x + k, band.end.y - 1), Vector2(band.position.x + k + 4, band.position.y), Color("151a22"), 2.0)
+		draw_rect(Rect2(band.position.x, band.end.y, band.size.x, 1), AMBER_D)
+		draw_rect(Rect2(band.position.x - 1, band.position.y, 1, band.size.y), OUT)
+		draw_rect(Rect2(band.end.x, band.position.y, 1, band.size.y), OUT)
+		# its mark, its vents
+		var mk: Vector2 = q(-12, -24)
+		draw_rect(Rect2(mk, Vector2(11, 7)), Color("151a22"))
+		s.pixel_text(self, "HM", mk + Vector2(1, 1), AMBER)
+		for k in 3:
+			draw_rect(Rect2(q(-12, -6) + Vector2(0, k * 2 - 4), Vector2(round(10 * K), 1)), HULL_D)
+		# the head: a turret on the chest's front, the visor a slit across it
+		var hd := PackedVector2Array([q(-3, -37), q(9, -37), q(15, -33), q(14, -29), q(-3, -29)])
+		var hdo := PackedVector2Array([q(-3, -37) + Vector2(-1, -1), q(9, -37) + Vector2(0, -1), q(15, -33) + Vector2(1, 0), q(14, -29) + Vector2(1, 1), q(-3, -29) + Vector2(-1, 1)])
+		draw_colored_polygon(hdo, OUT)
+		draw_colored_polygon(hd, HULL)
+		draw_rect(Rect2(q(-3, -37), Vector2(round(12 * K), 1)), EDGE)
+		draw_rect(Rect2(q(-3, -30), Vector2(round(17 * K), 1)), HULL_D)
+		var vr := Rect2(q(3, -34), Vector2(round(11 * K), 2))
+		draw_rect(vr.grow(1), OUT)
+		draw_rect(vr, Color("1a0606"))
+		if visor > 0.0:
+			var w: float = round(vr.size.x * minf(1.0, visor * 1.6))
+			var pulse: float = 0.85 + 0.15 * sin(clock * 9.0)
+			for r: Array in [[12.0, 0.05], [7.0, 0.10], [3.0, 0.2]]:
+				draw_rect(Rect2(vr.position.x - r[0], vr.position.y - r[0] * 0.4, w + r[0] * 2.0, 2 + r[0] * 0.8), Color(1.0, 0.15, 0.08, r[1] * visor))
+			draw_rect(Rect2(vr.position, Vector2(w, 2)), Color(1.0, 0.16, 0.1, visor * pulse))
+			draw_rect(Rect2(vr.position + Vector2(1, 0), Vector2(maxf(0.0, w - 2.0), 1)), Color(1.0, 0.8, 0.65, visor * pulse))
+		if flare > 0.0:
+			var fc: Vector2 = vr.get_center()
+			var fw: float = round(22.0 * flare) + 3.0
+			draw_rect(Rect2(fc.x - fw, fc.y - 1, fw * 2.0, 2), Color(1.0, 0.35, 0.25, 0.5 * flare))
+			draw_rect(Rect2(fc.x - fw * 0.6, fc.y - 0.5, fw * 1.2, 1), Color(1.0, 0.85, 0.75, 0.9 * flare))
+		# the near leg
+		_leg(1, HULL, HULL_L)
+		# the cannon arm: the barrel from the shoulder, the shoulder over it
+		var sh: Vector2 = shoulder()
+		var dir: Vector2 = aim()
+		var side := Vector2(-dir.y, dir.x)
+		var mz: Vector2 = muzzle()
+		var back: Vector2 = sh - dir * 4.0 * K
+		var r0: float = 4.5 * K
+		var r1: float = 3.5 * K
+		draw_colored_polygon(PackedVector2Array([back + side * (r0 + 1) - dir, mz + side * (r1 + 1) + dir, mz - side * (r1 + 1) + dir, back - side * (r0 + 1) - dir]), OUT)
+		draw_colored_polygon(PackedVector2Array([back + side * r0, mz + side * r1, mz - side * r1, back - side * r0]), HULL_D)
+		draw_line(back - side * (r0 - 1), mz - side * (r1 - 1), HULL_L, 1.0)
+		for k in [0.45, 0.72]:
+			var qq: Vector2 = back.lerp(mz, k)
+			draw_line(qq + side * r0, qq - side * r0, AMBER_D, 2.0)
+		_disc(mz, round(3.5 * K), OUT)
+		_disc(mz, round(2.5 * K), Color("3a0d0a"))
+		_disc(sh, round(6.0 * K), OUT)
+		_disc(sh, round(6.0 * K) - 1.0, HULL)
+		_disc(sh + Vector2(-2, -2), 2.0, HULL_L)
+		# the charge at its muzzle
+		if charge > 0.0:
+			var pulse2: float = 0.8 + 0.2 * sin(clock * (10.0 + charge * 40.0))
+			for r: Array in [[30.0, 0.06], [18.0, 0.12], [10.0, 0.3], [6.0, 0.6], [3.0, 1.0]]:
+				var rr: float = r[0] * (0.25 + charge)
+				var col := Color(1.0, 0.35 + (0.6 if r[1] >= 0.6 else 0.0), 0.25 + (0.6 if r[1] >= 1.0 else 0.0), r[1] * charge * pulse2)
+				_disc(mz, round(rr), col)
 		# the beam
-		if firing >= 0 and firing < s.dead.size():
-			var dd: Dictionary = s.dead[firing]
-			var to := Vector2(round(dd["x"] + sin(s.clock * 40.0)), round(minf(dd["cut"], s.GY - 2.0)))
-			draw_line(pupil, to, Color(1.0, 0.2, 0.1, 0.35), 5.0)
-			draw_line(pupil, to, Color("ff5a3c"), 3.0)
-			draw_line(pupil, to, Color("fff4e0"), 1.0)
-			_disc(to, 4.0, Color(1.0, 0.45, 0.2, 0.45))
-			_disc(to, 2.0, Color("fff4e0"))
-			_disc(pupil, 4.0, Color(1.0, 0.6, 0.4, 0.6))
+		if s.beam > 0.0:
+			var to: Vector2 = mz.lerp(beam_end(), s.beam_reach)
+			var wob: float = 1.0 + 0.12 * sin(clock * 70.0)
+			var k2: float = s.beam
+			for b: Array in [[46.0, Color(1.0, 0.2, 0.1, 0.12)], [30.0, Color(1.0, 0.3, 0.15, 0.3)], [18.0, Color(1.0, 0.6, 0.35, 0.8)], [9.0, Color(1.0, 0.92, 0.8, 1.0)], [3.0, Color(1, 1, 1, 1)]]:
+				var th: float = round(b[0] * k2 * wob)
+				if th >= 1.0:
+					draw_line(mz, to, b[1], th)
+			for r: Array in [[30.0, 0.15], [18.0, 0.4], [9.0, 0.9]]:
+				_disc(to.round(), round(r[0] * k2 * wob), Color(1.0, 0.85, 0.6, r[1]))
+			_disc(mz, round(12.0 * k2), Color(1.0, 0.95, 0.85, 0.9))
+
+	# A leg: thigh from the hip forward to the knee, shin back down to the foot.
+	func _leg(i: int, col: Color, lit: Color) -> void:
+		var off: float = -6.0 if i == 0 else 6.0
+		var up: float = lift * 8.0 if leg == i else 0.0
+		var fwd: float = lift * 5.0 if leg == i else 0.0
+		var foot: Vector2 = q(off + fwd, -up, false)
+		var hp: Vector2 = q(off * 0.6, 0)
+		var knee: Vector2 = ((foot + hp) / 2.0 + Vector2(5.0 + crouch * 4.0, crouch * 2.0) * K).round()
+		_limb(hp, knee, 6.0, col, lit)
+		_limb(knee, foot + Vector2(0, -3), 5.0, col, lit)
+		_disc(knee, round(3.0 * K), OUT)
+		_disc(knee, round(3.0 * K) - 1.0, lit)
+		# the foot: a wide plate, toes forward
+		var f := Rect2(foot + Vector2(-7, -4) * K, (Vector2(16, 4) * K).round())
+		f.position = f.position.round()
+		draw_rect(f.grow(1), OUT)
+		draw_rect(f, col)
+		draw_rect(Rect2(f.position, Vector2(f.size.x, 1)), lit)
+		draw_rect(Rect2(f.end.x - 4, f.position.y + 1, 4, f.size.y - 1), AMBER_D)
+
+	# The slot in the ceiling it comes through.
+	func _hatch() -> void:
+		if lid <= 0.0:
+			return
+		var hx: float = round(from_x)
+		var cy: float = s.CEIL_Y
+		draw_rect(Rect2(hx - 32, 0, 64, cy + 1), Color("020306"))
+		var dw: float = round(32.0 * (1.0 - lid))
+		draw_rect(Rect2(hx - 32, cy - 2, dw, 3), Color("2a313d"))
+		draw_rect(Rect2(hx + 32 - dw, cy - 2, dw, 3), Color("2a313d"))
+		draw_rect(Rect2(hx - 33, cy + 1, 66, 1), Color(1.0, 0.25, 0.15, 0.6 * lid * (0.6 + 0.4 * sin(clock * 5.0))))

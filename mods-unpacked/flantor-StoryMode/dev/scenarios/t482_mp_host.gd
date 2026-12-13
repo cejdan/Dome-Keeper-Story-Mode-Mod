@@ -2,7 +2,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 
 # Ticket 482 online, host half: the client buys Fill Quota with its own keys
 # (t482_mp_client) and both games play "Quota Fulfilled" together, both
-# keepers in every scene. The host's player one leads: grabs the crate, walks
+# keepers in every scene. The host's player one leads: grabs a mineral going up, walks
 # the station, opens and closes the logs; the client's game follows. `-Extra "--eight"`:
 # four local players on each side (splitscreen online), eight keepers. Pair: t482_mp_client.
 

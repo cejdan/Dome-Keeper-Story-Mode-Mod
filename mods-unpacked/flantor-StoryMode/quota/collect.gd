@@ -4,13 +4,14 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 # player's own game. Night comes down and Halcyon says the quota is reached;
 # searchlights, then the hauler (art/quota/hauler.png) comes down over the
 # dome and its beam lifts every mineral of the run out of it, the company
-# counting as they go (Quota.EXTRACTION). The last of them, a crate, rises
+# counting as they go (Quota.EXTRACTION, up to 95%). The last of them rise
 # slowly: "PREPARING TO RECYCLE DOME.", a laser turret unfolds under the hull
-# and puts its mark on the glass. The keepers panic; the leader grabs on to
-# the crate (the use key; or the keeper does at the last moment), every
-# player's keeper with them. As they rise the laser fires and the dome is
-# gone: a blast, debris, a burning ruin. The crate goes up into the hauler
-# ("EXTRACTION COMPLETE.") and the hauler climbs away.
+# and puts its mark on the glass. The keepers panic; the leader grabs on to a
+# mineral going up (the use key; or the keeper does at the last moment), every
+# player's keeper to one of their own. As they rise the laser fires and the
+# dome is gone: a blast, debris, a burning ruin. The last minerals go up into
+# the hauler with them ("EXTRACTION 100%", "EXTRACTION COMPLETE.") and the
+# hauler climbs away.
 # Everything stands by the dome's own outline, so it fits every dome.
 # The journey (quota/quota_journey.gd) gives it time, keys, words and fades.
 
@@ -34,7 +35,7 @@ const LAMPS: Array = [Vector2(386, 304), Vector2(614, 304)]
 const THRUST: Array = [Vector2(170, 334), Vector2(830, 334)]
 const TURRET := Vector2(700, 246)    # the laser's mount, under the hull
 const ARM := 46.0                    # how far its barrel comes down
-const CRATE := Vector2(30, 20)
+const RIDE_IN := 6.0                  # the last minerals go into the lens this far under it
 
 var dome: Vector2
 var dome_node = null
@@ -60,8 +61,9 @@ var to_send: int = 0
 var sent: int = 0
 var arrived: int = 0
 var pups: Array = []                 # {"p", "from", "to", "grip", "jump"}
-var crate: Node2D
-var crate_y: float = 0.0
+var rides: Array = []                # the last minerals: {"g" (in ride_gems), "dx", "dy", "in"}; the first one per keeper
+var ride_gems: Gems
+var crate_y: float = 0.0             # where the last minerals are (the first row's)
 var crate_v: float = 0.0
 var grabbed: bool = false
 var grab_t: float = 0.0
@@ -87,6 +89,7 @@ var _shot_i: int = 0
 var _cut: bool = false
 var _pct_i: int = 0                  # the extraction's lines said
 var _done_said: bool = false
+var _aboard: bool = false
 var _prep_at: int = -1               # lines shown when PREPARING was queued
 var _fade_at: float = -1.0
 
@@ -158,9 +161,8 @@ func start() -> void:
 	_sub(Z_GEMS, gems)
 	var folk := _sub(Z_FOLK)
 	_keepers(folk)
-	crate = _Crate.new()
-	crate.visible = false
-	folk.add_child(crate)
+	ride_gems = Gems.new()
+	folk.add_child(ride_gems)
 	air = motes(_sub(Z_FX), 700)
 	fx = _Fx.new()
 	fx.s = self
@@ -199,8 +201,7 @@ func _keepers(folk: Node2D) -> void:
 		if k != null and is_instance_valid(k) and absf(k.global_position.x - dome.x) < foot and k.global_position.y < dome.y and k.global_position.y > dome.y - top:
 			from = k.global_position + Vector2(0, 12)
 		p.position = from
-		var grip: Vector2 = Vector2(-CRATE.x / 2.0 + 4.0 + (i % 4) * ((CRATE.x - 8.0) / 3.0), CRATE.y / 2.0 + 16.0 + (i / 4) * 12.0)
-		pups.append({"p": p, "from": from, "to": dome + Vector2(foot - KEEPER_IN - i * apart, -FLOOR_UP), "grip": grip, "jump": 0.0})
+		pups.append({"p": p, "from": from, "to": dome + Vector2(foot - KEEPER_IN - i * apart, -FLOOR_UP), "jump": 0.0})
 	ModLoaderLog.info("Quota collect: %d keepers, the first at %s, the dome at %s" % [pups.size(), pups[0]["p"].position if not pups.is_empty() else Vector2.ZERO, dome], "flantor-StoryMode")
 
 
@@ -348,10 +349,9 @@ func tick(delta: float) -> void:
 				_pct_i += 1
 			if sent >= to_send and arrived >= sent and st > Quota.COLLECT_S * 0.5 and _pct_i >= Quota.EXTRACTION.size() and not j.speaking():
 				_to("collected")
-				crate.visible = true
-				crate_y = dome.y - 6.0
+				_last_minerals()
 		"collected":
-			# the last of them, a crate, rising slowly; then the company's next job
+			# the last of them rising slowly; then the company's next job
 			_crate_rise(delta, 3.0)
 			if st < 0.1:
 				_frame(0.0, 185.0 + (top - 53.0) / 2.0, 640.0, 440.0, 2.5)
@@ -393,7 +393,7 @@ func tick(delta: float) -> void:
 					_frame(0.0, 165.0 + (top - 53.0) / 2.0, 560.0, 420.0, 1.6)
 		"rise":
 			crate_v = move_toward(crate_v, 26.0, delta * 20.0)
-			crate_y = maxf(crate_y - crate_v * delta, lens().y + CRATE.y)
+			crate_y = maxf(crate_y - crate_v * delta, lens().y + 30.0)
 			charge = move_toward(charge, 1.0, delta / Quota.CHARGE_S)
 			_quake(delta, 0.6 + charge * 1.6)
 			if st >= Quota.CHARGE_S:
@@ -404,7 +404,7 @@ func tick(delta: float) -> void:
 				_Sfx.play("q_laser_hum", -6.0, 0.6)
 				InputSystem.shake(8.0, 0.6, 18.0)
 		"fire":
-			crate_y = maxf(crate_y - crate_v * delta, lens().y + CRATE.y)
+			crate_y = maxf(crate_y - crate_v * delta, lens().y + 30.0)
 			_quake(delta, 3.0)
 			_burn(delta)
 			if st > 0.45 and not blasted:
@@ -418,16 +418,15 @@ func tick(delta: float) -> void:
 		"after":
 			# up into the lens with the last minerals
 			crate_v = move_toward(crate_v, 60.0, delta * 60.0)
-			crate_y = maxf(crate_y - crate_v * delta, lens().y + CRATE.y * 0.5)
+			crate_y -= crate_v * delta
 			arm = move_toward(arm, 0.0, delta / 1.2)
-			beam_on = move_toward(beam_on, 0.0, delta * 0.6)
-			if crate_y <= lens().y + CRATE.y * 0.5 + 0.5 and crate.visible:
-				crate.visible = false
-				for d: Dictionary in pups:
-					d["p"].visible = false
+			if _aboard:
+				beam_on = move_toward(beam_on, 0.0, delta * 0.6)
+			if _all_in() and not _aboard:
+				_aboard = true
 				mark("aboard")
 				_Sfx.play("clang", -16.0, 0.6)
-			if not crate.visible and not _done_said:
+			if _aboard and not _done_said:
 				_done_said = true
 				j.say(Quota.COMPLETE, _mouth)
 			if st > 2.6 and _done_said:
@@ -622,17 +621,59 @@ func _gems(delta: float) -> void:
 
 
 
-# --- the crate and the keepers -----------------------------------------------------------
+# --- the last minerals and the keepers -----------------------------------------------------------
+
+# The last of the run's minerals, out of the dome's floor: one for each keeper
+# to grab (the run's finest, side by side across the beam, rows of four), and
+# a few more round them.
+func _last_minerals() -> void:
+	crate_y = dome.y - 8.0
+	var best: String = mix[-1][0]
+	for i in pups.size():
+		rides.append({"g": ride_gems.add(Vector2.ZERO, Vector2.ZERO, best), "dx": -15.0 + (i % 4) * 10.0, "dy": -(i / 4) * 34.0, "in": false})
+	for i in Quota.LAST_EXTRA:
+		rides.append({"g": ride_gems.add(Vector2.ZERO, Vector2.ZERO, pick(mix, rng)), "dx": rng.randf_range(-20, 20), "dy": rng.randf_range(-70, 40), "in": false})
+	mark("last")
+
 
 func _crate_rise(delta: float, speed: float) -> void:
 	crate_v = move_toward(crate_v, speed, delta * 10.0)
-	crate_y = maxf(crate_y - crate_v * delta, lens().y + CRATE.y + 30.0)
+	crate_y = maxf(crate_y - crate_v * delta, lens().y + 60.0)
 
 
+# Each in the beam, drifting a little; into the lens they go one by one.
 func _crate_place() -> void:
-	crate.position = Vector2(round(dome.x), round(crate_y))
-	crate.wob = sin(clock * 1.7) * 1.0
-	crate.queue_redraw()
+	var top: float = lens().y + RIDE_IN
+	for i in rides.size():
+		var r: Dictionary = rides[i]
+		var g: Dictionary = r["g"]
+		var y: float = crate_y + float(r["dy"])
+		var x: float = dome.x + float(r["dx"]) * clampf((y - top) / 60.0, 0.15, 1.0) + sin(clock * 1.3 + i * 2.1) * 1.0
+		g["p"] = Vector2(round(x), round(y))
+		g["a"] = clampf((y - top) / 10.0, 0.0, 1.0)
+		var gone: bool = y <= top
+		if i < pups.size():
+			# its keeper goes on up into the light after it, fading as it goes
+			var p = pups[i]["p"]
+			p.modulate.a = clampf((y + p.tall - top) / p.tall, 0.0, 1.0)
+			gone = p.modulate.a <= 0.0
+			p.visible = not gone
+		if not r["in"] and gone:
+			r["in"] = true
+			if rng.randf() < 0.6:
+				air.add(lens() + Vector2(rng.randf_range(-6, 6), 4), Vector2(rng.randf_range(-12, 12), rng.randf_range(-6, 6)), 0.6, 1.0, Color("fff4d0"))
+	ride_gems.queue_redraw()
+
+
+func _all_in() -> bool:
+	return not rides.is_empty() and rides.all(func(r): return r["in"])
+
+
+# Where keeper `i` holds on: under its mineral, arms up.
+func _ride_grip(i: int) -> Vector2:
+	if i >= rides.size():
+		return Vector2(dome.x, crate_y)
+	return (rides[i]["g"]["p"] as Vector2) + Vector2(0, 3.0 + pups[i]["p"].tall)
 
 
 func _people(delta: float) -> void:
@@ -652,9 +693,9 @@ func _people(delta: float) -> void:
 				p.vel = Vector2(cos(pan * 5.2 + i * 1.7) * 52.0, -30.0)
 			p.position = at.round()
 		else:
-			# up to the crate, then hanging on under it
+			# up to its mineral, then hanging on under it
 			d["jump"] += delta
-			var goal: Vector2 = crate.position + d["grip"]
+			var goal: Vector2 = _ride_grip(i)
 			var k: float = clampf(d["jump"] / 0.9, 0.0, 1.0)
 			var at: Vector2 = (d["to"] as Vector2).lerp(goal, soft(k)) + Vector2(0, -sin(k * PI) * 14.0)
 			p.vel = Vector2((goal.x - p.position.x) * 3.0, -40.0)
@@ -854,24 +895,3 @@ class _Ruin extends Node2D:
 			draw_rect(Rect2(round(fx_), round(y0 - 3.0 - fh), 2, round(fh)), Color(1.0, 0.55, 0.2, 0.8))
 			draw_rect(Rect2(round(fx_), round(y0 - 3.0 - fh * 0.5), 2, round(fh * 0.5)), Color(1.0, 0.9, 0.6, 0.9))
 
-
-# The last crate: an ore container in Halcyon's yellow.
-class _Crate extends Node2D:
-	var wob: float = 0.0
-
-	func _draw() -> void:
-		var w: float = 30.0
-		var h: float = 20.0
-		var r := Rect2(-w / 2.0, -h / 2.0 + round(wob), w, h)
-		draw_rect(r.grow(1), Color("05060a"))
-		draw_rect(r, Color("a8721c"))
-		draw_rect(Rect2(r.position, Vector2(w, 3)), Color("f2b632"))
-		draw_rect(Rect2(r.position + Vector2(0, h - 3), Vector2(w, 3)), Color("6b4512"))
-		for x in range(3, int(w) - 2, 4):
-			draw_rect(Rect2(r.position + Vector2(x, 4), Vector2(1, h - 8)), Color("6b4512"))
-		draw_rect(Rect2(r.position + Vector2(9, 6), Vector2(12, 8)), Color("151a22"))
-		var font_px: Array = ["101010", "101101", "111101", "101101", "101101"]
-		for yy in font_px.size():
-			for xx in 6:
-				if font_px[yy][xx] == "1":
-					draw_rect(Rect2(r.position + Vector2(10 + xx + (1 if xx > 2 else 0), 7 + yy), Vector2.ONE), Color("f2b632"))

@@ -15,7 +15,7 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_music.gd"
 #   the station  the same song from a broken speaker in the bay; in the
 #                cloning room each tank hums its keeper's own theme under the
 #                liquid, louder as the keeper passes
-#   the drone    the speaker's song runs down like a tape (vtape), the tanks
+#   the robot    the speaker's song runs down like a tape (vtape), the tanks
 #                go quiet
 #   the launch   the game's own opening: the next keeper's title theme as
 #                the relay drops the pod and the new dome falls

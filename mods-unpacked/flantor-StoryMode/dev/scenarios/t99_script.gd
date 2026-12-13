@@ -207,7 +207,8 @@ func run(h) -> void:
 	# Fill Quota's ending (#482, v2 #486): drafts until the user writes them.
 	var quota_md: Dictionary = s.get("Fill Quota", {})
 	var qs: Dictionary = {"quota_memo": Quota.MEMO, "quota_extraction": Quota.EXTRACTION.map(func(e): return ["company", e[1]]),
-		"quota_preparing": Quota.PREPARING, "quota_panic": Quota.PANIC, "quota_complete": Quota.COMPLETE}
+		"quota_preparing": Quota.PREPARING, "quota_panic": Quota.PANIC, "quota_complete": Quota.COMPLETE,
+		"quota_walk": Quota.WALK_LINES.map(func(l): return [l[1], l[2]]), "quota_purge": Quota.PURGE_LINES.map(func(l): return [l[1], l[2]])}
 	var qplain: Dictionary = {"quota_hints": [Quota.GRAB_HINT, Quota.WALK_HINT, Quota.LOGS_HINT, Quota.CLOSE_HINT],
 		"quota_signs": Quota.TANKS.map(func(t): return Quota.TANK_NAMES[t[0]]) + Quota.SIGNS,
 		"quota_logs": [Quota.LOG_TITLE, Quota.LOG_COMMAND] + Quota.LOGS.map(func(l): return "%s %s %s - %s" % l),

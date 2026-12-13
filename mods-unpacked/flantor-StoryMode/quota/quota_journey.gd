@@ -4,10 +4,11 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/journey.gd"
 # small viewport drawn up in whole pixels, words at full size, keys, fades and
 # leader/follower, with its own scenes:
 #
-#   ascent   up the beam under the last crate, into the hauler's bay
+#   ascent   up the beam, each keeper holding one of the last minerals,
+#            into the hauler's bay
 #   dock     the hauler goes home to Deployment Satellite HS-01
 #   station  receiving, the cloning hall, the bridge and its logs, the
-#            cleanup drone
+#            force field and the cleanup robot
 #   launch   the pact's orbit shot (#478): the relay drops the next pod
 #   fall     the game's own fall (pact/scene_fall.gd)
 #

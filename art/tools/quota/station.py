@@ -429,20 +429,14 @@ def paint_main(rng):
             C.light(sx0, 166, 0.0, HUE_COLD if (k + cx0) % 3 else HUE_RED, 20, 10, halo=4, power=0.32)
         for k in range(10):
             C.px(cx0 + 8 + k * 8, 180, ["6aff8a", "ffb040", "7fe0ff"][k % 3])
-    # the helm chairs, from behind, and their crew
-    for i, chx in enumerate(CHAIRS):
-        C.rect(chx - 1, 196, 2, GY - 196, "1d232d")
-        C.rect(chx - 8, GY - 2, 16, 2, "262d39")
-        bones.blit(C, bones.HELM, chx - 5 + [-2, 0, 2][i], 177 + [1, 0, 2][i], flip=(i == 0))
-        back = rect_mask(W, H, chx - 8, 172, 16, 22)
-        C.paint(back, np.clip(lit(back, round_px=4) * 0.4 + 0.12, 0, 1), UNIFORM)
-        C.flat(outline_of(back), "07080d")
-        C.rect(chx - 9, 192, 18, 4, "262d39")
-        if i == 2:
-            # an arm hanging down the side
-            C.line((chx + 8, 174), (chx + 10, 186), bones.PAL["W"])
-            C.line((chx + 10, 186), (chx + 10, 194), bones.PAL["w"])
-            C.px(chx + 11, 195, bones.PAL["w"])
+    # the helm chairs, swung round to face the room, and their crew (#486
+    # notes 2): one slumped in its chair, one slid out of it onto its back,
+    # legs still over the seat, and one that got out and crawled for the
+    # console, its chair empty behind it
+    bones.blit(C, bones.CHAIR_SLUMP, CHAIRS[0] - bones.CHAIR_SLUMP_X, GY)
+    bones.blit(C, bones.CHAIR_SLID, CHAIRS[1] - bones.CHAIR_SLID_X, GY)
+    bones.blit(C, bones.CHAIR, CHAIRS[2] - 9, GY)
+    bones.blit(C, bones.PRONE_CREW, CHAIRS[2] + 12, GY + 1)
     # one on the floor by the door, on its back
     bones.blit(C, bones.ON_BACK, bx0 + 26, GY + 1, flip=True)
     # the system console at the end: a standing terminal facing the room

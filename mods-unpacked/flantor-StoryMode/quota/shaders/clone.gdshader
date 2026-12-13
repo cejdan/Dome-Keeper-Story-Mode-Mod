@@ -5,7 +5,7 @@ render_mode unshaded;
 // its keeper puppet: what is built (under the build line) solid, tinted by
 // the liquid; the build line itself burning white; what isn't built yet a
 // hologram of the whole keeper, outline and scanlines, flickering. Run
-// backwards by the cleanup drone: the line comes down from the head, burning,
+// backwards by the cleanup robot's beam: the line comes down from the head, burning,
 // and the hologram of what was there fades (ghost).
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
