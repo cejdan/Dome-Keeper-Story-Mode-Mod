@@ -91,6 +91,8 @@ func run(h) -> void:
 	h.check("the team is in the new dome (#486 notes 3)", Keepers.getAll().all(func(k): return k.visible and k.global_position.distance_to(kp) < 48.0), Keepers.getAll().map(func(k): return [k.visible, k.global_position - kp]))
 	await h.wait(14.0)
 	h.check("then vanilla's ending music", await h.until(func(): return Audio.isMusicPlaying(), 45.0))
+	var ms: Dictionary = load("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t398_win_music.gd").music_state(h.keeper().techId)
+	h.check("the keeper's own win music", ms["own"], [ms, h.keeper().techId])
 	await h.shot("end_later")
 	await show_mine(h)
 

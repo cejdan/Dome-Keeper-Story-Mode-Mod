@@ -19,7 +19,9 @@ func boot() -> Dictionary:
 	return {"seed": 12345, "free": true}
 
 
-static func music_state() -> Dictionary:
+# `own`: the track is the given keeper's (vanilla picks by the music keeper,
+# set at the loadout; #486 found the dev boot leaving it stale).
+static func music_state(keeper: String = "") -> Dictionary:
 	var m = Audio.get_node("Music")
 	var file: String = m.stream.resource_path.get_file() if m.stream != null else ""
 	var ending: bool = false
@@ -27,7 +29,8 @@ static func music_state() -> Dictionary:
 		for f in ["m_ending_%s", "m_ending_loop_%s", "m_ending_2_%s", "m_ending_2_loop_%s"]:
 			if m.stream != null and Audio.get(f % k) == m.stream:
 				ending = true
-	return {"playing": bool(m.playing), "db": snappedf(m.volume_db, 0.1), "file": file, "ending": ending}
+	var own: bool = keeper != "" and m.stream != null and ["m_ending_%s", "m_ending_loop_%s", "m_ending_2_%s", "m_ending_2_loop_%s"].any(func(f): return Audio.get(f % keeper) == m.stream)
+	return {"playing": bool(m.playing), "db": snappedf(m.volume_db, 0.1), "file": file, "ending": ending, "own": own}
 
 
 func run(h) -> void:
@@ -49,12 +52,18 @@ func run(h) -> void:
 		Audio.startMusic(0)
 		await h.wait(4.0)
 		h.note("mining music on before boarding", music_state())
-	var got: bool = await walk_to_hatch(h, k)
-	h.check("at the hatch", got, str(k.focussedUsable))
-	h.down("ui_select")
-	var lifting: bool = await h.until(func(): return ship.mode == "lifting", 3.0)
-	h.up("ui_select")
-	h.check("boarded: the lift-off", lifting, ship.mode)
+	# Since #435 the ship takes everyone aboard on its own once the monsters'
+	# thanks are over: the keeper boards by the hatch if it gets there first.
+	var lifting: bool = ship.mode == "lifting" or ship.mode == "gone"
+	if not lifting:
+		var got: bool = await walk_to_hatch(h, k)
+		lifting = ship.mode == "lifting" or ship.mode == "gone"
+		if not lifting:
+			h.check("at the hatch", got, str(k.focussedUsable))
+			h.down("ui_select")
+			lifting = await h.until(func(): return ship.mode == "lifting", 3.0)
+			h.up("ui_select")
+	h.check("boarded: the lift-off (by the hatch or all aboard)", lifting, ship.mode)
 	h.note("music at boarding", music_state())
 	await h.until(func(): return Level.stage.endingPanel != null, 90.0)
 	h.note("music when the end screen opens", music_state())
@@ -63,3 +72,4 @@ func run(h) -> void:
 	var st: Dictionary = music_state()
 	h.check("the end screen is up", Level.stage.endingPanel != null and GameWorld.won, GameWorld.won)
 	h.check("vanilla's win music plays on the end screen", st["playing"] and st["ending"] and st["db"] > -10.0, st)
+	h.check("the keeper's own win music", load("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t398_win_music.gd").music_state(h.keeper().techId)["own"], [st["file"], h.keeper().techId])
