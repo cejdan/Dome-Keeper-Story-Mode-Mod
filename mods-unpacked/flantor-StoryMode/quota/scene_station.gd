@@ -700,8 +700,16 @@ func _cleanup(t_: float, delta: float) -> void:
 		"out":
 			flap = move_toward(flap, 1.0, delta * 3.0)
 			if flap >= 1.0:
-				c["state"] = "go" if not c["stops"].is_empty() else "home"
+				c["state"] = "peek"
+				c["t"] = 0.0
+		"peek":
+			# nose out of the flap, a look round, then off to work
+			c["t"] += delta
+			c["x"] = move_toward(c["x"], FLAP_X - 9.0, 40.0 * delta)
+			if _once("peek_beep", Quota.PURGE_CLEAN_S + 0.6):
 				_Sfx.play("open", -12.0, 1.9)
+			if c["t"] >= Quota.CLEANER_PEEK_S + 0.4:
+				c["state"] = "go" if not c["stops"].is_empty() else "home"
 		"go":
 			var stop: Dictionary = c["stops"][c["at"]]
 			var want: float = float(stop["x"]) + 9.0      # its nozzle over the spot
@@ -1041,7 +1049,10 @@ func _dead(delta: float) -> void:
 		d["cut"] = lerpf(top, GY + 1.0, k * k * (3.0 - 2.0 * k))
 		d["m"].set_shader_parameter("cut", round(world.position.y + d["cut"] * world.scale.y))
 		d["m"].set_shader_parameter("clock", clock)
-		d["m"].set_shader_parameter("ghost", clampf(1.0 - (d["t"] - 1.2) / 2.2, 0.0, 1.0) * 0.8)
+		var ghost: float = clampf(1.0 - (d["t"] - 1.2) / 2.2, 0.0, 1.0) * 0.8
+		d["m"].set_shader_parameter("ghost", ghost)
+		if ghost <= 0.0 and k >= 1.0:
+			d["g"].visible = false      # nothing left of them, not even the line's last pixels
 		if k < 1.0:
 			for n in 3:
 				air.add(Vector2(d["x"] + rng.randf_range(-6, 6), d["cut"] + rng.randf_range(-3, 3)), Vector2(rng.randf_range(60, 200), rng.randf_range(-40, 20)), rng.randf_range(0.4, 1.2), 1.0, [Color("ffd08a"), Color("ff7a40"), Color("fff4e0")][rng.randi() % 3])

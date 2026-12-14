@@ -43,7 +43,7 @@ func run(h) -> void:
 	var room: Dictionary = {}
 	while is_instance_valid(sc) and sc.step == "purge":
 		if sc.reset_t >= 0.0 and room.is_empty():
-			room = {"ash": sc.scorch_a.filter(func(a): return a > 0.0).size(), "haze": sc.air.ps.size(),
+			room = {"ash": sc.scorch_a.filter(func(a): return a > 0.0).size(), "haze": sc.air.ps.size(), "remains": sc.dead.filter(func(d): return d["g"].visible).size(),
 				"robot": sc.robot.body, "lid": sc.robot.lid, "emit": sc.emit, "flap": sc.flap, "red": sc.red, "scorched": sc.scorch.size()}
 		await h.frames(1)
 		if sc.purge_t >= next:
@@ -57,7 +57,7 @@ func run(h) -> void:
 	var order: Array = ["purge", "field", "land", "eye", "walk", "aim", "fire", "leave", "clean", "reset", "black"]
 	var at: Array = order.map(func(m): return got.find(m))
 	h.check("the beats in order", not at.has(-1) and _sorted(at), at)
-	h.check("the room put back as it was", room.get("ash", 1) == 0 and room.get("haze", 1) == 0 and not room.get("robot", true) and room.get("lid", 1.0) <= 0.0 and room.get("emit", 1.0) <= 0.0 and room.get("flap", 1.0) <= 0.0 and room.get("scorched", 0) > 0, room)
+	h.check("the room put back as it was", room.get("ash", 1) == 0 and room.get("haze", 1) == 0 and room.get("remains", 1) == 0 and not room.get("robot", true) and room.get("lid", 1.0) <= 0.0 and room.get("emit", 1.0) <= 0.0 and room.get("flap", 1.0) <= 0.0 and room.get("scorched", 0) > 0, room)
 	var zaps: int = got.filter(func(m): return str(m).begins_with("zap")).size()
 	h.check("every keeper unmade", zaps == sc.team.size(), [zaps, sc.team.size()])
 	h.check("the music's cue played", q.music.log_.has("purge"), q.music.log_)
