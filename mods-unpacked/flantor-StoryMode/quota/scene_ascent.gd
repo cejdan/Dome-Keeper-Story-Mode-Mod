@@ -1,10 +1,11 @@
 extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 
 # Up the beam (#482, v2 #486): every player's keeper hanging on to one of the
-# run's last minerals (#486 notes 2: no crate), from over the dome, through
-# the cloud, up through the hatch in the hauler's belly into the bay. The
-# hatch shuts under them; they let go, the minerals pile up on the doors with
-# the keepers on top, and the belt takes the heap on toward the transfer.
+# run's last minerals (#486 notes 2), from over the dome, through the cloud,
+# up through the hatch in the hauler's belly into the bay. The hatch shuts
+# under them, the belt brings a crate packed with the run's minerals under
+# them, they let go and drop in, and the belt takes the crate on toward the
+# transfer.
 # Art: art/tools/quota/ascent.py (asc_sky, asc_cloud, asc_belly, asc_bay).
 
 const BAY_FLOOR := 340.0             # the bay's floor in the column (bay picture y)
@@ -13,7 +14,10 @@ const DOCK_X := 320.0
 const HATCH_W := 90.0
 const START_Y := 1800.0              # the minerals they hold, at the start, in the column
 const RISE_S := 10.5
-const BELT_AT := 2.2                 # after the drop onto the heap
+const BIN_IN := Vector2(0.6, 1.5)    # the crate coming in on the belt under them (s into the dock)
+const BIN_FROM := 110.0              # from this far right of the hatch
+const DROP_AT := 1.7                 # they let go
+const BELT_AT := 3.0                 # after the drop into the crate
 const BELT_S := 4.2
 
 var sky
@@ -30,9 +34,11 @@ var gems: Gems
 var air: Motes
 var team: Array = []
 var rides: Gems                      # the mineral each keeper holds
-var heap: Heap
+var heap: Heap                       # the minerals packed in the crate
+var bin: Bin
+var bin_front: Bin
 var crate_y: float = START_Y         # the minerals they hold (the first row's)
-var crate_x: float = DOCK_X          # the heap on the belt
+var crate_x: float = DOCK_X + BIN_FROM  # the crate on the belt
 var cam := Vector2.ZERO
 var step: String = "rise"            # rise, dock, belt, out
 var st: float = 0.0
@@ -41,6 +47,8 @@ var beam_a: float = 1.0
 var rng := RandomNumberGenerator.new()
 var mix: Array = []
 var _gem_t: float = 0.0
+var _bin_said: bool = false
+var _bin_stop: bool = false
 
 
 func start() -> void:
@@ -67,13 +75,19 @@ func start() -> void:
 	world.add_child(gems)
 	folk = Node2D.new()
 	world.add_child(folk)
+	bin = Bin.new()
+	folk.add_child(bin)
 	heap = Heap.new()
-	heap.make(mix, 2032, 34)
-	heap.fill = 0.0
+	heap.w = Bin.W - 8.0
+	heap.h = Bin.H + 2.0
+	heap.make(mix, 2032, 44)
 	folk.add_child(heap)
 	team = troupe(folk)
 	rides = Gems.new()
 	folk.add_child(rides)
+	bin_front = Bin.new()
+	bin_front.front = true
+	folk.add_child(bin_front)
 	var best: String = mix[-1][0]
 	for i in team.size():
 		rides.add(Vector2.ZERO, Vector2.ZERO, best)
@@ -102,7 +116,14 @@ func tick(delta: float) -> void:
 				_Sfx.play("ship_door_close", -10.0, 0.8)
 		"dock":
 			doors = clampf(st / 0.9, 0.0, 1.0)
-			heap.fill = clampf((st - 0.5) / 0.7, 0.0, 1.0)
+			var u: float = clampf((st - BIN_IN.x) / (BIN_IN.y - BIN_IN.x), 0.0, 1.0)
+			crate_x = DOCK_X + BIN_FROM * (1.0 - soft(u))
+			if st >= BIN_IN.x and not _bin_said:
+				_bin_said = true
+				_Sfx.play("pull", -12.0, 0.8)
+			if u >= 1.0 and not _bin_stop:
+				_bin_stop = true
+				_Sfx.play("clang", -10.0, 0.9)
 			beam_a = maxf(0.0, beam_a - delta * 2.0)
 			if st > BELT_AT:
 				_to("belt")
@@ -170,31 +191,36 @@ func _place(delta: float) -> void:
 	cloud_front.visible = cloud_front.position.y < V.y and cloud_front.position.y > -100.0
 
 
-# Where the first row holds its minerals once in the bay: their feet just
-# over the doors.
+# Where the first row holds its minerals once in the bay: their feet clear of
+# the crate's rim.
 func _ride_end() -> float:
 	var tall: float = 0.0
 	for p in team:
 		tall = maxf(tall, p.tall)
-	return BAY_FLOOR - 6.0 - 3.0 - tall
+	return BAY_FLOOR - 6.0 - 3.0 - tall - Bin.H - 8.0   # high enough for the crate to come in under them
 
 
 func _team(delta: float) -> void:
-	heap.position = Vector2(round(crate_x), BAY_FLOOR)
+	var foot := Vector2(round(crate_x), BAY_FLOOR)
+	bin.position = foot
+	bin_front.position = foot
+	heap.position = foot + Vector2(0, -2)
 	for i in team.size():
 		var p = team[i]
 		var g: Dictionary = rides.gs[i]
 		var hold := Vector2(DOCK_X - 15.0 + (i % 4) * 10.0, crate_y - (i / 4) * 30.0) + Vector2(sin(clock * 1.3 + i) * 1.0, 0)
 		var at: Vector2 = hold + Vector2(0, 3.0 + p.tall)
 		if step in ["dock", "belt", "out"]:
-			# they let go: the minerals drop onto the doors, the keepers onto the heap
-			var k: float = clampf(((st if step == "dock" else 9.0) - 0.3 - i * 0.1) / 0.6, 0.0, 1.0)
-			var x: float = crate_x - 12.0 + (i % 4) * 8.0 - (i / 4) * 4.0
-			var land := Vector2(x, BAY_FLOOR + heap.top_at(x - crate_x))
-			at = at.lerp(land, k * k) + Vector2(0, -sin(k * PI) * 6.0)
+			# they let go: into the crate, sunk to the waist in its minerals
+			var k: float = clampf(((st if step == "dock" else 9.0) - DROP_AT - i * 0.1) / 0.5, 0.0, 1.0)
+			var x: float = DOCK_X - 14.0 + (i % 4) * 9.0 - (i / 4) * 4.0
+			var land := Vector2(x + crate_x - DOCK_X, BAY_FLOOR - 7.0 - (i / 4) * 2.0)
+			at = at.lerp(land, k * k) + Vector2(0, -sin(k * PI) * 5.0)
+			if k >= 1.0:
+				at = land
 			p.hover = 0.0 if k >= 1.0 else 1.0
-			g["p"] = hold.lerp(Vector2(hold.x, BAY_FLOOR - 3.0), k * k)
-			g["a"] = 1.0 - clampf((k - 0.8) / 0.2, 0.0, 1.0)
+			g["p"] = hold.lerp(Vector2(hold.x, BAY_FLOOR - 9.0), k * k)
+			g["a"] = 1.0 - clampf((k - 0.7) / 0.3, 0.0, 1.0)
 		else:
 			p.hover = 1.0
 			g["p"] = hold

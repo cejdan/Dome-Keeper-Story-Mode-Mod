@@ -74,13 +74,15 @@ const TANK_NAMES: Dictionary = {"keeper1": "ENGINEER", "keeper2": "ASSESSOR", "k
 # The lab's signs, over the doors.
 const SIGNS: Array = ["RECEIVING", "CLONING", "DEPLOYMENT", "BRIDGE"]
 # The keeper's words on the walk, said once each as the leader passes: [where
-# (station x: the belt's end 290, the first tank 430, the last 790, the
-# bridge 1040), who, text]. ALL DRAFT.
+# (station x: the belt's end 290, the first tank 430, the leader's own tank
+# 790, the bridge's chairs 1130-1330), who, text]. The user's words (#486,
+# notes 3).
 const WALK_LINES: Array = [
 	[300.0, "you", "Hello?"],
-	[410.0, "you", "Is that... a keeper?"],
-	[770.0, "you", "That's me."],
-	[1060.0, "you", "Where is everyone?"],
+	[420.0, "you", "Are those... Keepers?"],
+	[765.0, "you", "Is that... me?"],
+	[1080.0, "you", "Everyone's dead...."],
+	[1290.0, "you", "Is this whole ship still running all by itself?"],
 ]
 
 # --- the cleanup robot (quota/scene_station.gd), once the logs close ----------------------
@@ -159,8 +161,19 @@ const PURGE_CHARGE_S := 16.0
 const PURGE_HUSH_S := 19.0          # nothing: half a second of silence
 const PURGE_FIRE_S := 19.5          # the beam, through the field and every keeper
 const PURGE_BEAM_S := 2.0
-const PURGE_BLACK_S := 26.0         # the fade to black
-const PURGE_END_S := 28.0           # the last lines, on black
+# The reset (#486 notes 3): the robot leaps back up through its hatch, a
+# little cleaner comes out of a flap in the end wall, takes up the ashes
+# and runs home; the room as the keeper found it, then black.
+const PURGE_LEAVE_S := 24.0         # it crouches, the hatch over where it came in opens
+const PURGE_JUMP_S := 24.7          # it leaps
+const PURGE_JUMP_T := 0.55          # in the air
+const PURGE_SHUT_S := 25.7          # the hatch shuts behind it
+const PURGE_CLEAN_S := 26.4         # the flap opens, out it comes
+const CLEANER_SPEED := 120.0        # px/s about its work
+const CLEANER_HOME := 230.0        # px/s home
+const CLEAN_SUCK_S := 0.6           # at each patch of ash
+const PURGE_HOLD_S := 3.2           # the room as it was, then the fade
+const PURGE_BLACK_T := 1.8          # the fade to black; the last lines come after it
 const IDLE_WALK_S := 12.0           # the station: nobody walks, the keeper walks on
 const LOGS_IDLE_S := 14.0           # at the console that long: the logs play anyway
 const CLOSE_IDLE_S := 16.0          # the last line up that long: the logs close

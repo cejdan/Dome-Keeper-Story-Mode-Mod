@@ -3,8 +3,8 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 # The station (#486): aboard Deployment Satellite HS-01, walked left to
 # right. Nobody is left aboard; the machine runs on.
 #
-#   receiving  the last minerals come in from the dock on the belt, a heap
-#              with the team on it, under the company's mining music from a
+#   receiving  the last minerals come in from the dock on the belt, a crate
+#              with the team riding in it, under the company's mining music from a
 #              broken speaker
 #   cloning    four tanks, one of each keeper, built from the bottom up (the
 #              signs give how far: Quota.TANKS); what is built floats in the
@@ -75,7 +75,7 @@ var fx: Node2D
 var air: Motes
 var team: Array = []
 var tx: Array = []
-var hop: Array = []                     # each keeper's hop off the heap, 0..1
+var hop: Array = []                     # each keeper's climb out of the crate, 0..1
 var apart: float = 16.0
 var tanks: Array = []                   # {"kind", "pct", "x", "group", "p", "mat", "back", "front", "h", "feet", "lift"}
 var step: String = "arrive"             # arrive, walk, logs, purge, after
@@ -84,7 +84,7 @@ var kx: float = HEAP_TO + 34.0
 var kv: float = 0.0
 var cam: float = 0.0
 var crate_x: float = HEAP_FROM
-var iris: float = 1.0                   # the dock's hatch closing behind the heap
+var iris: float = 1.0                   # the dock's hatch closing behind the crate
 var idle: float = 0.0
 var walked: float = 0.0
 var term = null                         # log_terminal.gd while open
@@ -94,7 +94,9 @@ var shake: float = 0.0
 # the deployment room, at rest
 var arm_x: float = PARK_X
 var claw_y: float = RAIL_Y + 10.0
-var heap: Heap                          # the last minerals, on the belt
+var heap: Heap                          # the minerals packed in the crate
+var bin: Bin                            # the crate on the belt, they ride in it
+var bin_front: Bin
 # the cleanup robot
 var robot: _Robot
 var field_node: _Field
@@ -107,8 +109,8 @@ var pk: Array = []                      # per keeper in the cage: {"v", "goal", 
 var beam: float = 0.0                   # the robot's beam, 0..1
 var beam_reach: float = 0.0             # how far its front has gone, 0..1
 var wall_heat: float = 0.0              # the end wall where it hit
+var beam_hit := Vector2.ZERO            # where
 var flash: float = 0.0                  # the screen going white
-var cracks: Array = []                  # where it landed: x
 var shot_zoom: int = 1
 var _shot_z_fit: int = 0
 var shot_on: String = "wide"
@@ -118,6 +120,11 @@ var white: ColorRect                    # the flashes
 var red: float = 0.0                    # the alarm's light
 var dead: Array = []                    # per keeper: {"i", "g": CanvasGroup, "m": ShaderMaterial, "t": since hit, "x", "h", "jy"}
 var scorch: Array = []                  # floor marks: x
+var scorch_a: Array = []                # each mark's strength, 1 .. 0 cleaned
+var cleaner: _Cleaner                   # the little cleaner (#486 notes 3)
+var flap: float = 0.0                   # its flap in the end wall, open 0..1
+var clean: Dictionary = {}              # its errand: x, face, stops, at, t, state
+var reset_t: float = -1.0               # when the room was clean again
 var after_term = null                   # the last lines, on black
 var rng := RandomNumberGenerator.new()
 var _said: Dictionary = {}              # one-shots of the deployment
@@ -154,12 +161,19 @@ func start() -> void:
 	pod = _Layer.make("pod", V.x, false, PACT_ART)
 	world.add_child(pod)
 	pod.position = Vector2(CRADLE_X - POD.x / 2.0, GY - POD_FEET)
+	bin = Bin.new()
+	world.add_child(bin)
 	heap = Heap.new()
-	heap.make(run_mix(), 23114, 30)
+	heap.w = Bin.W - 8.0
+	heap.h = Bin.H + 2.0
+	heap.make(run_mix(), 23114, 44)
 	world.add_child(heap)
 	folk = Node2D.new()
 	world.add_child(folk)
 	team = troupe(folk)
+	bin_front = Bin.new()
+	bin_front.front = true
+	world.add_child(bin_front)
 	apart = 16.0 if team.size() <= 4 else 12.0
 	for i in team.size():
 		tx.append(crate_x)
@@ -175,6 +189,10 @@ func start() -> void:
 	fx = _Fx.new()
 	fx.s = self
 	world.add_child(fx)
+	cleaner = _Cleaner.new()
+	cleaner.s = self
+	cleaner.visible = false
+	world.add_child(cleaner)
 	air = motes(world, 900)
 	tint = ColorRect.new()
 	tint.size = V
@@ -349,8 +367,14 @@ func _arrive(delta: float) -> void:
 	for i in team.size():
 		hop[i] = clampf((st - BELT_S - 0.3 - i * 0.14) / 0.55, 0.0, 1.0)
 	if st > BELT_S + 0.95 + team.size() * 0.14:
-		kx = HEAP_TO + 34.0
+		kx = _out_x(0)
 		_to("walk")
+
+
+# Where keeper `i` lands climbing out of the crate: in a line right of it,
+# the leader at the front.
+func _out_x(i: int) -> float:
+	return HEAP_TO + 32.0 + (team.size() - 1 - i) * apart
 
 
 # --- the walk -------------------------------------------------------------------------------
@@ -398,6 +422,10 @@ func _walk(delta: float) -> void:
 	for k in Quota.WALK_LINES.size():
 		var l: Array = Quota.WALK_LINES[k]
 		if not _said.has("wl%d" % k) and kx > float(l[0]):
+			# held while another line is on, dropped once the next one's place is passed
+			var next_x: float = float(Quota.WALK_LINES[k + 1][0]) if k + 1 < Quota.WALK_LINES.size() else INF
+			if j.speaking() and kx < next_x:
+				continue
 			_said["wl%d" % k] = true
 			if not j.speaking():
 				j.say([[l[1], l[2]]], _mouth)
@@ -488,6 +516,9 @@ func _close_logs() -> void:
 # cue, which keeps the time.
 
 const CEIL_Y := 14.0
+const FLAP_X := 1486.0                  # the cleaner's flap in the end wall (#486 notes 3)
+const FLAP_W := 12.0
+const FLAP_H := 9.0
 const CAGE_R := 1482.0                  # the field's far wall, before the end wall
 const ROBOT_H := 78.0                   # its height (_Robot: 58 at K 1.35)
 
@@ -495,8 +526,9 @@ const ROBOT_H := 78.0                   # its height (_Robot: 58 at K 1.35)
 const SHOTS: Array = [
 	[0.0, 3, "cage"], [2.4, 2, "cage"], [4.3, 3, "lead"], [6.0, 2, "two"], [7.4, 3, "head"],
 	[9.0, 2, "two"], [11.8, 3, "huddle"], [13.3, 2, "two"], [15.0, 3, "robot"], [16.7, 3, "huddle"],
-	[17.9, 4, "muzzle"], [19.0, 2, "two"], [23.0, 3, "cage"], [24.6, 1, "wide"],
+	[17.9, 4, "muzzle"], [19.0, 2, "two"], [23.0, 3, "cage"], [24.0, 2, "robot"],
 ]
+# then the cleaner, close, and once it is home the room as the keeper found it
 
 
 func _purge_start() -> void:
@@ -541,10 +573,14 @@ func _purge(delta: float) -> void:
 		if _once("line_%s" % l[0], l[0]):
 			j.say([[l[1], l[2]]], _mouth)
 	# the alarm, and the field slamming down
-	red = move_toward(red, 0.0 if t_ >= Q.PURGE_HUSH_S and t_ < Q.PURGE_FIRE_S else 1.0, delta * (8.0 if t_ < Q.PURGE_FIRE_S else 0.5))
+	var calm: bool = (t_ >= Q.PURGE_HUSH_S and t_ < Q.PURGE_FIRE_S) or t_ >= Q.PURGE_SHUT_S
+	red = move_toward(red, 0.0 if calm else 1.0, delta * (8.0 if t_ < Q.PURGE_FIRE_S else 0.5))
 	if _once("alarm2", 1.1) or _once("alarm3", 2.9):
 		_Sfx.play("q_alarm", 0.0, 0.8)
 	emit = clampf(t_ / Q.PURGE_FIELD_S, 0.0, 1.0)
+	if t_ >= Q.PURGE_SHUT_S:
+		# the field's emitters back up into the ceiling
+		emit = clampf(1.0 - (t_ - Q.PURGE_SHUT_S) / 1.2, 0.0, 1.0)
 	if t_ >= Q.PURGE_FIELD_S and t_ < Q.PURGE_FIRE_S:
 		field = move_toward(field, 1.0, delta * 8.0)
 	if _once("field", Q.PURGE_FIELD_S):
@@ -570,16 +606,18 @@ func _purge(delta: float) -> void:
 				var a2: float = PI + rng.randf_range(-1.2, 1.2)
 				air.add(hit + Vector2(0, rng.randf_range(-8, 8)), Vector2(cos(a2), sin(a2)) * rng.randf_range(40, 160), rng.randf_range(0.3, 0.8), 1.0, [Color("fff4e0"), Color("ffb070"), Color("ff6a3c")][rng.randi() % 3])
 		wall_heat = maxf(wall_heat, beam)
-	wall_heat = move_toward(wall_heat, 0.25 if t_ > Q.PURGE_FIRE_S else 0.0, delta * 0.12)
+	wall_heat = move_toward(wall_heat, 0.25 if t_ > Q.PURGE_FIRE_S and t_ < Q.PURGE_LEAVE_S else 0.0, delta * (0.12 if t_ < Q.PURGE_LEAVE_S else 0.2))
 	_dead(delta)
 	# the smoke
-	if t_ > Q.PURGE_FIRE_S + 0.3 and rng.randf() < delta * 16.0:
+	if t_ > Q.PURGE_FIRE_S + 0.3 and t_ < Q.PURGE_LEAVE_S + 1.0 and rng.randf() < delta * 16.0:
 		air.add(Vector2(rng.randf_range(cage.x, cage.y), GY - rng.randf_range(2, 30)), Vector2(rng.randf_range(-4, 6), -rng.randf_range(6, 16)), rng.randf_range(2.5, 4.5), rng.randf_range(2.0, 4.0), Color(0.2, 0.18, 0.2, 0.5))
-	if _once("black", Q.PURGE_BLACK_S):
-		j.fade(1.0, 1.8)
-		mark("black")
-	if t_ >= Q.PURGE_END_S:
-		_to("after")
+	_cleanup(t_, delta)
+	if reset_t >= 0.0:
+		if _once("black", reset_t + Q.PURGE_HOLD_S):
+			j.fade(1.0, Q.PURGE_BLACK_T)
+			mark("black")
+		if t_ >= reset_t + Q.PURGE_HOLD_S + Q.PURGE_BLACK_T + 0.3:
+			_to("after")
 	_shot(t_)
 	robot.queue_redraw()
 
@@ -589,6 +627,12 @@ func _shot(t_: float) -> void:
 		if t_ >= float(s_[0]):
 			shot_zoom = int(s_[1])
 			shot_on = s_[2]
+	if reset_t >= 0.0:
+		shot_zoom = 1
+		shot_on = "wide"
+	elif not clean.is_empty() and flap >= 0.5:
+		shot_zoom = 3
+		shot_on = "cleaner"
 	if shot_on == "two":
 		# both in it, the robot's back to the end wall: wider if a big team's cell needs it
 		# (fitted where it stands as the shot opens, so a shot never jumps)
@@ -620,6 +664,8 @@ func _shot_at(what: String) -> Vector2:
 			return Vector2(robot.at.x + 14.0, GY - ROBOT_H * 0.5)
 		"muzzle":
 			return robot.muzzle() + Vector2(-4, 0)
+		"cleaner":
+			return Vector2(float(clean["x"]) + 14.0 * float(clean["face"]), GY - 24.0)
 		"huddle":
 			var lo: float = INF
 			for x: float in tx:
@@ -628,17 +674,116 @@ func _shot_at(what: String) -> Vector2:
 	return Vector2(W - V.x / 2.0, V.y / 2.0)
 
 
+# --- the reset (#486 notes 3) ------------------------------------------------------------
+
+# The little cleaner: out of its flap, along the floor to each patch of ash
+# (right to left), sucks it up, and scurries home. Then the room is as the
+# keeper found it: no ash, no smoke, the field and the robot gone.
+func _cleanup(t_: float, delta: float) -> void:
+	var Q = Quota
+	if t_ < Q.PURGE_CLEAN_S:
+		return
+	if clean.is_empty():
+		var xs: Array = scorch.duplicate()
+		xs.sort()
+		xs.reverse()
+		var stops: Array = []
+		for x: float in xs:
+			if stops.is_empty() or float(stops[-1]["x"]) - x > 12.0:
+				stops.append({"x": x, "n": 1})
+			else:
+				var st_: Dictionary = stops[-1]
+				st_["x"] = (float(st_["x"]) * st_["n"] + x) / (st_["n"] + 1)
+				st_["n"] += 1
+		clean = {"x": FLAP_X + FLAP_W / 2.0, "face": -1.0, "stops": stops, "at": 0, "t": 0.0, "state": "out", "bob": 0.0}
+		_Sfx.play("ship_door_open", -16.0, 1.9)
+		mark("clean")
+	var c: Dictionary = clean
+	match c["state"]:
+		"out":
+			flap = move_toward(flap, 1.0, delta * 3.0)
+			if flap >= 1.0:
+				c["state"] = "go" if not c["stops"].is_empty() else "home"
+				_Sfx.play("open", -12.0, 1.9)
+		"go":
+			var stop: Dictionary = c["stops"][c["at"]]
+			var want: float = float(stop["x"]) + 9.0      # its nozzle over the spot
+			c["x"] = move_toward(c["x"], want, Q.CLEANER_SPEED * delta)
+			c["face"] = -1.0
+			if c["x"] == want:
+				c["state"] = "work"
+				c["t"] = 0.0
+				_Sfx.play("q_drone", -16.0, 2.2)
+		"work":
+			var stop: Dictionary = c["stops"][c["at"]]
+			c["t"] += delta
+			var k: float = clampf(c["t"] / Q.CLEAN_SUCK_S, 0.0, 1.0)
+			var noz := Vector2(c["x"] - 8.0, GY - 2.0)
+			for m in scorch.size():
+				if absf(scorch[m] - float(stop["x"])) <= 12.0:
+					scorch_a[m] = minf(scorch_a[m], 1.0 - k)
+			if rng.randf() < delta * 40.0:
+				var from := Vector2(float(stop["x"]) + rng.randf_range(-7, 7), GY - rng.randf_range(0, 3))
+				air.add(from, (noz - from) / 0.2, 0.2, 1.0, [Color(0.42, 0.4, 0.42, 0.9), Color(0.62, 0.6, 0.6, 0.9)][rng.randi() % 2])
+			if k >= 1.0:
+				c["at"] += 1
+				_Sfx.play("open", -14.0, 2.1)
+				c["state"] = "go" if c["at"] < c["stops"].size() else "home"
+				if c["state"] == "home":
+					_Sfx.play("open", -12.0, 2.6)
+		"home":
+			c["face"] = 1.0
+			var home: float = FLAP_X + FLAP_W + 8.0
+			c["x"] = move_toward(c["x"], home, Q.CLEANER_HOME * delta)
+			if c["x"] >= home:
+				c["state"] = "in"
+		"in":
+			flap = move_toward(flap, 0.0, delta * 3.0)
+			if flap <= 0.0:
+				c["state"] = "done"
+				reset_t = t_
+				air.ps.clear()      # the last of the haze: the room as it was
+				_Sfx.play("clang", -18.0, 1.6)
+				_music_back()
+				mark("reset")
+	c["bob"] = (1.0 if c["state"] in ["go", "home"] and fposmod(clock * 14.0, 1.0) < 0.5 else 0.0)
+	cleaner.visible = c["state"] not in ["done"]
+	cleaner.queue_redraw()
+
+
+# How much ash is left near `x` (0: none).
+func _ash_at(x: float) -> float:
+	var a: float = 0.0
+	for m in scorch.size():
+		if absf(scorch[m] - x) <= 12.0:
+			a = maxf(a, scorch_a[m])
+	return a
+
+
+# Once the room is clean: the bay's speaker, far off down the station, back on
+# its song, as when the keeper came aboard.
+func _music_back() -> void:
+	var m = j.music
+	if not m.has_method("vplay"):
+		return
+	var o: Dictionary = m.PA_FX.duplicate()
+	o.merge({"db": -60.0, "room": 0.55, "damp": 0.4})
+	m.vplay("pa", m.PA_SONG, o)
+	m.vset("pa", "db", -30.0, 3.0)
+
+
 # --- the robot ---------------------------------------------------------------------------
 
 func _robot(t_: float, delta: float) -> void:
 	var Q = Quota
 	# the ceiling opens over the far side of the bridge
-	if t_ > Q.PURGE_DROP_S - 0.5:
+	if t_ > Q.PURGE_DROP_S - 0.5 and t_ < Q.PURGE_LEAVE_S:
 		robot.lid = move_toward(robot.lid, 1.0 if t_ < Q.PURGE_EYE_S + 1.0 else 0.0, delta * 3.0)
 		if _once("hatch", Q.PURGE_DROP_S - 0.5):
 			_Sfx.play("ship_door_open", -6.0, 0.6)
 			_Sfx.play("q_drone", -8.0, 0.6)
-	robot.visible = t_ > Q.PURGE_DROP_S
+	robot.visible = t_ > Q.PURGE_DROP_S - 0.6
+	robot.body = t_ > Q.PURGE_DROP_S and t_ < Q.PURGE_JUMP_S + Q.PURGE_JUMP_T
 	# it drops, hits the floor, crouched from the fall; rises
 	if t_ < Q.PURGE_LAND_S:
 		var u: float = clampf((t_ - Q.PURGE_DROP_S) / (Q.PURGE_LAND_S - Q.PURGE_DROP_S), 0.0, 1.0)
@@ -702,10 +847,44 @@ func _robot(t_: float, delta: float) -> void:
 	elif t_ >= Q.PURGE_FIRE_S:
 		robot.charge = beam
 	robot.recoil = move_toward(robot.recoil, 0.0, delta * 3.0)
-	if t_ > Q.PURGE_FIRE_S + 2.6 and rng.randf() < delta * 10.0:
+	if t_ > Q.PURGE_FIRE_S + 2.6 and t_ < Q.PURGE_LEAVE_S and rng.randf() < delta * 10.0:
 		# it vents
 		air.add(robot.muzzle() + Vector2(-2, -2), Vector2(rng.randf_range(-4, 4), -rng.randf_range(10, 22)), rng.randf_range(1.0, 2.0), rng.randf_range(2.0, 3.0), Color(0.7, 0.7, 0.75, 0.35))
+	if t_ >= Q.PURGE_LEAVE_S:
+		_robot_leave(t_, delta)
 	robot.clock = clock
+
+
+# Done, it goes back the way it came: a crouch, a leap up and back through
+# the hatch where it dropped in, which shuts behind it.
+func _robot_leave(t_: float, delta: float) -> void:
+	var Q = Quota
+	robot.cannon = 0.0 if t_ >= Q.PURGE_JUMP_S else robot.cannon
+	robot.charge = 0.0
+	robot.recoil = 0.0
+	robot.lift = 0.0
+	robot.lid = move_toward(robot.lid, 1.0 if t_ < Q.PURGE_SHUT_S else 0.0, delta * 3.0)
+	if _once("leave", Q.PURGE_LEAVE_S):
+		_Sfx.play("ship_door_open", -6.0, 0.6)
+		_Sfx.play("q_servo", -6.0, 0.6)
+		mark("leave")
+	if t_ < Q.PURGE_JUMP_S:
+		robot.crouch = move_toward(robot.crouch, 1.0, delta * 2.5)
+		robot.at = Vector2(robot.stop_x, GY)
+		return
+	var u: float = clampf((t_ - Q.PURGE_JUMP_S) / Q.PURGE_JUMP_T, 0.0, 1.0)
+	robot.crouch = maxf(0.0, 1.0 - u * 4.0)
+	robot.at = Vector2(lerpf(robot.stop_x, robot.from_x, soft(u)), lerpf(GY, -ROBOT_H - 40.0, pow(u, 1.5)))
+	if _once("jump", Q.PURGE_JUMP_S):
+		shake = 5.0
+		_Sfx.play("boom", -4.0, 0.7)
+		_Sfx.play("drop", -6.0, 0.6)
+		for i in 30:
+			var side: float = -1.0 if i % 2 == 0 else 1.0
+			air.add(Vector2(robot.stop_x + side * rng.randf_range(4, 16), GY - 1.0), Vector2(side * rng.randf_range(30, 110), -rng.randf_range(2, 30)), rng.randf_range(0.4, 1.0), 1.0, Color(0.5, 0.5, 0.56, 0.6))
+	if _once("shut", Q.PURGE_SHUT_S):
+		_Sfx.play("clang", -6.0, 0.5)
+		shake = maxf(shake, 1.5)
 
 
 func _landed() -> void:
@@ -714,7 +893,6 @@ func _landed() -> void:
 	_Sfx.play("ship_land", -2.0, 0.6)
 	_Sfx.play("boom", -2.0, 0.5)
 	_Sfx.play("drop", -4.0, 0.45)
-	cracks.append(robot.at.x)
 	for i in 70:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		air.add(Vector2(robot.at.x + side * rng.randf_range(6, 20), GY - rng.randf_range(0, 4)), Vector2(side * rng.randf_range(40, 160), -rng.randf_range(4, 50)), rng.randf_range(0.5, 1.4), [1.0, 2.0][rng.randi() % 2], [Color(0.55, 0.55, 0.62, 0.7), Color("ffd08a"), Color(0.4, 0.4, 0.46, 0.6)][rng.randi() % 3])
@@ -735,6 +913,7 @@ func _stomp() -> void:
 
 
 func _fire() -> void:
+	beam_hit = robot.beam_end()
 	flash = 1.0
 	shake = 7.0
 	field = 0.0
@@ -863,7 +1042,7 @@ func _dead(delta: float) -> void:
 		if k < 1.0:
 			for n in 3:
 				air.add(Vector2(d["x"] + rng.randf_range(-6, 6), d["cut"] + rng.randf_range(-3, 3)), Vector2(rng.randf_range(60, 200), rng.randf_range(-40, 20)), rng.randf_range(0.4, 1.2), 1.0, [Color("ffd08a"), Color("ff7a40"), Color("fff4e0")][rng.randi() % 3])
-		if d["t"] > 0.6 and rng.randf() < delta * 5.0:
+		if d["t"] > 0.6 and _ash_at(d["x"]) > 0.0 and purge_t < Quota.PURGE_LEAVE_S + 1.0 and rng.randf() < delta * 5.0:
 			air.add(Vector2(d["x"] + rng.randf_range(-5, 5), GY - 2.0), Vector2(rng.randf_range(-3, 3), -rng.randf_range(6, 14)), rng.randf_range(1.2, 2.2), 1.0, Color(0.55, 0.55, 0.6, 0.5))
 
 
@@ -888,6 +1067,7 @@ func _unmake(i: int) -> void:
 	var jy: float = pk[i]["jy"] if i < pk.size() else 0.0
 	dead.append({"i": i, "g": g, "m": m, "t": 0.0, "x": tx[i], "h": p.tall, "jy": jy, "cut": GY - p.tall})
 	scorch.append(tx[i])
+	scorch_a.append(1.0)
 	mark("zap%d" % i)
 
 
@@ -1006,7 +1186,9 @@ func _place(delta: float) -> void:
 	main.lights("near_x", kx)
 	main.lights("near_gain", 0.25)
 	pod.position = Vector2(CRADLE_X - POD.x / 2.0, GY - POD_FEET)
-	heap.position = Vector2(round(crate_x), BELT_TOP)
+	bin.position = Vector2(round(crate_x), BELT_TOP)
+	bin_front.position = bin.position
+	heap.position = bin.position + Vector2(0, -2)
 
 
 func _team(delta: float) -> void:
@@ -1022,9 +1204,9 @@ func _team(delta: float) -> void:
 		var x0: float = tx[i]
 		var y: float = GY
 		if step == "arrive":
-			var hx: float = -9.0 + (i % 4) * 6.0 + (i / 4) * 3.0
-			var on := Vector2(crate_x + hx, BELT_TOP + heap.top_at(hx) + 1.0 - (i / 4) * 2.0)
-			var off := Vector2(HEAP_TO + 34.0 - i * apart, GY)
+			var hx: float = -14.0 + (i % 4) * 9.0 - (i / 4) * 4.0
+			var on := Vector2(crate_x + hx, BELT_TOP - 7.0 - (i / 4) * 2.0)
+			var off := Vector2(_out_x(i), GY)
 			var h: float = soft(hop[i])
 			var at: Vector2 = on.lerp(off, h) + Vector2(0, -sin(hop[i] * PI) * 14.0)
 			tx[i] = at.x
@@ -1039,7 +1221,7 @@ func _team(delta: float) -> void:
 				tx[i] = tx[i - 1] - signf(gap) * apart
 			elif absf(kv) < 4.0 and absf(gap) < apart - 1.0:
 				tx[i] -= (1.0 if gap >= 0.0 else -1.0) * 26.0 * delta
-			tx[i] = maxf(tx[i], HEAP_TO + 10.0)
+			tx[i] = maxf(tx[i], HEAP_TO + 30.0)
 			p.vel = Vector2(clampf((tx[i] - x0) / maxf(delta, 0.001), -SPEED, SPEED), 0)
 		if step == "logs":
 			p.vel = Vector2.ZERO
@@ -1200,7 +1382,7 @@ class _Fx extends Node2D:
 			draw_rect(Rect2(c.x - hw, c.y + y, hw * 2.0 + 1.0, 1), col)
 
 	func _draw() -> void:
-		# the dock's iris closing behind the heap
+		# the dock's iris closing behind the crate
 		if s.iris > 0.0:
 			_disc(s.DOCK, round(29.0 * s.iris), Color("020306"))
 			if s.iris > 0.1:
@@ -1233,12 +1415,33 @@ class _Fx extends Node2D:
 			draw_rect(Rect2(x0, s.GY, dw, 4), Color("2a313d"))
 			draw_rect(Rect2(x0, s.GY, dw, 1), Color("76828f"))
 		# where the robot's beam left the keepers: a burn on the floor
-		for x: float in s.scorch:
-			draw_rect(Rect2(round(x) - 7, s.GY - 1, 14, 2), Color(0.04, 0.03, 0.03, 0.75))
-			draw_rect(Rect2(round(x) - 4, s.GY - 2, 8, 1), Color(0.04, 0.03, 0.03, 0.6))
+		for c in s.scorch.size():
+			var x: float = s.scorch[c]
+			var sa: float = s.scorch_a[c] if c < s.scorch_a.size() else 1.0
+			if sa <= 0.0:
+				continue
+			draw_rect(Rect2(round(x) - 7, s.GY - 1, 14, 2), Color(0.04, 0.03, 0.03, 0.75 * sa))
+			draw_rect(Rect2(round(x) - 4, s.GY - 2, 8, 1), Color(0.04, 0.03, 0.03, 0.6 * sa))
+			# what is left of the keeper: a little heap of ash
+			var ah: int = int(round(3.0 * sa))
+			for k in ah:
+				draw_rect(Rect2(round(x) - 3 + k, s.GY - 2 - k, 7 - k * 2, 1), Color(0.42, 0.4, 0.42, sa).lerp(Color(0.62, 0.6, 0.6, sa), k * 0.4))
 			for n in 3:
 				if fposmod(s.clock * 1.3 + n * 0.37 + x * 0.01, 1.0) < 0.5:
-					draw_rect(Rect2(round(x) - 5 + n * 4, s.GY - 1, 1, 1), Color(1.0, 0.45, 0.2, 0.7))
+					draw_rect(Rect2(round(x) - 5 + n * 4, s.GY - 1, 1, 1), Color(1.0, 0.45, 0.2, 0.7 * sa * sa))
+		# the cleaner's flap at the foot of the end wall
+		if s.flap > 0.0:
+			var fx_: float = s.FLAP_X
+			var fy: float = s.GY - s.FLAP_H
+			draw_rect(Rect2(fx_ - 1, fy - 2, s.FLAP_W + 2, s.FLAP_H + 2), Color("151a22"))
+			draw_rect(Rect2(fx_ - 1, fy - 2, s.FLAP_W + 2, 1), Color("76828f"))
+			for k in range(0, int(s.FLAP_W) + 2, 4):
+				draw_rect(Rect2(fx_ - 1 + k, fy - 1, 2, 1), Color("f2b632"))
+			draw_rect(Rect2(fx_, fy, s.FLAP_W, s.FLAP_H), Color("020306"))
+			var shut: float = round(s.FLAP_H * (1.0 - s.flap))
+			if shut >= 1.0:
+				draw_rect(Rect2(fx_, fy, s.FLAP_W, shut), Color("2a313d"))
+				draw_rect(Rect2(fx_, fy + shut - 1, s.FLAP_W, 1), Color("46505e"))
 		# the system console's screen: idle lines, or the logs running
 		var sr: Rect2 = s.TERM_SCREEN
 		var on: bool = s.step == "logs"
@@ -1247,15 +1450,9 @@ class _Fx extends Node2D:
 			draw_rect(Rect2(sr.position.x + 2, sr.position.y + 3 + row * 4, lw, 1), Color(0.37, 0.96, 0.66, 0.55 if on else 0.25))
 		if fposmod(s.clock, 1.0) < 0.5:
 			draw_rect(Rect2(sr.position.x + 2, sr.position.y + 18, 2, 2), Color(0.62, 0.96, 0.78, 0.9))
-		# where the robot landed: the floor cracked
-		for x: float in s.cracks:
-			var xi: float = round(x)
-			for k: Array in [[-14, 0], [-9, 1], [-4, 0], [3, 1], [8, 0], [13, 1]]:
-				draw_rect(Rect2(xi + k[0], s.GY + k[1], 3, 1), Color("07080d"))
-			draw_rect(Rect2(xi - 16, s.GY, 32, 1), Color(0.03, 0.03, 0.05, 0.6))
 		# the end wall where the beam hit
 		if s.wall_heat > 0.0:
-			var he: Vector2 = s.robot.beam_end()
+			var he: Vector2 = s.beam_hit
 			for r: Array in [[22.0, 0.10], [13.0, 0.25], [6.0, 0.6]]:
 				draw_rect(Rect2(he.x + 2.0 - r[0] * 0.4, he.y - r[0], r[0] * 0.8, r[0] * 2.0), Color(1.0, 0.45, 0.2, r[1] * s.wall_heat))
 
@@ -1350,6 +1547,7 @@ class _Robot extends Node2D:
 	var visor: float = 0.0
 	var flare: float = 0.0
 	var cannon: float = 0.0              # 0 down by its side .. 1 on the keepers
+	var body: bool = false               # drawn (the hatch draws without it)
 	var charge: float = 0.0
 	var recoil: float = 0.0
 	var clock: float = 0.0
@@ -1409,7 +1607,7 @@ class _Robot extends Node2D:
 
 	func _draw() -> void:
 		_hatch()
-		if not visible:
+		if not body:
 			return
 		# the far leg and the far arm, darker
 		_leg(0, HULL_D, HULL)
@@ -1540,3 +1738,60 @@ class _Robot extends Node2D:
 		draw_rect(Rect2(hx - 32, cy - 2, dw, 3), Color("2a313d"))
 		draw_rect(Rect2(hx + 32 - dw, cy - 2, dw, 3), Color("2a313d"))
 		draw_rect(Rect2(hx - 33, cy + 1, 66, 1), Color(1.0, 0.25, 0.15, 0.6 * lid * (0.6 + 0.4 * sin(clock * 5.0))))
+
+
+# The little cleaner (#486 notes 3): a squat company bot on four wheels, a
+# lamp for an eye, a nozzle in front, an aerial with a blinking light. Drawn
+# in code, facing `clean.face`; `clean.x` is its middle on the floor. It goes
+# in and out of its flap under the end wall's own shadow: past the flap it
+# is not drawn.
+class _Cleaner extends Node2D:
+	var s
+
+	const OUT := Color("05060a")
+
+	func _draw() -> void:
+		var c: Dictionary = s.clean
+		if c.is_empty():
+			return
+		var f: float = c["face"]
+		var x: float = round(c["x"])
+		var y: float = s.GY - c["bob"]
+		var clip: float = s.FLAP_X
+		# body: 14 wide, a low dome
+		var rows: Array = [[-5, 4], [-6, 6], [-7, 7], [-7, 7], [-7, 7], [-7, 7]]
+		for k in rows.size():
+			var yy: float = y - 8.0 + k
+			var a: float = x + rows[k][0]
+			var b: float = x + rows[k][1]
+			_span(a - 1, b + 1, yy - (1 if k == 0 else 0), OUT, clip)
+		for k in rows.size():
+			var yy: float = y - 8.0 + k
+			var col: Color = Color("c9c2a8") if k < 2 else Color("9e977f")
+			if k == 3:
+				col = Color("f2b632")
+			if k == 4:
+				col = Color("151a22")
+			_span(x + rows[k][0], x + rows[k][1], yy, col, clip)
+		# wheels
+		for wx: float in [-5.0, -1.0, 3.0]:
+			_span(x + wx, x + wx + 2.0, y - 2.0, Color("2a313d"), clip)
+			_span(x + wx, x + wx + 2.0, y - 1.0, OUT, clip)
+		# the eye and the nozzle, in front
+		_span(x + f * 4.0 - (1.0 if f < 0.0 else 0.0), x + f * 4.0 + (0.0 if f < 0.0 else 1.0), y - 7.0, Color("7fe0ff"), clip)
+		var nx: float = x + f * 8.0
+		_span(minf(nx, nx - f * 2.0), maxf(nx, nx - f * 2.0), y - 3.0, Color("46505e"), clip)
+		_span(nx - (1.0 if f < 0.0 else 0.0), nx + (0.0 if f < 0.0 else 1.0), y - 2.0, Color("2a313d"), clip)
+		# aerial
+		_span(x - f * 3.0, x - f * 3.0, y - 11.0, Color("46505e"), clip)
+		_span(x - f * 3.0, x - f * 3.0, y - 10.0, Color("46505e"), clip)
+		if fposmod(s.clock * 2.0, 1.0) < 0.5:
+			_span(x - f * 3.0, x - f * 3.0, y - 12.0, Color("ff5a3c"), clip)
+
+	# One row of pixels from a to b (inclusive), left of `clip` only.
+	func _span(a: float, b: float, y: float, col: Color, clip: float) -> void:
+		var lo: float = minf(a, b)
+		var hi: float = minf(maxf(a, b), clip - 1.0)
+		if hi < lo:
+			return
+		draw_rect(Rect2(lo, y, hi - lo + 1.0, 1), col)

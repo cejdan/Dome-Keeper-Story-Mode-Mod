@@ -79,9 +79,9 @@ class Gems extends Node2D:
 			draw_texture(t, ((g["p"] as Vector2) - t.get_size() / 2.0).round(), Color(1, 1, 1, g["a"]))
 
 
-# A heap of the run's minerals (#486 notes 2: no crate, the keepers ride the
-# last minerals up and land on them): drawn bottom first, a mound `w` wide and
-# `h` high whose foot is the node. `fill` 0..1 shows it piling up.
+# A heap of the run's minerals (#486 notes 2): drawn bottom first, a mound `w`
+# wide and `h` high whose foot is the node. `fill` 0..1 shows it piling up.
+# Inside a Bin, only its top shows over the rim.
 class Heap extends Node2D:
 	var w: float = 34.0
 	var h: float = 11.0
@@ -131,6 +131,45 @@ class Heap extends Node2D:
 		for i in k:
 			var t: Texture2D = pieces[i][1]
 			draw_texture(t, (pieces[i][0] as Vector2) - t.get_size() / 2.0)
+
+
+# The company's open-topped crate (#486 notes 2, round 2): the minerals packed
+# in it and the keepers riding in on top of them. Amber like the hauler's
+# containers, ribbed, stencilled HM. Two nodes so the keepers sit inside: the
+# back (`front` false: the inside, its back wall) under the heap and the
+# keepers, the front face over them. The node is its foot's middle.
+class Bin extends Node2D:
+	const W := 46.0
+	const H := 14.0                  # the front face's height: the rim
+	const OUT := Color("05060a")
+	var front: bool = false
+
+	func _draw() -> void:
+		var r := Rect2(-W / 2.0, -H, W, H)
+		if not front:
+			# the back wall, darker, a little over the rim; the inside's shadow
+			draw_rect(Rect2(r.position + Vector2(1, -3), Vector2(W - 2, 4)).grow(1), OUT)
+			draw_rect(Rect2(r.position + Vector2(1, -3), Vector2(W - 2, 4)), Color("6b4512"))
+			draw_rect(Rect2(r.position + Vector2(2, -3), Vector2(W - 4, 1)), Color("a8721c"))
+			draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(W - 2, H - 1)), Color("1a1208"))
+			return
+		draw_rect(Rect2(r.position.x - 1, r.position.y - 1, W + 2, H + 1), OUT)
+		draw_rect(r, Color("a8721c"))
+		draw_rect(Rect2(r.position, Vector2(W, 2)), Color("f2b632"))
+		draw_rect(Rect2(r.position + Vector2(0, H - 2), Vector2(W, 2)), Color("6b4512"))
+		for x in range(3, int(W) - 2, 4):
+			draw_rect(Rect2(r.position + Vector2(x, 3), Vector2(1, H - 5)), Color("6b4512"))
+		# corner posts
+		for x: float in [r.position.x, r.end.x - 2.0]:
+			draw_rect(Rect2(x, r.position.y, 2, H), Color("7a5214"))
+		# the stencil
+		var at: Vector2 = r.position + Vector2(W / 2.0 - 7.0, 4)
+		draw_rect(Rect2(at, Vector2(14, 7)), Color("151a22"))
+		var font_px: Array = ["101010", "101101", "111101", "101101", "101101"]
+		for yy in font_px.size():
+			for xx in 6:
+				if font_px[yy][xx] == "1":
+					draw_rect(Rect2(at + Vector2(2 + xx + (1 if xx > 2 else 0), 1 + yy), Vector2.ONE), Color("f2b632"))
 
 
 # --- stars --------------------------------------------------------------------------------
