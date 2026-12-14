@@ -71,4 +71,5 @@ func run(h) -> void:
 			h.check("Quota Fulfilled", Level.stage.endingPanel.titleLabel.text == Quota.TITLE, Level.stage.endingPanel.titleLabel.text)
 		h.check("one end screen", Level.mode.end_screens == 1, Level.mode.end_screens)
 		var kp: Vector2 = Level.getDome("team1").getKeeperPosition()
+		h.check("then vanilla's run-end music, the title theme gone", await h.until(func(): return Audio.isMusicPlaying() and not load("res://mods-unpacked/flantor-StoryMode/quota/quota_director.gd").find().music.vhas("title"), 45.0))
 		h.check("the clones are in the new dome (#486 notes 3)", Keepers.getAll().all(func(k): return k.visible and k.global_position.distance_to(kp) < 48.0), Keepers.getAll().map(func(k): return [k.visible, k.global_position - kp]))

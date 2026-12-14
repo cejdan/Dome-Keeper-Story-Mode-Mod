@@ -209,19 +209,13 @@ func _play_quota(_pid: String, _q: int, from: String) -> void:
 	_step("done")
 
 
-# The end screen: the next keeper's title theme plays on behind it, as at the
-# start of a run, instead of vanilla's ending music.
+# The end screen: vanilla's run-end music, as after the other endings (#486:
+# the next keeper's title theme, which plays as the new dome falls, fades out
+# under it rather than playing on).
 func run_over() -> void:
-	if music == null or not is_instance_valid(music) or not music.vhas("title"):
-		await super()
-		return
-	if input != null and is_instance_valid(input) and not input.desintegrating:
-		input.desintegrate()
-	input = null
-	state = "done"
-	if journey != null and is_instance_valid(journey):
-		_waiting(false)
-		journey.close()
+	if music != null and is_instance_valid(music) and music.has_method("vstop"):
+		music.vstop("title", 3.0)
+	await super()
 
 
 func cast_now() -> Array:
