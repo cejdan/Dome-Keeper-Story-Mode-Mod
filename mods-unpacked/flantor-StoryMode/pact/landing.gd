@@ -4,7 +4,9 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_scene.gd"
 # game: the old dome is gone, and a new one crashes down where it stood, over
 # the mine this run dug (vanilla's landing, stages/landing/Impact.tscn). The
 # cameras stay on it through the end screen, whose Show Mine button then works
-# as after any run. Nobody steps out: the new keeper isn't shown.
+# as after any run. The team is in it when it lands (#486 notes 3): the same
+# keepers that finished the run, stood where a run starts them (the clones,
+# in Fill Quota's ending; the players come home, in the pact's).
 
 const NAME := "StoryPactLanding"
 
@@ -47,6 +49,7 @@ func start() -> void:
 	# a new dome: no cracks in it
 	if dome.get("cracks_overlay") != null:
 		dome.cracks_overlay.hide()
+	_board()
 	# vanilla's gag under a dome about to land: a loaded save still has it
 	for w in Level.worldsByTeamId.values():
 		w.domeImpact()
@@ -60,23 +63,29 @@ func start() -> void:
 func _revealed() -> void:
 	landed = true
 	mark("landed")
-	_nobody()
 
 
-func _nobody() -> void:
-	for k in _keepers:
-		if is_instance_valid(k):
-			k.visible = false
+# Every keeper into the new dome, where vanilla stands them at a run's start
+# (LevelStage.getRandomKeeperStartPosition without the random): what they
+# carry left behind in the mine. The same on every game, so peers agree.
+# Impact hides them until the dust settles and shows them again.
+func _board() -> void:
+	var at: Vector2 = dome.getKeeperPosition()
+	var n: int = _keepers.size()
+	for i in n:
+		var k = _keepers[i]
+		for c in k.carriedCarryables.duplicate():
+			if is_instance_valid(c):
+				k.dropCarry(c)
+		var pos: Vector2 = at + Vector2((i - (n - 1) / 2.0) * 9.0, 0.0)
+		if k.techId == "keeper3":
+			pos.y = -17.0
+		k.teleport(pos)
+		if "velocity" in k:
+			k.velocity = Vector2.ZERO
 
 
 func tick(delta: float) -> void:
 	_advance(delta, "")
-	_nobody()
 	if t >= Pact.LANDED_S and landed:
 		over = true
-
-
-# The end screen may come with someone still showing keepers.
-func _process(_d: float) -> void:
-	if landed:
-		_nobody()
