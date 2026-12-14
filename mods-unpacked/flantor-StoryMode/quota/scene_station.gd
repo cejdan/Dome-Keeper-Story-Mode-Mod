@@ -528,7 +528,8 @@ const SHOTS: Array = [
 	[9.0, 2, "two"], [11.8, 3, "huddle"], [13.3, 2, "two"], [15.0, 3, "robot"], [16.7, 3, "huddle"],
 	[17.9, 4, "muzzle"], [19.0, 2, "two"], [23.0, 3, "cage"], [24.0, 2, "robot"],
 ]
-# then the cleaner, close, and once it is home the room as the keeper found it
+# then (PURGE_WIDE_S) the whole room, held: the ashes burning, the cleaner,
+# the room as the keeper found it
 
 
 func _purge_start() -> void:
@@ -627,12 +628,10 @@ func _shot(t_: float) -> void:
 		if t_ >= float(s_[0]):
 			shot_zoom = int(s_[1])
 			shot_on = s_[2]
-	if reset_t >= 0.0:
+	if t_ >= Quota.PURGE_WIDE_S:
+		# the whole room from here on: the ashes, the cleaner, the room as it was
 		shot_zoom = 1
 		shot_on = "wide"
-	elif not clean.is_empty() and flap >= 0.5:
-		shot_zoom = 3
-		shot_on = "cleaner"
 	if shot_on == "two":
 		# both in it, the robot's back to the end wall: wider if a big team's cell needs it
 		# (fitted where it stands as the shot opens, so a shot never jumps)
@@ -664,8 +663,6 @@ func _shot_at(what: String) -> Vector2:
 			return Vector2(robot.at.x + 14.0, GY - ROBOT_H * 0.5)
 		"muzzle":
 			return robot.muzzle() + Vector2(-4, 0)
-		"cleaner":
-			return Vector2(float(clean["x"]) + 14.0 * float(clean["face"]), GY - 24.0)
 		"huddle":
 			var lo: float = INF
 			for x: float in tx:
@@ -740,14 +737,20 @@ func _cleanup(t_: float, delta: float) -> void:
 		"in":
 			flap = move_toward(flap, 0.0, delta * 3.0)
 			if flap <= 0.0:
+				c["state"] = "shut"
+				c["t"] = 0.0
+				_Sfx.play("clang", -18.0, 1.6)
+		"shut":
+			# the last wisp gone: the room as it was
+			c["t"] += delta
+			if air.ps.is_empty() or c["t"] > 2.5:
+				air.ps.clear()
 				c["state"] = "done"
 				reset_t = t_
-				air.ps.clear()      # the last of the haze: the room as it was
-				_Sfx.play("clang", -18.0, 1.6)
 				_music_back()
 				mark("reset")
 	c["bob"] = (1.0 if c["state"] in ["go", "home"] and fposmod(clock * 14.0, 1.0) < 0.5 else 0.0)
-	cleaner.visible = c["state"] not in ["done"]
+	cleaner.visible = c["state"] not in ["shut", "done"]
 	cleaner.queue_redraw()
 
 
@@ -1042,7 +1045,7 @@ func _dead(delta: float) -> void:
 		if k < 1.0:
 			for n in 3:
 				air.add(Vector2(d["x"] + rng.randf_range(-6, 6), d["cut"] + rng.randf_range(-3, 3)), Vector2(rng.randf_range(60, 200), rng.randf_range(-40, 20)), rng.randf_range(0.4, 1.2), 1.0, [Color("ffd08a"), Color("ff7a40"), Color("fff4e0")][rng.randi() % 3])
-		if d["t"] > 0.6 and _ash_at(d["x"]) > 0.0 and purge_t < Quota.PURGE_LEAVE_S + 1.0 and rng.randf() < delta * 5.0:
+		if d["t"] > 0.6 and _ash_at(d["x"]) > 0.5 and rng.randf() < delta * 5.0:
 			air.add(Vector2(d["x"] + rng.randf_range(-5, 5), GY - 2.0), Vector2(rng.randf_range(-3, 3), -rng.randf_range(6, 14)), rng.randf_range(1.2, 2.2), 1.0, Color(0.55, 0.55, 0.6, 0.5))
 
 
@@ -1423,12 +1426,12 @@ class _Fx extends Node2D:
 			draw_rect(Rect2(round(x) - 7, s.GY - 1, 14, 2), Color(0.04, 0.03, 0.03, 0.75 * sa))
 			draw_rect(Rect2(round(x) - 4, s.GY - 2, 8, 1), Color(0.04, 0.03, 0.03, 0.6 * sa))
 			# what is left of the keeper: a little heap of ash
-			var ah: int = int(round(3.0 * sa))
+			var ah: int = int(round(4.0 * sa))
 			for k in ah:
 				draw_rect(Rect2(round(x) - 3 + k, s.GY - 2 - k, 7 - k * 2, 1), Color(0.42, 0.4, 0.42, sa).lerp(Color(0.62, 0.6, 0.6, sa), k * 0.4))
 			for n in 3:
 				if fposmod(s.clock * 1.3 + n * 0.37 + x * 0.01, 1.0) < 0.5:
-					draw_rect(Rect2(round(x) - 5 + n * 4, s.GY - 1, 1, 1), Color(1.0, 0.45, 0.2, 0.7 * sa * sa))
+					draw_rect(Rect2(round(x) - 5 + n * 4, s.GY - 1 - (n % 2), 1, 1), Color(1.0, 0.55, 0.25, 0.95 * sa * sa))
 		# the cleaner's flap at the foot of the end wall
 		if s.flap > 0.0:
 			var fx_: float = s.FLAP_X
