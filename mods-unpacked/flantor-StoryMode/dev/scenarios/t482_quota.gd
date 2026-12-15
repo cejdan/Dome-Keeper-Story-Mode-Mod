@@ -37,7 +37,7 @@ func run(h) -> void:
 	var q = Level.mode.get_node("StoryQuota")
 	if from == "":
 		var price: int = q.price()
-		h.check("the price follows the map's size", price == 105000, price)
+		h.check("the price follows the map's size", price == 100000, price)
 		h.set_inv("money", price + 10)
 		await h.wait(1.0)
 		var cost = GameWorld.upgrades["team1.storyretirerich"].get("cost", {})

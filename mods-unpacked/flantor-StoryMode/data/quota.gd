@@ -20,7 +20,7 @@ const PRICE_BY_SIZE: Dictionary = {
 	"regular-small": 60000,
 	"regular-medium": 75000,
 	"regular-large": 90000,
-	"regular-huge": 105000,
+	"regular-huge": 100000,
 }
 
 
