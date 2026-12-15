@@ -137,6 +137,12 @@ func _ready():
 		var tentacle_test = load(Story.MOD_DIR + "dev/dev_tentacle_test.gd").new()
 		tentacle_test.name = "DevTentacleTest"
 		add_child(tentacle_test)
+	# Dev-only (#489): `-- --story --credit` boots a farmed-out, broke run for
+	# the Suit Blaster on credit (`--credit=gate`: standing on the gate).
+	if OS.has_feature("editor") and ResourceLoader.exists(Story.MOD_DIR + "dev/dev_credit.gd"):
+		var dev_credit = load(Story.MOD_DIR + "dev/dev_credit.gd").new()
+		dev_credit.name = "DevCredit"
+		add_child(dev_credit)
 	# Dev-only cheats (#292): a Story Mode column in the F1 panel, and the
 	# `--unlockall` / `--money=` / `--gear` launch switches (dev/play_dev.ps1).
 	# Added before DevBoot so the unlocks land before the loadout is built.

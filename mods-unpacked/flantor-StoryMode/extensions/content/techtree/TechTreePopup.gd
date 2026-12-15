@@ -57,7 +57,8 @@ func _story_on_bought(id: String, team: String, player: String) -> void:
 
 
 func _story_show_money() -> void:
-	find_child("LabelIron").text = _Minerals.dollars(int(Data.ofOr(teamId + ".inventory.money", 0))).substr(1)
+	# A balance in debt (#489) shows its minus: "-300".
+	find_child("LabelIron").text = _Minerals.dollars(int(Data.ofOr(teamId + ".inventory.money", 0))).replace("$", "")
 
 
 func propertyChanged(property: String, oldValue, newValue):

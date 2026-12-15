@@ -35,6 +35,12 @@ func buyCurrentUpgrade():
 		super()
 		return
 	var id: String = focussedTechPanel.techId
+	# In debt to the company (#489, the Suit Blaster on credit): nothing is sold
+	# until the balance is back to $0 (a money price is refused by vanilla's
+	# canAfford already; this refuses the free and water-priced ones too).
+	if int(Data.ofOr(teamId + ".inventory.money", 0)) < 0:
+		GameWorld.upgradeError.emit(id, teamId, playerId)
+		return
 	# Vent the Dome (#213) with clean air in the dome would be water for
 	# nothing: refused, as vanilla refuses a repair at full health.
 	if id.ends_with(DomeGas.VENT_ID) and not _DomeGas.has_gas():

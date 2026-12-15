@@ -14,6 +14,9 @@ const GOLD := "gold"
 func _ready():
 	super()
 	if _Story.is_story():
+		# Its gold counts toward what is left above the gate (#489,
+		# credit/credit.gd GROWN_GROUP).
+		add_to_group("story_grown_minerals")
 		$Sprite2D.texture = _Assets.tex(Story.MOD_DIR + "art/minerals/drop_gold.png")
 
 

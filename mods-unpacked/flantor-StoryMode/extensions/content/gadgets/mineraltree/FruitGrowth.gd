@@ -13,6 +13,9 @@ static var _Minerals = Minerals  # calls go through this: lazy_preload makes con
 
 
 func setType(type: String):
+	# Grown fruit counts toward what is left above the gate (#489,
+	# credit/credit.gd GROWN_GROUP).
+	add_to_group("story_grown_minerals")
 	if type == CONST.IRON and _Story.is_story():
 		super(type)
 		$Sprite2D.texture = _Assets.tex(Story.MOD_DIR + "art/minerals/drop_iron.png")
