@@ -141,5 +141,7 @@ func _board(h, k, ship) -> void:
 	var mining: Array = mlog.samples.filter(func(s): return float(s["t"]) > t_board and float(s["t"]) < t_thanks and bool(s.get("mining_music", false)))
 	h.check("music: no mining music from the lift-off through the horror", mining.is_empty(), mining.slice(0, 3))
 	h.check("music: vanilla's ending music at the end screen", bool(end.get("vanilla", {}).get("playing", false)), end)
+	await h.wait(4.0)
+	h.check("music: the keeper's own win music", load("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t398_win_music.gd").music_state(h.keeper().techId)["own"], [Audio.get_node("Music").stream.resource_path.get_file() if Audio.get_node("Music").stream != null else "", h.keeper().techId])
 	h.note("music samples", mlog.samples)
 	h.note("horror events", HorrorRises.events)

@@ -156,6 +156,10 @@ func _start_run(mode_id: String) -> void:
 	lk1.peerId = 1
 	lk1.tutorialsActive = false
 	loadout.keepers = [lk1]
+	# the music follows the keeper, as vanilla's loadout sets it when one is
+	# picked; otherwise the profile's last pick plays (a Beastmaster's ending
+	# behind an Engineer's run)
+	GameWorld.ostKeeperId = lk1.keeperId
 	Lobby.simple_add(lk1.deviceId)
 	var member = Lobby.get_member_by_player_id(lk1.playerId)
 	member.keeper_id = Utils.encode_tech_id(lk1.keeperId)

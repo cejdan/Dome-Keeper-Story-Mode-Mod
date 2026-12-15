@@ -1,24 +1,28 @@
 extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 
-# Up the beam (#482): the keeper (every player's) hanging under the last
-# crate, from over the dome, through the cloud, up through the hatch in the
-# hauler's belly into the bay. The hatch shuts under them; they climb onto the
-# crate; the scanner's arch sweeps it and its panel prices what it found
-# (Quota.SCAN: "KEEPER SUIT, USED", four dollars a suit). Then the belt takes
-# the crate on into the hold, the next scene.
+# Up the beam (#482, v2 #486): every player's keeper hanging on to one of the
+# run's last minerals (#486 notes 2), from over the dome, through the cloud,
+# up through the hatch in the hauler's belly into the bay. The crate waits on
+# the belt beside the hatch: the minerals arc over into it, then the keepers
+# with theirs, like any other mineral (#486 notes); the hatch shuts and the
+# belt takes the crate on to the right, toward the transfer.
 # Art: art/tools/quota/ascent.py (asc_sky, asc_cloud, asc_belly, asc_bay).
 
 const BAY_FLOOR := 340.0             # the bay's floor in the column (bay picture y)
 const HULL := 64.0                   # the hull's thickness under it
 const DOCK_X := 320.0
 const HATCH_W := 90.0
-const CRATE := Vector2(30, 20)
-const START_Y := 1800.0              # the crate's middle at the start, in the column
+const START_Y := 1800.0              # the minerals they hold, at the start, in the column
 const RISE_S := 10.5
-const PANEL := Rect2(500, 150, 124, 70)
-const LINE_S := 1.25                 # the panel: one line every
-const SCAN_AT := 1.6                 # after the climb onto the crate
-const BELT_S := 3.4
+const BIN_FROM := 110.0              # the crate waits this far right of the hatch
+const DROP_AT := 0.35                # into the dock: they arc over into the crate
+const DROP_S := 0.85                 # each keeper's arc
+const DROP_GAP := 0.12               # between keepers
+const DROP_PEAK := 26.0              # over the rim
+const SHUT_S := 0.9                  # the hatch's doors shutting, once they are in
+const BELT_WAIT := 0.9               # shut, then the belt
+const BELT_S := 4.2
+const ARC_G := 300.0                 # through the hatch, the minerals arc over into the crate
 
 var sky
 var cloud_back
@@ -33,19 +37,22 @@ var beam: Node2D
 var gems: Gems
 var air: Motes
 var team: Array = []
-var crate_y: float = START_Y
-var crate_x: float = DOCK_X
+var rides: Gems                      # the mineral each keeper holds
+var heap: Heap                       # the minerals packed in the crate
+var bin: Bin
+var bin_front: Bin
+var crate_y: float = START_Y         # the minerals they hold (the first row's)
+var crate_x: float = DOCK_X + BIN_FROM  # the crate on the belt
 var cam := Vector2.ZERO
-var step: String = "rise"            # rise, dock, scan, said, belt, out
+var step: String = "rise"            # rise, dock, belt, out
 var st: float = 0.0
 var doors: float = 0.0               # the hatch's doors, 0 open .. 1 shut
-var scan_lines: Array = []
-var typed: float = 0.0               # characters typed on the panel
-var sweep: float = -1.0              # the scan line's way down the arch, 0..1
 var beam_a: float = 1.0
 var rng := RandomNumberGenerator.new()
 var mix: Array = []
 var _gem_t: float = 0.0
+var _landed: int = 0
+var _shut_at: float = -1.0
 
 
 func start() -> void:
@@ -72,13 +79,27 @@ func start() -> void:
 	world.add_child(gems)
 	folk = Node2D.new()
 	world.add_child(folk)
+	bin = Bin.new()
+	folk.add_child(bin)
+	heap = Heap.new()
+	heap.w = Bin.W - 8.0
+	heap.h = Bin.H + 2.0
+	heap.make(mix, 2032, 44)
+	folk.add_child(heap)
 	team = troupe(folk)
+	rides = Gems.new()
+	folk.add_child(rides)
+	bin_front = Bin.new()
+	bin_front.front = true
+	folk.add_child(bin_front)
+	var best: String = mix[-1][0]
+	for i in team.size():
+		rides.add(Vector2.ZERO, Vector2.ZERO, best)
 	fx = _Fx.new()
 	fx.s = self
 	world.add_child(fx)
 	air = motes(world, 400)
 	cloud_front = layer("asc_cloud", true)
-	scan_lines = Quota.SCAN if team.size() <= 1 else Quota.SCAN_TEAM
 	for l in [bay, belly]:
 		l.lights("wave", 2.0)
 		l.lights("blink", 1.0)
@@ -92,32 +113,26 @@ func tick(delta: float) -> void:
 	match step:
 		"rise":
 			var u: float = clampf(t / RISE_S, 0.0, 1.0)
-			crate_y = lerpf(START_Y, BAY_FLOOR - CRATE.y / 2.0, 1.0 - pow(1.0 - u, 2.2))
+			crate_y = lerpf(START_Y, _ride_end(), 1.0 - pow(1.0 - u, 2.2))
 			if u >= 1.0:
 				_to("dock")
 				_Sfx.play("clang", -8.0, 0.6)
-				_Sfx.play("ship_door_close", -10.0, 0.8)
 		"dock":
-			doors = clampf(st / 0.9, 0.0, 1.0)
+			# every keeper in the crate, then the hatch shuts under the beam
+			var all_in: float = DROP_AT + DROP_S + DROP_GAP * (team.size() - 1)
+			if st >= all_in and _shut_at < 0.0:
+				_shut_at = st + 0.25
+			if _shut_at >= 0.0 and st >= _shut_at:
+				if doors <= 0.0:
+					_Sfx.play("ship_door_close", -10.0, 0.8)
+					mark("hatch_shut")
+				doors = clampf((st - _shut_at) / SHUT_S, 0.0, 1.0)
 			beam_a = maxf(0.0, beam_a - delta * 2.0)
-			if st > SCAN_AT:
-				_to("scan")
-				_Sfx.play("charge", -14.0, 0.7)
-		"scan":
-			sweep = fposmod(st / 1.7, 1.0) if st < 1.7 * 3.0 else -1.0
-			var n0: int = int(typed)
-			typed = st / LINE_S
-			if int(typed) != n0 and int(typed) <= scan_lines.size():
-				_Sfx.play("pop", -18.0, 2.4)
-			if typed > scan_lines.size() + 0.8:
-				_to("said")
-				j.say(Quota.AFTER_SCAN, _mouth)
-		"said":
-			if not j.speaking() and st > 1.0:
+			if _shut_at >= 0.0 and st > _shut_at + SHUT_S + BELT_WAIT:
 				_to("belt")
 				_Sfx.play("pull", -14.0, 0.6)
 		"belt":
-			crate_x = DOCK_X + 380.0 * soft(clampf(st / BELT_S, 0.0, 1.0))
+			crate_x = DOCK_X + BIN_FROM + 270.0 * soft(clampf(st / BELT_S, 0.0, 1.0))
 			if st > BELT_S - 1.6 and j.veil.color.a < 0.5:
 				j.fade(1.0, 1.4)
 			if st > BELT_S:
@@ -149,18 +164,34 @@ func _rising(delta: float) -> void:
 			gems.add(Vector2(DOCK_X + rng.randf_range(-26, 26), crate_y + rng.randf_range(120, 260)), Vector2(rng.randf_range(-3, 3), -rng.randf_range(150, 190)), pick(mix, rng))
 		if rng.randf() < delta * 30.0:
 			air.add(Vector2(DOCK_X + rng.randf_range(-34, 34), cam.y + V.y + 4.0), Vector2(0, -rng.randf_range(160, 260)), rng.randf_range(1.0, 2.4), 1.0, [Color("7fe0ff"), Color("bff4ff"), Color("ffd46a")][rng.randi() % 3])
-	var top: float = BAY_FLOOR + HULL
+	# up through the hatch, then over in an arc and down into the crate
+	# (#486 notes: they went nowhere at the hull)
 	var i: int = gems.gs.size() - 1
 	while i >= 0:
 		var g: Dictionary = gems.gs[i]
-		g["p"] += (g["v"] as Vector2) * delta
-		if (g["p"] as Vector2).y < top:
+		var v: Vector2 = g["v"]
+		if g.has("arc"):
+			v.y += ARC_G * delta
+		g["p"] += v * delta
+		var p: Vector2 = g["p"]
+		if not g.has("arc") and p.y < BAY_FLOOR:
+			g["arc"] = true
+			# lands on the heap, the crate wherever it is then
+			var land: float = BAY_FLOOR - Bin.H + 2.0
+			var up: float = -v.y
+			var tt: float = (up + sqrt(maxf(0.0, up * up - 2.0 * ARC_G * (p.y - land)))) / ARC_G
+			var to_x: float = crate_x + rng.randf_range(-Bin.W / 2.0 + 8.0, Bin.W / 2.0 - 8.0)
+			v.x = (to_x - p.x) / maxf(0.2, tt)
+		g["v"] = v
+		if g.has("arc") and v.y > 0.0 and p.y >= BAY_FLOOR - Bin.H + 2.0:
 			gems.gs.remove_at(i)
+			if rng.randf() < 0.3:
+				j.music.note("plink", rng.randf_range(-2, 9), -18.0)
 		i -= 1
 
 
 func _place(delta: float) -> void:
-	var want := Vector2((640.0 - V.x) / 2.0, maxf(0.0, crate_y - V.y * 0.46))
+	var want := Vector2((640.0 - V.x) / 2.0, maxf(0.0, crate_y + 12.0 - V.y * 0.46))
 	if step != "rise":
 		want.y = 0.0
 	cam = want if delta <= 0.0 or step == "rise" else cam.lerp(want, 1.0 - exp(-delta * 2.0))
@@ -179,29 +210,53 @@ func _place(delta: float) -> void:
 	cloud_front.visible = cloud_front.position.y < V.y and cloud_front.position.y > -100.0
 
 
+# Where the first row holds its minerals once in the bay: their feet clear of
+# the crate's rim.
+func _ride_end() -> float:
+	var tall: float = 0.0
+	for p in team:
+		tall = maxf(tall, p.tall)
+	return BAY_FLOOR - 6.0 - 3.0 - tall - Bin.H - 8.0   # high enough for the crate to come in under them
+
+
 func _team(delta: float) -> void:
-	var crate := Vector2(crate_x, crate_y)
+	var foot := Vector2(round(crate_x), BAY_FLOOR)
+	bin.position = foot
+	bin_front.position = foot
+	heap.position = foot + Vector2(0, -2)
 	for i in team.size():
 		var p = team[i]
-		var grip := Vector2(-CRATE.x / 2.0 + 4.0 + (i % 4) * ((CRATE.x - 8.0) / 3.0), CRATE.y / 2.0 + 16.0 + (i / 4) * 12.0)
-		var top := Vector2(-6.0 + (i % 3) * 6.0, -CRATE.y / 2.0 - (i / 3) * 3.0)
-		var at: Vector2 = crate + grip
-		if step == "dock" or step in ["scan", "said", "belt", "out"]:
-			var k: float = clampf(((st if step == "dock" else 9.0) - 0.5 - i * 0.12) / 0.7, 0.0, 1.0)
-			at = (crate + grip).lerp(crate + top, soft(k)) + Vector2(0, -sin(k * PI) * 18.0)
+		var g: Dictionary = rides.gs[i]
+		var hold := Vector2(DOCK_X - 15.0 + (i % 4) * 10.0, crate_y - (i / 4) * 30.0) + Vector2(sin(clock * 1.3 + i) * 1.0, 0)
+		var at: Vector2 = hold + Vector2(0, 3.0 + p.tall)
+		if step in ["dock", "belt", "out"]:
+			# over the rim and into the crate with their minerals, like the
+			# rest of them; sunk to the waist in it (#486 notes)
+			var k: float = clampf(((st if step == "dock" else 99.0) - DROP_AT - i * DROP_GAP) / DROP_S, 0.0, 1.0)
+			var land := Vector2(crate_x - 14.0 + (i % 4) * 9.0 - (i / 4) * 4.0, BAY_FLOOR - 7.0 - (i / 4) * 2.0)
+			var fly: Vector2 = at.lerp(land, k)
+			fly.x = lerpf(at.x, land.x, soft(k))
+			fly.y -= sin(k * PI) * DROP_PEAK
+			at = land if k >= 1.0 else fly
+			if k >= 1.0 and i >= _landed:
+				_landed = i + 1
+				j.music.note("plink", 2.0 + i, -14.0)
 			p.hover = 0.0 if k >= 1.0 else 1.0
+			# the mineral in their hands, settling into the heap as they land
+			g["p"] = at - Vector2(0, 3.0 + p.tall) if k < 1.0 else land + Vector2(0, -4.0)
+			g["a"] = 1.0 - clampf((k - 0.75) / 0.25, 0.0, 1.0)
 		else:
-			at += Vector2(sin(clock * 1.3 + i) * 1.0, 0)
 			p.hover = 1.0
+			g["p"] = hold
+			g["a"] = 1.0
 		p.vel = Vector2(30, 0) if step == "belt" else Vector2(0, -20)
 		p.position = at.round()
 		p.tick(delta)
+	rides.queue_redraw()
 
 
-func _mouth(who: String) -> Vector2:
-	if who == "company":
-		return PANEL.get_center() - cam - Vector2(0, 50)
-	return Vector2(crate_x, crate_y) - cam + Vector2(0, -44)
+func _mouth(_who: String) -> Vector2:
+	return Vector2(crate_x, crate_y) - cam + Vector2(0, -20)
 
 
 class _Beam extends Node2D:
@@ -235,16 +290,7 @@ class _Fx extends Node2D:
 	var s
 
 	func _draw() -> void:
-		# the crate
-		var r := Rect2(round(s.crate_x - s.CRATE.x / 2.0), round(s.crate_y - s.CRATE.y / 2.0), s.CRATE.x, s.CRATE.y)
-		draw_rect(r.grow(1), Color("05060a"))
-		draw_rect(r, Color("a8721c"))
-		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), Color("f2b632"))
-		draw_rect(Rect2(r.position + Vector2(0, r.size.y - 3), Vector2(r.size.x, 3)), Color("6b4512"))
-		for x in range(3, int(r.size.x) - 2, 4):
-			draw_rect(Rect2(r.position + Vector2(x, 4), Vector2(1, r.size.y - 8)), Color("6b4512"))
-		s.pixel_text(self, "2,031", r.position + Vector2(5, 7), Color("2e1d0e"))
-		# the hatch's doors, sliding shut under the crate
+		# the hatch's doors, sliding shut under them
 		var half: float = s.HATCH_W / 2.0
 		var w: float = half * s.doors
 		for side in [-1.0, 1.0]:
@@ -254,25 +300,3 @@ class _Fx extends Node2D:
 				draw_rect(Rect2(round(x), s.BAY_FLOOR, round(w), 1), Color("76828f"))
 				for k in range(0, int(w), 6):
 					draw_rect(Rect2(round(x) + k, s.BAY_FLOOR + 2, 3, 3), Color("f2b632") if int(k / 6) % 2 == 0 else Color("151a22"))
-		# the scan: a red line down the arch, the crate lit red where it passes
-		if s.sweep >= 0.0:
-			var y: float = lerpf(144.0, s.BAY_FLOOR, s.sweep)
-			draw_rect(Rect2(s.DOCK_X - 68.0, round(y), 136, 1), Color(1.0, 0.25, 0.2, 0.9))
-			draw_rect(Rect2(s.DOCK_X - 68.0, round(y) - 3, 136, 3), Color(1.0, 0.2, 0.15, 0.18))
-			draw_rect(Rect2(s.DOCK_X - 68.0, round(y) + 1, 136, 6), Color(1.0, 0.2, 0.15, 0.08))
-		# the panel
-		if s.step in ["scan", "said", "belt", "out"]:
-			var n: int = mini(int(s.typed) + 1, s.scan_lines.size())
-			for i in n:
-				var line: String = s.j.fill(s.scan_lines[i])
-				if i == int(s.typed):
-					var frac: float = s.typed - floorf(s.typed)
-					line = line.substr(0, int(ceil(line.length() * minf(1.0, frac * 2.0))))
-				var col := Color("ffb040")
-				if i == s.scan_lines.size() - 1:
-					col = Color("7fe0ff")
-				elif i == s.scan_lines.size() - 2:
-					col = Color("fff2c0")
-				s.pixel_text(self, line, s.PANEL.position + Vector2(4, 5 + i * 12), col)
-			if fposmod(s.clock, 0.8) < 0.4 and int(s.typed) < s.scan_lines.size():
-				draw_rect(Rect2(s.PANEL.position + Vector2(4, 5 + mini(int(s.typed), 4) * 12 + 6), Vector2(4, 1)), Color("ffb040"))

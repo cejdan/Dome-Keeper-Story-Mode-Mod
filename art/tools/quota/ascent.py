@@ -1,5 +1,5 @@
 """The ascent (#482, quota/scene_ascent.gd): up the beam, clinging to the
-last crate, from over the dome into the hauler's bay, where the scanner
+last crate, from over the dome into the hauler's bay (v2 #486: no scanner)
 prices the keeper.
 
   asc_sky     640 x 1400   night over the planet, the dome far below at the
@@ -14,7 +14,6 @@ from qkit import *
 
 HATCH = (320, 0, 90)           # the hatch in asc_belly: middle x, y, width
 DOCK = (320, 330)              # the bay's floor under the crate (scene_ascent.gd)
-PANEL = (500, 150, 124, 70)    # the scanner's screen: x, y, w, h
 
 
 def paint_sky(rng):
@@ -208,35 +207,16 @@ def paint_bay(rng):
     C.flat((np.abs(xx - dx) < 53) & (yy >= dy + 10) & (yy < dy + 14) & (((xx + yy) // 4) % 2 == 0), "f2b632")
     # the hatch in the floor: open (the hull's shaft under it is asc_belly's)
     C.a[(np.abs(xx - dx) < HATCH[2] / 2) & (yy >= dy + 10)] = 0
-    # the scanner's arch over the dock
-    arch = (np.abs(xx - dx) < 80) & (np.abs(xx - dx) > 68) & (yy > 140) & (yy <= dy + 10)
-    arch |= (np.abs(xx - dx) < 80) & (yy > 130) & (yy <= 142)
-    C.flat(outline_of(arch), "05070c")
-    C.paint(arch, np.clip(0.55 - (yy - 130) / 600.0 - gr * 0.5 + (np.abs(xx - dx) > 74) * 0.1, 0, 1), METAL)
-    C.flat(arch & (yy > 132) & (yy < 140) & (((xx + yy) // 4) % 2 == 0), "f2b632")
-    for ax in (dx - 74, dx + 73):
-        for ay in range(150, dy, 14):
-            C.rect(ax, ay, 2, 2, "ff4030")
-            C.light(ax, ay, 0.2, HUE_RED, 2, 2, halo=3, power=0.5)
-    text3(C, "SCANNER", dx - text3_w("SCANNER") // 2, 120, "a8721c")
     # clamps on the floor each side of the dock
     for cx in (dx - 46, dx + 34):
         C.paint(rect_mask(w, h, cx, dy, 12, 10), np.full((h, w), 0.45), METAL)
-    # the panel
-    px, py, pw, ph = PANEL
-    pm = rect_mask(w, h, px - 4, py - 4, pw + 8, ph + 8)
-    C.flat(outline_of(pm), "05070c")
-    C.paint(pm, np.full((h, w), 0.4), METAL)
-    C.flat(rect_mask(w, h, px, py, pw, ph), "0b0606")
-    C.li[rect_mask(w, h, px - 4, py - 4, pw + 8, ph + 8)] = 0
-    C.rect(px + pw // 2 - 1, py + ph + 4, 2, dy + 10 - py - ph - 4, "1d232d")
     # the belt out to the right
     C.paint(rect_mask(w, h, dx + 60, dy - 4, w - dx - 60, 14), np.clip(0.35 - (yy - dy + 4) / 30.0 + 0 * xx, 0, 1), METAL)
     for x in range(dx + 64, w, 12):
         C.flat(ellipse_mask(w, h, x + 3, dy + 4, 3, 3), "283746")
     C.rect(w - 50, dy - 54, 50, 50, "07080d")
     C.li[dy - 54:dy - 4, w - 50:] = 0
-    text3(C, "TO HOLD", w - 46, dy - 64, "a8721c")
+    text3(C, "TRANSFER", w - 48, dy - 64, "a8721c")
     text3(C, "BAY 2", 30, 40, "46505e")
     # the lamps up in the dark, light down on the dock
     for lx in (dx - 120, dx, dx + 120):

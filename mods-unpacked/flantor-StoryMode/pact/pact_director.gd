@@ -130,7 +130,9 @@ func _playable() -> void:
 
 func _dev() -> void:
 	await _playable()
-	begin("", _Story.user_arg("pact", ""))
+	# a bare `--pact` reads "true": from the start (the parley at the dome)
+	var from: String = _Story.user_arg("pact", "")
+	begin("", "" if from == "true" else from)
 
 
 # --- the ending ------------------------------------------------------------------------

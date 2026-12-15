@@ -77,7 +77,7 @@ func run(h) -> void:
 		h.check("the little one follows before they speak of it", cm.has("hatch") and cm.has("nest") and cm["nest"] - cm["hatch"] > 2.2, cm)
 	if not Story.has_user_arg("skip"):
 		var mk: Dictionary = _times(r["marks"].get("orbit", []))
-		h.check("the company says so first, then sends the pod", mk.has("sent") and mk.has("pod") and float(mk["sent"]) > float(mk["company"]) + 10.0, mk)
+		h.check("the company says so first, then sends the pod", mk.has("sent") and mk.has("pod") and float(mk["sent"]) > float(mk["company"]) + 2.4 * Pact.COMPANY_LINES.size(), mk)
 	h.check("the pod comes down on land", _on_land(), "scene_orbit.gd LAND")
 	h.check("the end screen comes", await h.until(func(): return Level.stage.endingPanel != null, 20.0))
 	await h.wait(2.5)
@@ -87,9 +87,12 @@ func run(h) -> void:
 	h.check("a won run, one end screen", GameWorld.won and not GameWorld.lost and Level.mode.end_screens == 1)
 	var d = PactDirector.find()
 	h.check("the new dome stands behind it", not d.journey.pic.visible and d.landing != null and d.landing.landed and Level.getDome("team1").visible)
-	h.check("nobody has stepped out", not h.keeper().visible)
+	var kp: Vector2 = Level.getDome("team1").getKeeperPosition()
+	h.check("the team is in the new dome (#486 notes 3)", Keepers.getAll().all(func(k): return k.visible and k.global_position.distance_to(kp) < 48.0), Keepers.getAll().map(func(k): return [k.visible, k.global_position - kp]))
 	await h.wait(14.0)
 	h.check("then vanilla's ending music", await h.until(func(): return Audio.isMusicPlaying(), 45.0))
+	var ms: Dictionary = load("res://mods-unpacked/flantor-StoryMode/dev/scenarios/t398_win_music.gd").music_state(h.keeper().techId)
+	h.check("the keeper's own win music", ms["own"], [ms, h.keeper().techId])
 	await h.shot("end_later")
 	await show_mine(h)
 

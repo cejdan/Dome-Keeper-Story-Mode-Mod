@@ -2,8 +2,8 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 482 in splitscreen, two players or `-Extra "--players=4"`: keeper 1
 # (keyboard) fills the quota. From then on there is one picture over the whole
-# window with everyone's keeper in every scene (the coda shows the next
-# keeper); only player one walks and turns the dial, the gamepads can't.
+# window with everyone's keeper in every scene; only player one walks the
+# station and opens the logs, the gamepads can't.
 # One end screen.
 
 const TIMEOUT := 700
@@ -39,19 +39,19 @@ func run(h) -> void:
 			return
 		views.append(Level.viewports.viewportContainersByKeeperId.values().filter(func(v): return v.is_visible_in_tree()).size())
 		var sc = jn.scene
-		var v0 = sc.get("value")
+		var v0 = sc.get("kx")
 		for i in range(1, n):
 			await h.pad_press(i, "ui_select")
 		await h.pad_stick(1, Vector2(-1, 0), 0.4)
-		if is_instance_valid(sc) and v0 != null and sc.get("value") < v0:
+		if is_instance_valid(sc) and v0 != null and sc.get("kx") < v0 - 0.5:
 			moved.append([jn.scene_name, v0, sc.get("value")])
 	var r: Dictionary = await Play.play(h, {"every": 10.0, "nag": nag})
 	h.note("keepers in each scene", r["pups"])
-	h.check("all of it, once", r["scenes"] == ["collect", "ascent", "hold", "reclaim", "board", "coda"], r["scenes"])
-	h.check("everyone is in every scene (the coda shows the next keeper)", r["pups"].keys().all(func(k): return k == "coda" or r["pups"][k] == n), r["pups"])
+	h.check("all of it, once", r["scenes"] == ["collect", "ascent", "dock", "station", "launch", "fall", "landing"], r["scenes"])
+	h.check("everyone is in every scene", r["pups"].keys().all(func(k): return r["pups"][k] == n), r["pups"])
 	h.check("one picture once the journey is on", views.size() > 4 and views.all(func(v): return v <= 1), views)
-	h.check("only player one turns the dial", moved.is_empty(), moved)
-	h.check("the team's words", r["shown"].any(func(l): return Quota.TEAM_LINES.values().has(l[2])), r["shown"].size())
+	h.check("only player one walks", moved.is_empty(), moved)
+	h.check("the team's words: the logs and the end say Keepers", Quota.log_lines(1, n).any(func(l): return str(l).contains("Keepers")) and q.subtitle().begins_with("Keepers"), q.subtitle())
 	h.check("one end screen, Quota Fulfilled", await h.until(func(): return Level.stage.endingPanel != null, 30.0) and Level.stage.endingPanel.titleLabel.text == Quota.TITLE and Level.mode.end_screens == 1)
 	await h.wait(2.0)
 	await h.shot("end")
