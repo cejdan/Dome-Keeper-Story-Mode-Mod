@@ -102,7 +102,9 @@ Simply dive in and break the chains.
 
 ### metal_wall (tier 1)
 > You look down and see a solid metal wall beneath your feet.
+---
 > You aren't sure how or why all this metal got buried so deep down here.
+---
 > You think with some resources you could modify your suit to blast through this metal.
 
 ### gate_broken (tier 2)
