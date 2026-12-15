@@ -41,6 +41,9 @@ func run(h) -> void:
 	var right: bool = false
 	var last_scene: String = ""
 	var begun: int = Time.get_ticks_msec()
+	var city = null
+	var city_marks: Array = []
+	var keeper_rang: bool = false
 	while not jn.done and jn.SCENES.find(jn.scene_name) <= stop_at:
 		await h.frames(2)
 		if jn.scene == null:
@@ -55,6 +58,14 @@ func run(h) -> void:
 				h.down("ui_right")
 			else:
 				h.up("ui_right")
+		if jn.scene_name == "city":
+			city = jn.scene
+			city_marks = city.marks.duplicate()
+			# the bells ring as the stag's antlers pass them (#486), not the keeper
+			for i in city.bells.size():
+				var bx: float = city.bells[i]["x"]
+				if absf(city.kx - bx) < 4.0 and absf(city.stag.position.x + city.ANTLER_X * city.stag.scale.x - bx) > 20.0 and absf(city.bells[i]["vel"]) > 4.0 and city.clock - city.bells[i]["last"] < 0.05:
+					keeper_rang = true
 		if jn.scene_name == "city" and jn.scene.wants_tap() and int(Time.get_ticks_msec() / 300) % 2 == 0:
 			await h.press("ui_select")
 		if jn.scene != null and jn.scene.t >= next:
@@ -64,4 +75,7 @@ func run(h) -> void:
 		if (Time.get_ticks_msec() - begun) > 600000:
 			break
 	h.note("shown", jn.shown)
+	if city != null:
+		var rung: Array = city_marks.filter(func(m): return str(m[0]).begins_with("bell")).map(func(m): return m[0])
+		h.check("the stag's antlers ring the seven bells, low to high", rung.slice(0, 7) == ["bell0", "bell1", "bell2", "bell3", "bell4", "bell5", "bell6"] and not keeper_rang, [rung, keeper_rang])
 	h.check("the journey got there", jn.done or jn.SCENES.find(jn.scene_name) > stop_at, jn.scene_name)

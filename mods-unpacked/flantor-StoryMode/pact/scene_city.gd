@@ -4,7 +4,7 @@ extends "res://mods-unpacked/flantor-StoryMode/pact/pact_scene.gd"
 # leading player walks (left, right), every other player's keeper behind them;
 # the stag keeps beside them and talks at each
 # place (Pact.PLACES). Lamps brighten where the keeper is; each bell sounds as
-# the keeper passes it, the big ones deep, the small ones high (music/
+# the stag's antlers pass it, the big ones deep, the small ones high (music/
 # pact_bell<n>.ogg); the creatures of the waves live here. At the nest a tick
 # hatches and follows; they speak of it once it has for a bit. At the well the leader sings: a key press is the next
 # note, the city and every keeper answer each line (music/pact_answer<n>.ogg).
@@ -23,6 +23,7 @@ const FOLLOWS_S := 1.7               # the little one trots behind this long bef
 const SPEED := 84.0
 const BELLS := 720.0
 const BELL_X: Array = [-150, -100, -52, 0, 50, 100, 148]
+const ANTLER_X := -8.0               # the antlers' lamp, from the stag's feet (as stag.carry)
 const BELLS_DB := -8.0               # the walk's music steps back for them
 const IDLE_WALK_S := 16.0            # nobody at the keys: the keeper wanders on
 
@@ -49,7 +50,7 @@ var walked: float = 0.0
 var bells: Array = []                # {"x", "swing", "vel", "last"}
 var bell_node: Node2D
 var _hush: bool = false
-var _bell_x: float = 34.0            # the keeper, last frame
+var _bell_x: float = -1.0            # the stag's antlers, last frame (-1: not yet)
 var crowd: Array = []
 var air: Motes
 var fx: Node2D
@@ -107,7 +108,7 @@ func start() -> void:
 	_people()
 	stag = _Creature.make("stag", "ground")
 	stag.light(Color("0a0816"), Color("2d1b4b"), Color("e8914d"), Vector2(1, -1))
-	stag.carry(Color("ffb45c"), Vector2(-8, -74))
+	stag.carry(Color("ffb45c"), Vector2(ANTLER_X, -74))
 	folk.add_child(stag)
 	team = troupe(folk)
 	apart = 17.0 if team.size() <= 4 else 14.0
@@ -518,21 +519,23 @@ func _little(delta: float) -> void:
 
 
 func _bells(delta: float) -> void:
+	# the stag's antlers ring them, passing at the bells' height (the keeper
+	# walks under them)
+	var ax: float = stag.position.x + ANTLER_X * stag.scale.x
+	if _bell_x < 0.0:
+		_bell_x = ax
 	for i in bells.size():
 		var b: Dictionary = bells[i]
-		# the stag only brushes it; the keeper rings it
-		if absf(stag.position.x - b["x"]) < 9.0 and clock - b["last"] > 0.9 and absf(b["vel"]) < 1.0:
-			b["vel"] = 2.0 * stag.facing()
-		if (_bell_x - b["x"]) * (kx - b["x"]) <= 0.0 and kx != _bell_x and clock - b["last"] > 0.5:
+		if (_bell_x - b["x"]) * (ax - b["x"]) <= 0.0 and ax != _bell_x and clock - b["last"] > 0.5:
 			b["last"] = clock
-			b["vel"] = signf(kx - _bell_x) * 5.5
+			b["vel"] = signf(ax - _bell_x) * 5.5
 			j.music.note("bell%d" % i, 0.0, 0.0)
 			mark("bell%d" % i)
 			for q in 8:
 				air.add(Vector2(b["x"], GY - 60), Vector2(randf_range(-24, 24), randf_range(-34, 4)), randf_range(0.6, 1.6), 1.0, Color("ffe3a0"))
 		b["vel"] += (-b["swing"] * 34.0 - b["vel"] * 0.9) * delta
 		b["swing"] += b["vel"] * delta
-	_bell_x = kx
+	_bell_x = ax
 	bell_node.queue_redraw()
 
 
