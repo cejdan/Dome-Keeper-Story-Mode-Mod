@@ -18,6 +18,10 @@ GY = 292           # the road's surface
 MW, MH = 3300, 420
 GATE, BELLS, MARKET, WALL, NEST, WELL = 330, 720, 1200, 1700, 2230, 2850
 RUNES = "mods-unpacked/flantor-StoryMode/art/runes/"
+# Carved under the wall of names' helmet shelf, in runes (two or three lines):
+# the community artist who drew the translators and the bones (#476), and a
+# tester. Three lines raise the shelf 8 px to make room.
+DEDICATION = ("SPECIAL THANKS TO", "THE CLEAN DUDE -- KAMIKAZE")
 
 _rm = json.load(open(RUNES + "runes.json"))
 _ri = np.array(Image.open(RUNES + "runes.png").convert("RGBA"))
@@ -447,8 +451,9 @@ def wall(C, rng):
         for j in range(4):
             cut(x - 1 - j, y + 3 - j, 0.08, 0.7, 0)
             cut(x + 1 + j, y + 3 - j, 0.08, 0.7, 0)
-    # the shelf of helmets: seven diggers, and one empty place
-    sy = GY - 30
+    # the shelf of helmets: seven diggers, and one empty place (raised 8 px
+    # when the dedication under it needs a third line)
+    sy = GY - 30 - (8 if len(DEDICATION) > 2 else 0)
     C.rect(WALL - 168, sy, 336, 3, "#86483f")
     C.rect(WALL - 168, sy + 3, 336, 3, "#160f22")
     for i in range(8):
@@ -463,6 +468,20 @@ def wall(C, rng):
             C.light(x + 8, sy - 7, WALL / MW + 0.03 + i * 0.004, 0.0, w=2, h=2, halo=15)
         else:
             C.rect(x - 8, sy - 2, 16, 1, "#5e3038")
+    # a dedication carved under the shelf, in runes, dim amber with no halo,
+    # waking with the wall's lamps, each line centred. A " -- " is carved as a
+    # short dash (the runes are letters only).
+    for k, txt in enumerate(DEDICATION):
+        parts = txt.split(" -- ")
+        w = sum(rune_width(t) for t in parts) + 24 * (len(parts) - 1)
+        x = WALL - w / 2
+        y = sy + 7 + k * 10 + (1 if len(DEDICATION) < 3 else 0)
+        for j, t in enumerate(parts):
+            if j:
+                for d in range(6):
+                    C.light(x + 8 + d, y + 4, WALL / MW + 0.04, 0.08, power=0.42, halo=0)
+                x += 24
+            x = runes(C, t, x, y, WALL / MW + 0.04, 0.08, power=0.42, halo=0)
 
 
 def helmet(C, x, y, i):
