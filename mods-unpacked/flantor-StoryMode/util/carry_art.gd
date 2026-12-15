@@ -15,7 +15,7 @@ static func of(res: String) -> Texture2D:
 	if _Minerals.is_mod_mineral(res):
 		return _Assets.tex(Minerals.ART + "drop_%s.png" % res)
 	if res == Bones.TYPE:
-		return _Assets.tex("res://mods-unpacked/flantor-StoryMode/art/items/minerbones.png")
+		return _Assets.tex("res://mods-unpacked/flantor-StoryMode/art/items/minerbones_carry.png")
 	return null
 
 

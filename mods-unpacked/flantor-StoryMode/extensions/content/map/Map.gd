@@ -21,6 +21,12 @@ const ChainAnchors = preload("res://mods-unpacked/flantor-StoryMode/map/chain_an
 static var _ChainAnchors = ChainAnchors  # calls go through this: lazy_preload makes const-preload calls slow
 const LairSeal = preload("res://mods-unpacked/flantor-StoryMode/endgame/lair_seal.gd")
 static var _LairSeal = LairSeal  # calls go through this: lazy_preload makes const-preload calls slow
+const Credit = preload("res://mods-unpacked/flantor-StoryMode/credit/credit.gd")
+static var _Credit = Credit  # calls go through this: lazy_preload makes const-preload calls slow
+const CreditData = preload("res://mods-unpacked/flantor-StoryMode/data/credit.gd")
+
+# The gate's metal has come into view this run (#489: the narrator's beat).
+var _gate_seen := false
 
 
 # --- the flood reveal, spread over frames (#159) -----------------------------------
@@ -301,6 +307,12 @@ func revealTile(coord: Vector2):
 		_reveal_visually(coord)
 	elif _Metal.is_metal(tile.type):
 		_reveal_visually(coord)
+		# The gate's metal comes into view for the first time (#489): the
+		# narrator's reminder about the Suit Blaster. Not while a map is set
+		# up or a save loads (what was seen then was seen before).
+		if not _gate_seen and tile.type == Metal.GATE_TYPE and is_server() and _slice_floods() and not SaveGame.currentLoadingSavegame:
+			_gate_seen = true
+			_Credit.gate_seen()
 	elif tile.type == Bones.TYPE:
 		# Miner bones (#94). Their data log opens when they are sold at the dome
 		# (drops/BonesDrop.gd), not when they are uncovered. One set: the
@@ -340,8 +352,14 @@ func destroyTile(teamId: String, keeperTechId: String, tile: Tile):
 	if type == CONST.IRON and not currentIronCountByLayer.has(tile.layer):
 		currentIronCountByLayer[tile.layer] = 1
 	super(teamId, keeperTechId, tile)
+	# The Suit Blaster on credit's stuck check (#489, host): a mineral above the
+	# gate is gone, or the gate has an opening. One bool once it's off.
+	if _Credit.armed:
+		_Credit.tile_gone(type, tile.coord)
 	if type == Metal.GATE_TYPE and _Story.is_story() and is_server():
 		_StoryBeats.trigger("gate_broken")
+		if not Data.ofOr(CreditData.GATE_OPEN, false):
+			Data.apply(CreditData.GATE_OPEN, true)
 	if type == AnchorData.TYPE and _Story.is_story():
 		# A chain anchor (#365): every peer shows its chain snap; the host
 		# records the break (endgame/end_game.gd).
@@ -407,6 +425,8 @@ func changeTileType(tile, typeId: int):
 	super(tile, typeId)
 	if typeId != Data.TILE_DIRT_START:
 		return
+	if _Credit.armed:
+		_Credit.tile_gone(type, tile.coord)
 	if spent and _Minerals.is_mod_mineral(type):
 		_mineral_mined(type, tile.coord)
 	elif type == Bones.TYPE and is_server():

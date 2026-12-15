@@ -123,13 +123,18 @@ func _ready() -> void:
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel.add_child(lines)
-	_pages = pages(log.get("lines", []))
+	_pages = pages(log.get("lines", []), bool(log.get("one_page", false)))
+	if log.has("font_size"):
+		_text.add_theme_font_size_override("normal_font_size", int(log["font_size"]))
 	_set_page(0)
 	modulate.a = 0.0
 
 
-# The body's paragraphs as pages, a blank line between paragraphs.
-static func pages(body: Array) -> Array:
+# The body's paragraphs as pages, a blank line between paragraphs. A log
+# marked "one_page" (data/logs.gd) keeps them all on one page (#489).
+static func pages(body: Array, one_page: bool = false) -> Array:
+	if one_page:
+		return ["\n\n".join(PackedStringArray(body.map(func(p): return str(p))))]
 	var out: Array = []
 	var page: Array = []
 	var chars: int = 0

@@ -100,6 +100,13 @@ I will let you fly free.
 ---
 Simply dive in and break the chains.
 
+### metal_wall (tier 1)
+> You look down and see a solid metal wall beneath your feet.
+---
+> You aren't sure how or why all this metal got buried so deep down here.
+---
+> You think with some resources you could modify your suit to blast through this metal.
+
 ### gate_broken (tier 2)
 > The metal shards explode in a deafening boom. You wipe the dust from your visor as an eerie silence settles on the cave.
 ---
@@ -157,6 +164,15 @@ Simply dive in and break the chains.
 > With this one working so well, you are able to replay the dome's recorded sound from the daily attacks, and start to piece together every word they are saying during the attacks.
 ---
 > You're not sure if knowing what they say brings you comfort, or dread.
+
+### communicator_ready (tier 3)
+> You sit back and study the three translators.
+---
+> A thought strikes you while looking at them all together.
+---
+> Maybe with enough resources you could wire them together as an amplifier.
+---
+> Maybe you could not just listen, but speak.
 
 ### chain_1 (tier 3)
 Yes...
@@ -348,6 +364,13 @@ Evacuations are not authorized at this time. We apologize for the inconvenience.
 A pickup will be arranged once your quota is met. We appreciate your hard work and dedication!
 — Halcyon Minerals Inc.
 
+### credit_blaster
+Title: MEMO: Equipment Dispatch
+We've received intelligence that mining operations have been impeded by dense metals found in the mine.
+A drone had been dispatched with an updated suit design that will allow you to bypass the blockage. Please continue mining.
+Thank you Keeper, and remember, you are the CORE of what we do!
+Note: The delivery drone will collect the upgrade cost plus a 50% delivery fee. You are responsible for timely repayment of any missing minerals.
+
 ### log_b1
 Title: Personal Keeper Log // Dale Okafor // Dig Day 3
 The bugs hit the dome again. More bugs today than yesterday. The company-issued laser held them off, but one hit the dome and caused a small crack.
@@ -384,9 +407,9 @@ Between the monster attacks, the intense heat, and this... voice. The pay just d
 
 ### log_b6
 Title: Personal Keeper Log // Daemin Barnet // Dig Day 16
-Ok that's it, I'm calling for the evacuation. Today's my last day digging. Don't care if they dock my pay or fire me. I scanned the mine and counted the minerals here. The quota is actually impossible. This dig is a fool's errand.
+Ok that's it, I'm calling for the evacuation. Today's my last day digging. Don't care if they dock my pay or fire me. This dig is too much.
 Plus I heard that voice again. It was clear this time, not whispers like before. It said the monsters will rip me apart.
-This job's impossible. There are monsters above me. And there is something down here with me. I'm out of here!
+There are monsters tearing at my dome above me. And there is something down here with me. I'm out of here!
 
 ### log_b7
 Title: Personal Keeper Log // Sol Haddad // Dig Day 18
@@ -465,6 +488,180 @@ The rising lava's loss (#369, `data/endings.gd` TOO_LATE_*): after the last chai
 ### too_late
 The volcano erupted and took the ship and the dome with it.
 
+## Build Communicator
+
+ALL DRAFT (#478): written by the builder, waiting for the user's rewrite. The secret ending (`data/pact.gd`): the third translator puts Build Communicator in the shop; buying it plays the pact. The keeper's lines are blue, the creatures' red (they arrive in runes and turn to English). The shop's name and description are the user's own. With two players or more every keeper is there and `pact_team`'s lines take the place of the ones they echo; the rest read the same (its last line is the user's).
+
+### pact_call
+Keeper: Stop. Please.
+Keeper: Please. No fight.
+Keeper: Please talk?
+
+### pact_parley_a
+Creature: You speak like a hatchling. Badly.
+Creature: But you speak.
+Creature: Every day we pleaded you to stop digging. Every day you answered with death from the dome.
+Keeper: I'm sorry.
+
+### pact_no_chains
+Creature: Something sleeps deep below. With every stone you take, its eye opens wider.
+
+### pact_one_chain
+Creature: Something sleeps under your feet. Ten chains held it. You have broken one.
+
+### pact_chains
+Creature: Something sleeps under your feet. Ten chains held it. You have broken {n}.
+
+### pact_parley_b
+Creature: Stop digging. That is all we ever asked.
+Keeper: If I stop, the company leaves me here. For good.
+Creature: Yes.
+Creature: Stay.
+
+### pact_parley_c
+Keeper: Where will I go? Just live forever in my dome?
+Creature: No.
+Creature: Come, small digger. No digger has ever seen what we will show you.
+
+### pact_flight
+Keeper: Where are we going?
+Creature: Up.
+Keeper: I never once looked up.
+Creature: Home.
+
+### pact_gate
+Keeper: What does the sign say?
+Creature: It is very old. We made it for the first digger but they did not listen.
+Creature: It says: "Welcome"
+
+### pact_market
+Creature: You may eat the blue one. Do not eat the red one.
+Keeper: Why not?
+Creature: You would float for days.
+
+### pact_wall
+Creature: The first of us sang the great eye to sleep. Then they bound it. Ten chains.
+Creature: These were the diggers who came before you. We kept what we could.
+Keeper: There's an empty place.
+Creature: It was yours.
+
+### pact_nest
+Keeper: One of the little ones is following me.
+Creature: It has decided. You do not get a say.
+
+### pact_well
+Creature: Chains are not enough. Every night we sing it back to sleep. All of us, everywhere.
+Creature: Tonight, you begin.
+Keeper: I can't sing.
+Creature: This is the most important task of all.
+Creature: Every new hatchling must learn.
+Creature: You are one of us now.
+Creature: Sing.
+
+### pact_later
+Several Months Later
+
+### pact_company
+HALCYON MINERALS  /  RELAY 07
+KEEPER STATUS: NO SIGNAL
+REPLACEMENT KEEPER DISPATCHED
+
+### pact_home
+Creature: Another light falls from the sky.
+Keeper: The company. They've sent someone new.
+Creature: They will dig. They always dig.
+Creature: We must stop them, before the sleeper hears.
+Keeper: Let me talk to them first. Maybe they'll listen.
+Creature: You did not listen.
+Keeper: Not at first. And if they don't either, I'll fight beside you.
+Creature: Then we go together, small digger.
+
+### pact_team
+You speak like hatchlings. Badly.
+We're sorry.
+If we stop, the company leaves us here. For good.
+Where will we go? Just live forever in our dome?
+Come, small diggers. No digger has ever seen what we will show you.
+We never once looked up.
+One of the little ones is following us.
+We can't sing.
+Let us talk to them first. Maybe they'll listen.
+Not at first. And if they don't either, we'll fight beside you.
+Let us go together, small keepers.
+
+## Fill Quota
+
+ALL DRAFT (#486, v2 of #482): the story is the user's (#486), the words the builder's until the user rewrites them. Fill Quota's ending, "Quota Fulfilled" (`data/quota.gd`), told in pictures: the hauler takes the minerals, counting as they go, then says it is preparing to recycle the dome; the keeper grabs one of the last minerals going up as the laser burns the dome and rides it up the beam into the hauler, dropping into a crate of the minerals ("extraction complete"), which docks at the deployment satellite HS-01. The keeper walks the cloning room (four tanks, a keeper being built in each, skeletons of the staff on the floor), talking to itself, the bridge (skeletons in and fallen out of the chairs), and replays the system's logs; once they close, a force field closes round the keeper, a cleanup robot drops through the ceiling at the far end of the room, walks up and its cannon unmakes the keeper. It leaps back up the way it came, a little cleaner takes up the ashes and scurries home, and the room is as the keeper found it. On black the system writes its last lines, and a relay over the planet drops the next keeper's pod. The company's lines are amber capitals, the keeper's blue.
+
+`quota_extraction` shows one line at a time as the minerals go up the beam (the last of them, the keeper's ride, still to come); `quota_complete` once the keeper is aboard. `quota_walk` the keeper says as it walks the station (receiving, the first tank, its own tank, the bridge's chairs, near the console; the user's words); `quota_purge` in the force field, before the robot lands, after, as it walks up, and as it charges. With two players or more every keeper is there and `quota_team`'s lines take the place of the ones they echo. `quota_hints` are the keys' words at the foot of the screen. `quota_signs` are the tanks' names (with how far each is built: Engineer 40%, Assessor 30%, Infiltrator 60%, Beastmaster 95%; the leading player's own kind takes the 95% tank), then the signs over the doors. `quota_logs` is the bridge's terminal, its header and command, then the lines oldest first, one at a time; `quota_after_logs` the lines the system writes on black after the robot. Each reads `[SYSTEM] <date>.<time> - <level> - <text>`; `prev` is 2241-01-16 (the last keeper's deployment), `deploy` 2241-03-02 (this one's), `quota` that plus a day a wave of the run. `{keeper}` is "Keeper" ("Keepers" with two players or more); `{prev}`, `{me}`, `{next}` are 23111, 23112, 23113 (the team's numbers with more players).
+
+### quota_memo
+Company: QUOTA REACHED. EXTRACTION SEQUENCE INITIATED.
+
+### quota_extraction
+Company: EXTRACTION 80%
+Company: EXTRACTION 90%
+Company: EXTRACTION 95%
+
+### quota_preparing
+Company: PREPARING TO RECYCLE DOME.
+
+### quota_panic
+Keeper: Wait!
+
+### quota_complete
+Company: EXTRACTION 100%
+Company: EXTRACTION COMPLETE.
+
+### quota_walk
+Keeper: Hello?
+Keeper: Are those... Keepers?
+Keeper: Is that... me?
+Keeper: Everyone's dead....
+Keeper: Is this whole ship still running all by itself?
+
+### quota_purge
+Keeper: What-?!
+Keeper: Let me out!
+Keeper: No... no, no, no.
+Keeper: Please!
+
+### quota_team
+Let us out!
+
+### quota_hints
+- Grab on
+- Walk
+- Replay most recent logs
+- Close
+
+### quota_signs
+- ENGINEER
+- ASSESSOR
+- INFILTRATOR
+- BEASTMASTER
+- RECEIVING
+- CLONING
+- DEPLOYMENT
+- BRIDGE
+
+### quota_logs
+- HALCYON MINERALS  //  DEPLOYMENT SATELLITE HS-01  //  SYSTEM
+- > replay --recent
+- prev 111202 INFO - Successful deployment of {keeper} {prev}
+- deploy 104817 INFO - {keeper} {prev} signal lost.
+- deploy 124601 INFO - Successful deployment of {keeper} {me}
+- quota 053806 INFO - Quota reached by {keeper} {me}, initiating extraction sequence.
+- quota 053912 INFO - Dome recycling complete.
+- quota 053913 ERROR - {keeper} {me} signal detected!
+- quota 054013 ERROR - {keeper} {me} signal detected!
+- quota 054113 ERROR - {keeper} {me} signal detected!
+- quota 054114 INFO - Cleanup drone dispatched.
+
+### quota_after_logs
+- quota 055208 INFO - {keeper} {me} signal lost.
+- quota 055210 INFO - Initiating deployment of {keeper} {next}
+
 ## End screen titles
 
 Doom title: You Saved Yourself
@@ -478,3 +675,10 @@ Fallen subtitle: You woke it. Nobody was left to stop it.
 
 Too late title: Too Late
 Too late subtitle: Your ship was right there waiting.
+
+Pact title: You Stayed
+Pact subtitle: But someone new is digging, and something whispers to them from the deep...
+
+Quota title: Quota Fulfilled
+Quota subtitle: {keeper} {next} has been deployed.
+Quota team subtitle: {keeper} {next} have been deployed.

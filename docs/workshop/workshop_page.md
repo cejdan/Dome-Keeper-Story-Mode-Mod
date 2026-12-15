@@ -97,6 +97,9 @@ All of the programming and code developement was done by Claude 5.5 Opus and Cla
 
 If you are an artist and want to support the project, I would be thrilled to replace the AI-generated art and music with your work! Just send me a message and we can collaborate. Just be aware that this is a free community project so the best I can compensate you with is oodles of thank yous and shout-outs in the credits!
 
+[h3] Credits [/h3]
+* Translator, translator chamber and miner bones art: [url=https://steamcommunity.com/profiles/76561199259680203]The Clean dude[/url]
+
 [h3] Inspriations [/h3]
 * This mod was inspired by my love of the hit 2004 mining game from XGen Studios, Motherload. I loved that game and from the moment I played Dome Keeper, I wanted a similar story mode to accompany it. 
 

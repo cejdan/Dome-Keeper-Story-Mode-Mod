@@ -1063,7 +1063,9 @@ func team_death(keeper, cause: String = "lava") -> void:
 	if _Story.is_story():
 		var n: int = gas_recalls if cause == "gas" else recalls - gas_recalls
 		load("res://mods-unpacked/flantor-StoryMode/beats/story_beats.gd").trigger("%s_death:%d" % [cause, mini(n, 5)])
-	# Dying in the deep costs half the money (#45). With $0 or $1 it stays free.
+	# Dying in the deep costs half the money (#45). With $0 or $1 it stays free,
+	# and so does a balance in debt (#489: the Suit Blaster on credit): the
+	# loss is half of a positive balance only.
 	last_penalty = 0
 	if _Story.is_story():
 		var key: String = keeper.teamId + ".inventory.money"

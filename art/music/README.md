@@ -30,3 +30,21 @@ python art/music/score.py siege requiem unravel toll # finale candidates, to art
 Each cue is seeded by its name, so rendering one cue never changes another, and the same command gives the same file. (The committed fight and chase files were rendered before per-cue seeds: rendering them again gives the same music with slightly different humanising dice.)
 
 The master step gives all layers of a cue one shared gain (so their balance holds), aiming at the game's own battle music loudness (about 0.2 RMS for the full mix); band balance was matched to the vanilla final-wave music. In the game, `boss_music.gd` plays all of it `GAIN_DB` (3 dB) above that, because the boss fights are busier with sound than a wave (the user found the music a touch quiet against them, 2026-11-15); change the in-game level there, not in the files, which already peak near full scale. Levels, balance and seams are checked by measurement and spectrogram; the user listens and decides.
+
+## The pact (#478)
+
+`pact_score.py` writes the pact ending's music with the same instruments: `music/pact_<cue>.ogg` (`call`, `flight`, `city`, `well`, the city's `answer1` to `answer4`, `song`, `orbit`, `home`, the one-note samples `note` and `chime`, and the city's seven bells `bell0` to `bell6`, big to small, low to high). One tune runs through it all: the sixteen notes the player sings at the well (`data/pact.gd` TUNE). The scenes keep time by the music (the city's reveal at 46.67 s of `flight`, the bars of `song`), so a changed tempo or length needs the timings at the end of `data/pact.gd` changed with it.
+
+```
+../tools/music-venv/Scripts/python.exe art/music/pact_score.py          # every cue
+../tools/music-venv/Scripts/python.exe art/music/pact_score.py song     # one
+```
+
+## The quota (#482, v2 #486)
+
+Fill Quota's ending is about the company, not the horror, so its music is the game's own mining music. `quota/quota_music.gd` plays vanilla tracks live through runtime buses (high pass, low pass, chorus, reverb) and moves those by the scene: The Engineer (the first keeper's mining theme, in D like the title themes) heard faint through the satellite's hull as the hauler docks, then from a broken speaker in the station, louder near it; in each tank the title theme of the keeper kind being built, drowned in liquid, louder as the keeper walks past; when the cleanup drone comes the speaker's song runs down like a tape and the tanks fall silent; at the pod's launch the title theme's intro of the next keeper's kind, which runs on into its loop behind the end screen (`vplay(..., {"then": loop})`). `quota_score.py` writes the few cues of its own, all in D (`music/quota_<cue>.ogg`): `arrive` (the hauler: a pedal, its drive, the company's half-step in low brass, glass bells climbing with the minerals; under the title theme at half speed), `laser` (the charge timed to `Quota.CHARGE_S`, the blast, the embers), `lift` (up the beam into the bay, a D major arpeggio climbing), `dock` (a soft chord under the hull's muffled song) and the one-note `plink`.
+
+```
+../tools/art-venv/Scripts/python.exe art/music/quota_score.py           # every cue
+../tools/art-venv/Scripts/python.exe art/music/quota_score.py laser     # one
+```

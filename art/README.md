@@ -36,3 +36,35 @@ A real color appears in several rows. The row matters when the game uses another
 An ore sheet uses vanilla's grid (12 x 12 cells of 24 px, as in `content/map/border/resources_sheet.png`): the border-overlay block sits at cols 0-3, rows 0-3 (vanilla's iron block recolored), and five tile frames sit at cols 0-4, row 5. The tile and border shaders only read the sprite's red and blue channels as palette indices, so a new tile look needs nothing more than a sheet in this layout.
 
 The mod loads these PNGs from their bytes at runtime (`util/assets.gd`), so they need no Godot import; `mods-unpacked/flantor-StoryMode/art/` is `.gdignore`'d. The palette cells are filled at runtime by `util/palette.gd`, which mirrors `mineral_cells.json`.
+
+## Community art (#476)
+
+`art/contrib/story_textures_2026-12-08/` holds the textures of a community artist, [The Clean dude](https://steamcommunity.com/profiles/76561199259680203), exactly as sent: the translator chamber sheets and translators (`gadget_chamber_sheet_<v>.png`, `translator_<v>.png`, already palette-encoded in row 4; the translator lines up with the sheet's last frame) and the miner bones (`minerbones_<v>.png`, `minerbonesmini.png`, `sheet_minerbones_<v>.png`, real colours). `python art/tools/apply_contrib_art.py --bones-drop <v> --bones-sheet <v>` puts them into the mod: it copies all eight translator designs (each run deals a different one to each chamber, `data/translator_art.gd`) and encodes one bones variant into row 4, with their moss green in the mod-owned `bones_moss` cells (fixed in every world). `make_story_items.py` no longer writes the translator or bones. Check the result in game with `t476_art` -> `t476_reload` (`-Extra "--palette=palette_3_1"` for another world), online with `mp_playtest.ps1 t476_mp_host t476_mp_client`.
+
+## The pact's pictures (#478)
+
+The pact ending's scenes are painted by code, in real colours (not palette-encoded), into `mods-unpacked/flantor-StoryMode/art/pact/`: `<name>.png` and, for most, `<name>_l.png`, its lights (red: brightness, green: when the lamp wakes as the light spreads, blue: hue, amber to rose to teal), which `pact/shaders/lights.gdshader` draws over it. `art/tools/pact/kit.py` is the brush box (dithered ramps, trees, lamps), `parts.py` the houses and lanterns; `vista.py` paints the city over the lake, `walk.py` the road through it, `flight.py` the clouds, `after.py` the roots and the great eye, the globe, the company's relay and the village months later. `vista.py` KEEP is how many of the city's houses are drawn (the user wanted air between them). Each takes an output path for a preview:
+
+```
+../tools/art-venv/Scripts/python.exe art/tools/pact/vista.py <preview.png>
+../tools/art-venv/Scripts/python.exe art/tools/pact/walk.py <preview prefix>
+../tools/art-venv/Scripts/python.exe art/tools/pact/flight.py <preview.png>
+../tools/art-venv/Scripts/python.exe art/tools/pact/after.py <preview prefix>
+```
+
+The creatures in them are the game's own monster sprites, relit by `pact/shaders/creature.gdshader`. The shop icon is `art/tools/make_communicator_icon.py`. Look at any scene in the game with `t478_scenes -Extra "--from=city"`.
+
+## The quota's pictures (#482, v2 #486)
+
+Fill Quota's ending is painted the same way, in real colours with `_l` light maps, into `mods-unpacked/flantor-StoryMode/art/quota/`; `quota/shaders/qlights.gdshader` draws the lights (red: brightness, green: when a light wakes, blue: hue, sodium to red to cold blue) and can make them flicker, sleep or die. `art/tools/quota/qkit.py` is the brush box (grime, rivets, plates, glows, haze and lamp shafts), `hauler.py` the collection vessel over the dome, `ascent.py` the sky the keepers rise through, the vessel's belly, clouds and the cargo bay, `station.py` the deployment satellite HS-01: `st_main` / `st_back` the station's one long room (receiving, the cloning hall with its four tank housings and the Halcyon sun, the deployment cradle and hatch, the bridge with its window, chairs and console), `st_sat` the satellite seen from space (the hauler's dock port on the drum's left, the deployment tube underneath) and `st_haul` the hauler small, for the dock scene (the launch is the pact's orbit shot); `bones.py` the staff's skeletons, hand-pixeled (lying, slumped in a chair facing the room, slid half out of one onto the floor). Each also writes previews for checking by eye into the folder named by the `QUOTA_PREVIEW` environment variable (else `quota_preview` in the temp folder). Run them from the `Dome Keeper` folder (they write to a relative path):
+
+```
+../tools/art-venv/Scripts/python.exe art/tools/quota/station.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/ascent.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/hauler.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/courier.py
+```
+
+`courier.py` (#489, the Suit Blaster on credit) paints Halcyon's small delivery drone and its crate with the same brushes, into `mods-unpacked/flantor-StoryMode/art/credit/`: `courier.png` (40 x 28 frames: three rotor-spin frames across, claws shut and open down) and `crate.png` (24 x 20 frames: shut, cracked, burst open). `credit/delivery_scene.gd` flies them; look at them in the game with `t489_delivery`.
+
+The tanks' liquid, glass and the clones themselves are shaders over the painting (`quota/shaders/tank.gdshader`: back and front of the liquid, caustics, bubbles, the halo round the clone, the drain and the drops; `clone.gdshader`: the keeper built bottom up, white at the build line, a hologram above it; run backwards, hot, by the cleanup robot's beam), and the signs, the clones (the real keeper puppets), the arm, the pod, the crate, the force field, the cleanup robot, the little cleaner and the console's screen are drawn by the scene (`quota/scene_station.gd`), so the text and the kinds change without new art. Look at any part in the game with `t482_quota -Extra "--from=station --until=station"`.

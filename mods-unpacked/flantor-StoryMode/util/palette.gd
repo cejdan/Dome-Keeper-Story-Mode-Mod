@@ -23,6 +23,8 @@ const CELLS: Dictionary = {
 	"rune_eye": [0, 19, "#5c0b12", "#ff3b30", "#ffd0a0"],
 	"bones": [0, 22, "#544a3e", "#b9ae97", "#f1e9d4"],
 	"datalog": [0, 25, "#0c2a1e", "#2fbf78", "#c4ffdf"],
+	# The community bones' moss (#476); their tans are vanilla row 4 cells.
+	"bones_moss": [4, 24, "#00c434", "#00e617", "#00ff00"],
 }
 
 static var _patched: Texture2D = null

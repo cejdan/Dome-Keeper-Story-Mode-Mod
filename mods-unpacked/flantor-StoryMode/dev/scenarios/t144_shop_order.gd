@@ -37,7 +37,7 @@ func run(h) -> void:
 	h.note("tracks top to bottom", roots)
 	h.note("panels per track", panels)
 	h.check("first section is the win condition", roots.size() > 3 and roots[0] == "storywin", roots)
-	h.check("it holds only Retire Rich", panels.get("storywin", []).filter(func(k): return k != "storywin") == ["storyretirerich"], panels.get("storywin", []))
+	h.check("it holds Call for Evacuation and Fill Quota only", panels.get("storywin", []).filter(func(k): return k != "storywin") == ["storyevacuate", "storyretirerich"], panels.get("storywin", []))
 	var story: int = roots.find("storymode")
 	var keeper: int = -1
 	var dome: int = -1

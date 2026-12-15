@@ -76,6 +76,8 @@ func _process(_delta: float) -> void:
 		# A second instance on this machine joins the host. Vanilla's client
 		# path shows the loading stage and follows whatever stage the host is in.
 		print("RUNNING IN DEV MODE (Story Mode dev boot: join 127.0.0.1)")
+		if _Story.has_user_arg("splitscreen"):
+			Options.enableSplitScreen = true      # as for the host below (#478)
 		Network.create_enet_client("127.0.0.1", Network.ENET_LISTEN_PORT)
 		return
 	if _Story.has_user_arg("netload"):
@@ -154,6 +156,10 @@ func _start_run(mode_id: String) -> void:
 	lk1.peerId = 1
 	lk1.tutorialsActive = false
 	loadout.keepers = [lk1]
+	# the music follows the keeper, as vanilla's loadout sets it when one is
+	# picked; otherwise the profile's last pick plays (a Beastmaster's ending
+	# behind an Engineer's run)
+	GameWorld.ostKeeperId = lk1.keeperId
 	Lobby.simple_add(lk1.deviceId)
 	var member = Lobby.get_member_by_player_id(lk1.playerId)
 	member.keeper_id = Utils.encode_tech_id(lk1.keeperId)

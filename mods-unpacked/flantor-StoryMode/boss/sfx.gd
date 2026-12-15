@@ -39,6 +39,27 @@ const SOUNDS := {
 	"ship_land": ["res://content/sounds/landing/crash.wav"],
 	"ship_denied": ["res://content/sounds/UI/Cancel.wav"],
 	"ship_ready": ["res://content/sounds/UI/Confirm.wav"],
+	# The pact (#478, pact/).
+	"pact_tick": ["res://content/sounds/UI/Slider.wav"],
+	"pact_wake": ["res://content/sounds/relic-pulse.wav"],
+	"pact_drill": ["res://content/sounds/rock-break-1.wav"],
+	"pact_beep": ["res://content/sounds/UI/Cycle_short.wav"],
+	# Fill Quota v2 (#486)
+	"q_laser": ["res://content/sounds/Locations/Stunlaser/FireInit.wav"],
+	"q_laser_hum": ["res://content/sounds/Bastards/AmbLaser.wav"],
+	"q_blast": ["res://content/sounds/monster/driller/Retro Explosion Long 01.wav"],
+	"q_type": ["res://content/sounds/dome1/sfx_computer_01.wav", "res://content/sounds/dome1/sfx_computer_02.wav", "res://content/sounds/dome1/sfx_computer_03.wav", "res://content/sounds/dome1/sfx_computer_04.wav"],
+	"q_term_open": ["res://content/sounds/dome1/Terminal01_Open.wav"],
+	"q_term_exit": ["res://content/sounds/dome1/Terminal01_Exitt.wav"],
+	# The station (#486, quota/scene_station.gd).
+	"q_servo": ["res://content/sounds/Weapons/Laser/ambience_mechanical_whirring.wav"],
+	"q_alarm": ["res://content/sounds/UI/Alarm.wav"],
+	"q_drone": ["res://content/sounds/Locations/Transportdrone/DoorOpenDrone.wav"],
+	"q_charge": ["res://content/sounds/Weapons/Laser/laser_init_2.wav"],
+	"q_unmake": ["res://content/sounds/Weapons/tesla/Monsterdisintegrate.wav"],
+	# a lamp in the station coming on (#486 notes: the dark hall and bridge)
+	"q_lamp": ["res://content/sounds/Weapons/tesla/martins/Switch_01.wav", "res://content/sounds/Weapons/tesla/martins/Switch_02.wav", "res://content/sounds/Weapons/tesla/martins/Switch_03.wav"],
+	"q_lamp_hum": ["res://content/sounds/Locations/CellarRelic/EnergyHum.wav"],
 }
 
 static var played: Dictionary = {}   # name -> times played (for playtests)

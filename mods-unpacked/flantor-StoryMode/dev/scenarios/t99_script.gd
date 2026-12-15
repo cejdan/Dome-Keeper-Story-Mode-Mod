@@ -12,6 +12,9 @@ static var _PleaData = PleaData  # calls go through this: lazy_preload makes con
 const LogData = preload("res://mods-unpacked/flantor-StoryMode/data/logs.gd")
 const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
 
+const Pact = preload("res://mods-unpacked/flantor-StoryMode/data/pact.gd")
+const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
+
 const SCRIPT := "res://docs/story/script.md"
 # Beats whose script section has another name.
 const BEAT_SECTION := {"doom_thanks": "horror_thanks"}
@@ -160,6 +163,8 @@ func run(h) -> void:
 	var keys: Dictionary = s.get("keys", {})
 	var titles: Dictionary = {"Doom title": Endings.DOOM_TITLE, "Doom subtitle": Endings.DOOM_SUBTITLE, "Saved title": Endings.SAVED_TITLE, "Saved subtitle": Endings.SAVED_SUBTITLE,
 		"Fallen title": BossText.FALLEN_TITLE, "Fallen subtitle": BossText.FALLEN_SUBTITLE,
+		"Pact title": Pact.TITLE, "Pact subtitle": Pact.SUBTITLE,
+		"Quota title": Quota.TITLE, "Quota subtitle": Quota.SUBTITLE, "Quota team subtitle": Quota.SUBTITLE_TEAM,
 		"Too late title": Endings.TOO_LATE_TITLE, "Too late subtitle": Endings.TOO_LATE_SUBTITLE}
 	bad = []
 	for k: String in titles:
@@ -180,6 +185,47 @@ func run(h) -> void:
 	h.check("the too-late card matches too_late (one section, both causes)", _diff(late_md.get("too_late", {}).get("lines", []), Endings.TOO_LATE_CARDS).is_empty() and late_md.size() == 1, [late_md.keys(), late_md.get("too_late", {}), Endings.TOO_LATE_CARDS])
 	all_lines.append_array(Endings.TOO_LATE_CARDS)
 
+	# Build Communicator (#478): drafts until the user writes them.
+	var pact_md: Dictionary = s.get("Build Communicator", {})
+	var secs: Dictionary = {"pact_call": Pact.CALL, "pact_parley_a": Pact.PARLEY_A, "pact_no_chains": Pact.PARLEY_NO_CHAINS, "pact_one_chain": Pact.PARLEY_ONE_CHAIN, "pact_chains": Pact.PARLEY_CHAINS,
+		"pact_parley_b": Pact.PARLEY_B, "pact_parley_c": Pact.PARLEY_C, "pact_flight": Pact.FLIGHT_LINES.map(func(l): return [l[1], l[2]]), "pact_home": Pact.HOME_A}
+	for p: Dictionary in Pact.PLACES:
+		secs["pact_" + p["id"]] = p["lines"]
+	var plain: Dictionary = {"pact_company": Pact.COMPANY_LINES, "pact_later": [Pact.LATER], "pact_team": Pact.TEAM_LINES.values()}
+	var one: Array = Pact.COMPANY_LINES.duplicate()
+	for id: String in secs:
+		one.append_array(secs[id].map(func(l): return l[1]))
+	h.check("each team line stands in for a line of one player's", Pact.TEAM_LINES.keys().all(func(l): return l in one), Pact.TEAM_LINES.keys().filter(func(l): return not l in one))
+	for id: String in secs:
+		plain[id] = secs[id].map(func(l): return "%s: %s" % [{"keeper": "Keeper", "creature": "Creature"}[l[0]], l[1]])
+	bad = []
+	for id: String in plain:
+		if not _diff(pact_md.get(id, {}).get("lines", []), plain[id]).is_empty():
+			bad.append({id: _diff(pact_md.get(id, {}).get("lines", []), plain[id])})
+	h.check("the pact's %d sections match the script, none extra" % plain.size(), bad.is_empty() and pact_md.size() == plain.size(), [bad, pact_md.keys()])
+
+	# Fill Quota's ending (#482, v2 #486): drafts until the user writes them.
+	var quota_md: Dictionary = s.get("Fill Quota", {})
+	var qs: Dictionary = {"quota_memo": Quota.MEMO, "quota_extraction": Quota.EXTRACTION.map(func(e): return ["company", e[1]]),
+		"quota_preparing": Quota.PREPARING, "quota_panic": Quota.PANIC, "quota_complete": Quota.COMPLETE,
+		"quota_walk": Quota.WALK_LINES.map(func(l): return [l[1], l[2]]), "quota_purge": Quota.PURGE_LINES.map(func(l): return [l[1], l[2]])}
+	var qplain: Dictionary = {"quota_hints": [Quota.GRAB_HINT, Quota.WALK_HINT, Quota.LOGS_HINT, Quota.CLOSE_HINT],
+		"quota_signs": Quota.TANKS.map(func(t): return Quota.TANK_NAMES[t[0]]) + Quota.SIGNS,
+		"quota_logs": [Quota.LOG_TITLE, Quota.LOG_COMMAND] + Quota.LOGS.map(func(l): return "%s %s %s - %s" % l),
+		"quota_after_logs": Quota.AFTER_LOGS.map(func(l): return "%s %s %s - %s" % l)}
+	var qone: Array = []
+	for id: String in qs:
+		qone.append_array(qs[id].map(func(l): return l[1]))
+		qplain[id] = qs[id].map(func(l): return "%s: %s" % [{"you": "Keeper", "company": "Company"}[l[0]], l[1]])
+	if not Quota.TEAM_LINES.is_empty():
+		qplain["quota_team"] = Quota.TEAM_LINES.values()
+	h.check("each quota team line stands in for a line of one player's", Quota.TEAM_LINES.keys().all(func(l): return l in qone), Quota.TEAM_LINES.keys().filter(func(l): return not l in qone))
+	bad = []
+	for id: String in qplain:
+		if not _diff(quota_md.get(id, {}).get("lines", []), qplain[id]).is_empty():
+			bad.append({id: _diff(quota_md.get(id, {}).get("lines", []), qplain[id])})
+	h.check("the quota's %d sections match the script, none extra" % qplain.size(), bad.is_empty() and quota_md.size() == qplain.size(), [bad, quota_md.keys()])
+
 	# No placeholder text anywhere in the story data. A line marked "[DRAFT] "
 	# (#368) is a builder's stand-in the user is to replace: listed, not failed;
 	# a narrator's line ("> ", #137) may carry it after its marker (#406).
@@ -190,4 +236,4 @@ func run(h) -> void:
 	h.check("no placeholder text in %d story lines (%d marked drafts)" % [all_lines.size(), drafts.size()], odd.is_empty(), odd)
 	# The parser itself found the whole script (guards against a check that
 	# passes because it read nothing).
-	h.check("the script parse found 20 story beats, 2 doom sections, 4 plea stages, 10 logs (8 miners', the keeper's welcome and the evacuation refusal)", beats_md.size() == 20 and doom_md.size() == 2 and pleas_md.size() == 4 and logs_md.size() == 10, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})
+	h.check("the script parse found 22 story beats (#489: metal_wall), 2 doom sections, 4 plea stages, 11 logs (8 miners', the keeper's welcome, the evacuation refusal and #489's credit memo)", beats_md.size() == 22 and doom_md.size() == 2 and pleas_md.size() == 4 and logs_md.size() == 11, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})

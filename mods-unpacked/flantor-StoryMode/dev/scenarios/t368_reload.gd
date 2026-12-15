@@ -32,8 +32,8 @@ func run(h) -> void:
 		and _Ship.events.filter(func(e): return e["what"] == "landed").all(func(e): return e["live"] == false), _Ship.events)
 	h.check("the end-game state came back: free, nobody in the lair", _EndGame.is_free() and not _EndGame.is_lair_entered(), _EndGame.state())
 	h.check("and the ocean's coil is gone", not ship.ocean.visible and ship._pull_t < 0.0, ship.ocean.visible)
-	var entry: Dictionary = GameWorld.upgrades.get("team1.storyretirerich", {})
-	h.check("Fill Quota is still in the shop, at $250,000", int(entry.get("cost", {}).get("money", 0)) == 250000, entry.get("cost", {}))
+	await h.wait(1.2)
+	h.check("Fill Quota is gone from the shop after the last chain (#482)", not GameWorld.upgrades.has("team1.storyretirerich"), GameWorld.upgrades.get("team1.storyretirerich", {}))
 	# The save was made with beats muted (t368_land): the doom ending's own
 	# beat is unplayed in a real run.
 	var played: Array = Array(str(Data.ofOr("team1.story.beatsplayed", "")).split(",", false))
@@ -87,4 +87,4 @@ func run(h) -> void:
 	await h.shot("end_screen")
 	h.check("the end screen reads \"%s\"" % Endings.DOOM_TITLE, panel != null and panel.titleLabel.text == Endings.DOOM_TITLE, panel.titleLabel.text if panel != null else null)
 	h.check("the run is won", GameWorld.won and Data.ofOr("game.over", "") == "won", {"won": GameWorld.won, "game.over": Data.ofOr("game.over", "")})
-	h.check("one ending, one end screen", Level.mode.end_screens == 1 and ed.cards_shown == 1, [Level.mode.end_screens, ed.cards_shown])
+	h.check("one ending, one end screen", Level.mode.end_screens == 1 and ed.cards_shown == (0 if Endings.DOOM_CARDS.is_empty() else 1), [Level.mode.end_screens, ed.cards_shown])
