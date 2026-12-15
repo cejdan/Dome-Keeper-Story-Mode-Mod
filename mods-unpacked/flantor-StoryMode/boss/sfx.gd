@@ -57,6 +57,9 @@ const SOUNDS := {
 	"q_drone": ["res://content/sounds/Locations/Transportdrone/DoorOpenDrone.wav"],
 	"q_charge": ["res://content/sounds/Weapons/Laser/laser_init_2.wav"],
 	"q_unmake": ["res://content/sounds/Weapons/tesla/Monsterdisintegrate.wav"],
+	# a lamp in the station coming on (#486 notes: the dark hall and bridge)
+	"q_lamp": ["res://content/sounds/Weapons/tesla/martins/Switch_01.wav", "res://content/sounds/Weapons/tesla/martins/Switch_02.wav", "res://content/sounds/Weapons/tesla/martins/Switch_03.wav"],
+	"q_lamp_hum": ["res://content/sounds/Locations/CellarRelic/EnergyHum.wav"],
 }
 
 static var played: Dictionary = {}   # name -> times played (for playtests)

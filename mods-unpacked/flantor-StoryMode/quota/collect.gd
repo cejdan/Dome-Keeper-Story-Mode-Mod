@@ -84,6 +84,7 @@ var _said: int = 0
 var _hidden: Array = []
 var _rumble: float = 0.0
 var _gem_t: float = 0.0
+var gem_speed: float = 1.0           # the stream's clock: slow motion from "Wait!" till the laser's charge
 var _plink: float = 0.0
 var _shot_i: int = 0
 var _cut: bool = false
@@ -336,7 +337,8 @@ func tick(delta: float) -> void:
 			beam_w = move_toward(beam_w, 1.0, delta * 1.2)
 			beam_len = move_toward(beam_len, 1.0, delta * 1.4)
 			if beam_len >= 1.0:
-				_release(delta)
+				# past the run's count too: no gap while the last line is said
+				_release(delta, true)
 			if st > 2.2 and _shot_i == 1:
 				_shot_i = 2
 				_frame(0.0, 64.0 + (top - 53.0) / 2.0, 330.0, 210.0, 2.6)
@@ -347,11 +349,14 @@ func tick(delta: float) -> void:
 			if _pct_i < Quota.EXTRACTION.size() and not j.speaking() and float(arrived) / maxf(1.0, to_send) >= float(Quota.EXTRACTION[_pct_i][0]):
 				j.say([["company", Quota.EXTRACTION[_pct_i][1]]], _mouth, -0.5)
 				_pct_i += 1
-			if sent >= to_send and arrived >= sent and st > Quota.COLLECT_S * 0.5 and _pct_i >= Quota.EXTRACTION.size() and not j.speaking():
+			# on once 95% is said: the stream keeps going (#486 notes: no gap)
+			if st > Quota.COLLECT_S * 0.5 and _pct_i >= Quota.EXTRACTION.size() and not j.speaking():
 				_to("collected")
 				_last_minerals()
 		"collected":
-			# the last of them rising slowly; then the company's next job
+			# the stream goes on; the last of them come up out of the floor among
+			# it and slow to a hover; then the company's next job
+			_release(delta, true)
 			_crate_rise(delta, 3.0)
 			if st < 0.1:
 				_frame(0.0, 185.0 + (top - 53.0) / 2.0, 640.0, 440.0, 2.5)
@@ -375,6 +380,8 @@ func tick(delta: float) -> void:
 				for d: Dictionary in pups:
 					d["panic"] = 0.001
 		"aim":
+			# "Wait!": everything in the beam slows right down
+			gem_speed = move_toward(gem_speed, Quota.SLOWMO, delta * 2.5)
 			_crate_rise(delta, 8.0)
 			mark_on = move_toward(mark_on, 1.0, delta * 1.5)
 			charge = move_toward(charge, 0.35, delta * 0.2)
@@ -392,6 +399,7 @@ func tick(delta: float) -> void:
 					_Sfx.play("seal_strain", -10.0, 1.2)
 					_frame(0.0, 165.0 + (top - 53.0) / 2.0, 560.0, 420.0, 1.6)
 		"rise":
+			gem_speed = move_toward(gem_speed, 1.0, delta * 0.8)
 			crate_v = move_toward(crate_v, 26.0, delta * 20.0)
 			crate_y = maxf(crate_y - crate_v * delta, lens().y + 30.0)
 			charge = move_toward(charge, 1.0, delta / Quota.CHARGE_S)
@@ -573,14 +581,15 @@ func _debris(delta: float) -> void:
 # --- the minerals ------------------------------------------------------------------------
 
 # Out of the dome's floor and up the beam into the lens, faster as they go.
-func _release(delta: float) -> void:
-	if sent >= to_send:
+# `more`: on past the run's count, the stream not stopping until "Wait!".
+func _release(delta: float, more: bool = false) -> void:
+	if sent >= to_send and not more:
 		return
 	_gem_t += delta
 	var per: float = Quota.COLLECT_S / float(to_send)
-	while _gem_t > per and sent < to_send:
+	while _gem_t > per and (sent < to_send or more):
 		_gem_t -= per
-		var u: float = float(sent) / to_send
+		var u: float = minf(1.0, float(sent) / to_send)
 		var x: float = dome.x + rng.randf_range(-foot * 0.75, foot * 0.75) * (1.0 - u * 0.3)
 		var y: float = dome.y - rng.randf_range(2.0, 10.0)
 		var g: Dictionary = gems.add(Vector2(x, y), Vector2(rng.randf_range(-20, 20), -rng.randf_range(30, 70)), pick(mix, rng))
@@ -591,6 +600,7 @@ func _release(delta: float) -> void:
 
 func _gems(delta: float) -> void:
 	var lens_p: Vector2 = lens()
+	delta *= gem_speed
 	var i: int = gems.gs.size() - 1
 	while i >= 0:
 		var g: Dictionary = gems.gs[i]
@@ -626,13 +636,16 @@ func _gems(delta: float) -> void:
 # The last of the run's minerals, out of the dome's floor: one for each keeper
 # to grab (the run's finest, side by side across the beam, rows of four), and
 # a few more round them.
+# They come up out of the floor at the stream's speed and slow to a hover
+# (crate_v eases down), the few more below them coming up after.
 func _last_minerals() -> void:
-	crate_y = dome.y - 8.0
+	crate_y = dome.y + 4.0 + (pups.size() - 1) / 4 * 34.0
+	crate_v = 24.0
 	var best: String = mix[-1][0]
 	for i in pups.size():
 		rides.append({"g": ride_gems.add(Vector2.ZERO, Vector2.ZERO, best), "dx": -15.0 + (i % 4) * 10.0, "dy": -(i / 4) * 34.0, "in": false})
 	for i in Quota.LAST_EXTRA:
-		rides.append({"g": ride_gems.add(Vector2.ZERO, Vector2.ZERO, pick(mix, rng)), "dx": rng.randf_range(-20, 20), "dy": rng.randf_range(-70, 40), "in": false})
+		rides.append({"g": ride_gems.add(Vector2.ZERO, Vector2.ZERO, pick(mix, rng)), "dx": rng.randf_range(-20, 20), "dy": rng.randf_range(6, 40), "in": false})
 	mark("last")
 
 
@@ -650,7 +663,8 @@ func _crate_place() -> void:
 		var y: float = crate_y + float(r["dy"])
 		var x: float = dome.x + float(r["dx"]) * clampf((y - top) / 60.0, 0.15, 1.0) + sin(clock * 1.3 + i * 2.1) * 1.0
 		g["p"] = Vector2(round(x), round(y))
-		g["a"] = clampf((y - top) / 10.0, 0.0, 1.0)
+		# out of the floor (unseen below it), into the lens at the top
+		g["a"] = clampf((y - top) / 10.0, 0.0, 1.0) * clampf((dome.y - 2.0 - y) / 6.0, 0.0, 1.0)
 		var gone: bool = y <= top
 		if i < pups.size():
 			# its keeper goes on up into the light after it, fading as it goes
@@ -683,7 +697,11 @@ func _people(delta: float) -> void:
 		if d["jump"] <= 0.0:
 			var u: float = ramp(t, 0.5, 2.6)
 			var at: Vector2 = (d["from"] as Vector2).lerp(d["to"], u)
-			p.vel = (at - p.position) / maxf(delta, 0.001) if u > 0.0 and u < 1.0 else Vector2(0, -20 if step in ["descend", "hang", "beam"] else 0)
+			# the walk's speed from the unrounded path: from the drawn (rounded)
+			# position it reads backwards on some frames and the keeper flips
+			var was: Vector2 = d.get("at", at)
+			d["at"] = at
+			p.vel = (at - was) / maxf(delta, 0.001) if u > 0.0 and u < 1.0 else Vector2(0, -20 if step in ["descend", "hang", "beam"] else 0)
 			# the laser comes round: they dart one way and the other, no way out
 			var pan: float = float(d.get("panic", 0.0))
 			if pan > 0.0:

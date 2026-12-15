@@ -1,8 +1,9 @@
 extends InputProcessor
 
 # Input while the pact plays (#478): nothing reaches the game. The pause key
-# opens the pause menu; left and right walk (`dir`); any other key hurries a
-# line, sings a note, and held counts toward skipping a scene (`held`).
+# opens the pause menu; left and right walk (`dir`); up and down do nothing
+# (#486: they filled the skip ring); any other key hurries a line, sings a
+# note, and held counts toward skipping a scene (`held`).
 
 signal tapped
 
@@ -45,6 +46,8 @@ func buttonEvent(event) -> bool:
 		side = true
 	if side:
 		_recalc()
+		return true
+	if event.is_action("ui_up") or event.is_action("ui_down"):
 		return true
 	var id: String = event.as_text() if not (event is InputEventJoypadButton) else "pad%d" % event.button_index
 	if event is InputEventKey:

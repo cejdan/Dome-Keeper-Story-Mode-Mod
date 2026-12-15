@@ -12,6 +12,9 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 #              theme under the liquid, louder as the keeper passes; the
 #              scientists' bones round the tanks
 #   deployment the arm on its rail, the cradle with its empty pod, the hatch
+#   (the hall and the bridge start dark: a lamp flickers on over each tank
+#   in turn as the keeper comes in, the last lighting the whole hall; the
+#   bridge's lights stutter on, off, on, off, on; HALL_IN: the corridor)
 #   bridge     the planet in the window, the crew dead at the helm, and the
 #              system console: the use key replays the most recent logs
 #              (quota/log_terminal.gd)
@@ -31,20 +34,23 @@ const Assets = preload("res://mods-unpacked/flantor-StoryMode/util/assets.gd")
 static var _Assets = Assets  # calls go through this: lazy_preload makes const-preload calls slow
 const PACT_ART := "res://mods-unpacked/flantor-StoryMode/art/pact/"
 
-const W := 1500.0
+# Everything past the receiving bay sits HALL_IN further on than
+# art/tools/quota/station.py paints it: the dark corridor it splices in.
+const HALL_IN := 100.0
+const W := 1600.0
 const GY := 214.0
-const TANK_X: Array = [430.0, 550.0, 670.0, 790.0]
+const TANK_X: Array = [530.0, 650.0, 770.0, 890.0]
 const INNER := Vector2(36, 84)          # the glass's inside, from (x - 18, GLASS_Y)
 const GLASS_Y := 100.0
 const SIGN_Y := 58.0
-const CRADLE_X := 900.0
-const HATCH := Vector2(876, 924)        # the hole in the floor
+const CRADLE_X := 1000.0
+const HATCH := Vector2(976, 1024)        # the hole in the floor
 const RAIL_Y := 30.0
-const PARK_X := 900.0                   # the arm's carriage, at rest
-const WIN := Rect2(1040, 34, 360, 116)
-const TERM_X := 1452.0
-const TERM_SCREEN := Rect2(1438, 146, 30, 22)
-const STAND_X := 1426.0                 # where the keeper stands to use it
+const PARK_X := 1000.0                  # the arm's carriage, at rest
+const WIN := Rect2(1140, 34, 360, 116)
+const TERM_X := 1552.0
+const TERM_SCREEN := Rect2(1538, 146, 30, 22)
+const STAND_X := 1526.0                 # where the keeper stands to use it
 const PA := Vector2(232, 50)
 const DOCK := Vector2(44, 150)
 const BELT_TOP := 203.0
@@ -122,6 +128,15 @@ var dead: Array = []                    # per keeper: {"i", "g": CanvasGroup, "m
 var scorch: Array = []                  # floor marks: x
 var scorch_a: Array = []                # each mark's strength, 1 .. 0 cleaned
 var cleaner: _Cleaner                   # the little cleaner (#486 notes 3)
+# the lights (#486 notes: the dark walk)
+var dark: _Dark
+var lamp_fx: _LampFx
+var hall_t: float = -1.0                # since the keeper came into the hall (-1 not yet)
+var bridge_t: float = -1.0              # since the keeper came onto the bridge
+var lamp: Array = [0.0, 0.0, 0.0, 0.0]  # each tank's lamp, 0 .. 1
+var hall_lit: float = 0.0               # the whole hall, 0 .. 1
+var bridge_lit: float = 0.0
+var _lamp_was: Array = [false, false, false, false, false]
 var flap: float = 0.0                   # its flap in the end wall, open 0..1
 var clean: Dictionary = {}              # its errand: x, face, stops, at, t, state
 var reset_t: float = -1.0               # when the room was clean again
@@ -168,6 +183,12 @@ func start() -> void:
 	heap.h = Bin.H + 2.0
 	heap.make(run_mix(), 23114, 44)
 	world.add_child(heap)
+	dark = _Dark.new()
+	dark.s = self
+	world.add_child(dark)
+	lamp_fx = _LampFx.new()
+	lamp_fx.s = self
+	world.add_child(lamp_fx)
 	folk = Node2D.new()
 	world.add_child(folk)
 	team = troupe(folk)
@@ -332,6 +353,7 @@ func tick(delta: float) -> void:
 		"after":
 			_after(delta)
 	_clones(delta)
+	_lights(delta)
 	_place(delta)
 	_sound()
 	air.tick(delta)
@@ -354,6 +376,94 @@ func _to(s: String) -> void:
 	step = s
 	st = 0.0
 	mark(s)
+
+
+# --- the lights ------------------------------------------------------------------------------
+
+const DOOR1_END := 330.0 + HALL_IN      # into the hall (station.py DOOR1)
+const DOOR2_X := Vector2(960.0 + HALL_IN, 990.0 + HALL_IN)   # the hall to the bridge
+const DARK_A := 0.9                     # how dark a room is with its lights off
+const LAMP_GAP := 0.85                  # between the tanks' lamps coming on
+const LAMP_FIRST := 0.4
+# The bridge's lights from the keeper stepping in: [from (s), on].
+const BRIDGE_FLICKER: Array = [[0.0, false], [0.3, true], [0.42, false], [0.68, true], [0.78, false], [1.1, true]]
+
+
+func _lights(delta: float) -> void:
+	# a jump past the walk (a dev start at the console): everything on
+	if step in ["logs", "purge", "after"] or (hall_t < 0.0 and kx > DOOR2_X.y + 120.0):
+		if hall_t < 0.0:
+			hall_t = 99.0
+		if bridge_t < 0.0:
+			bridge_t = 99.0
+	if hall_t < 0.0 and kx > DOOR1_END - 8.0:
+		hall_t = 0.0
+		mark("hall_lights")
+	if bridge_t < 0.0 and kx > DOOR2_X.y - 4.0:
+		bridge_t = 0.0
+		mark("bridge_lights")
+	if hall_t >= 0.0:
+		hall_t += delta
+		for i in lamp.size():
+			var on: bool = _flicker(hall_t - LAMP_FIRST - i * LAMP_GAP)
+			lamp[i] = move_toward(lamp[i], 1.0 if on else 0.0, delta * 30.0)
+			if on and not _lamp_was[i] and hall_t < 50.0:
+				_Sfx.play("q_lamp", -12.0, rng.randf_range(0.9, 1.1))
+			_lamp_was[i] = on
+		# the last one: the whole hall comes up with it
+		var all_at: float = LAMP_FIRST + (lamp.size() - 1) * LAMP_GAP + 0.5
+		if hall_t > all_at and hall_lit == 0.0 and hall_t < 50.0:
+			_Sfx.play("q_lamp_hum", -16.0, 0.8)
+		hall_lit = clampf((hall_t - all_at) / 0.7, 0.0, 1.0)
+	if bridge_t >= 0.0:
+		bridge_t += delta
+		var on: bool = false
+		for f: Array in BRIDGE_FLICKER:
+			if bridge_t >= float(f[0]):
+				on = f[1]
+		bridge_lit = move_toward(bridge_lit, 1.0 if on else 0.0, delta * 40.0)
+		if on and not _lamp_was[4] and bridge_t < 50.0:
+			_Sfx.play("q_lamp", -10.0, rng.randf_range(0.8, 0.95))
+		_lamp_was[4] = on
+	dark.queue_redraw()
+	lamp_fx.queue_redraw()
+
+
+# A lamp catching: on, off, on, off, then on for good (`u` s since it began).
+func _flicker(u: float) -> bool:
+	if u < 0.0:
+		return false
+	if u < 0.07:
+		return true
+	if u < 0.16:
+		return false
+	if u < 0.22:
+		return true
+	if u < 0.34:
+		return false
+	return true
+
+
+# How dark it is at station x (0 lit .. DARK_A).
+func darkness(x: float) -> float:
+	var hall_d: float = 1.0 - hall_lit
+	for i in lamp.size():
+		var d: float = absf(x - float(TANK_X[i]))
+		var pool: float = 1.0 - smoothstep(34.0, 72.0, d)
+		hall_d = minf(hall_d, 1.0 - pool * lamp[i] * 0.85)
+	var corr_d: float = lerpf(0.75, 0.35, hall_lit)
+	var bridge_d: float = 1.0 - bridge_lit
+	var k: float
+	if x < DOOR1_END - HALL_IN:
+		# the receiving bay, lit; into the corridor
+		k = lerpf(0.0, corr_d, smoothstep(DOOR1_END - HALL_IN - 30.0, DOOR1_END - HALL_IN + 10.0, x))
+	elif x < DOOR1_END:
+		k = lerpf(corr_d, hall_d, smoothstep(DOOR1_END - 20.0, DOOR1_END + 10.0, x))
+	elif x < DOOR2_X.x:
+		k = hall_d
+	else:
+		k = lerpf(hall_d, bridge_d, smoothstep(DOOR2_X.x, DOOR2_X.y, x))
+	return clampf(k, 0.0, 1.0) * DARK_A
 
 
 # --- receiving -------------------------------------------------------------------------------
@@ -516,10 +626,10 @@ func _close_logs() -> void:
 # cue, which keeps the time.
 
 const CEIL_Y := 14.0
-const FLAP_X := 1486.0                  # the cleaner's flap in the end wall (#486 notes 3)
+const FLAP_X := 1586.0                  # the cleaner's flap in the end wall (#486 notes 3)
 const FLAP_W := 12.0
 const FLAP_H := 9.0
-const CAGE_R := 1482.0                  # the field's far wall, before the end wall
+const CAGE_R := 1582.0                  # the field's far wall, before the end wall
 const ROBOT_H := 78.0                   # its height (_Robot: 58 at K 1.35)
 
 # The shots: [from (s), zoom, what]. Cut, not panned: whole-pixel zooms.
@@ -1809,3 +1919,56 @@ class _Cleaner extends Node2D:
 		if hi < lo:
 			return
 		draw_rect(Rect2(lo, y, hi - lo + 1.0, 1), col)
+
+
+# The rooms with their lights off: black over the picture, column by column
+# (the keepers walk in front of it). The bridge's window stays clear: space
+# has its own light.
+class _Dark extends Node2D:
+	var s
+
+	func _draw() -> void:
+		# what is in view, zoomed or not
+		var z: float = maxf(0.01, s.world.scale.x)
+		var left: float = -s.world.position.x / z
+		var x0: int = int(floor(left / 2.0)) * 2 - 2
+		var x1: int = int(left + s.V.x / z) + 4
+		var win: Rect2 = s.WIN
+		for x in range(x0, x1, 2):
+			var a: float = s.darkness(float(x) + 1.0)
+			if a <= 0.004:
+				continue
+			var c := Color(0.0, 0.0, 0.01, a)
+			if x + 2 > win.position.x and x < win.end.x:
+				draw_rect(Rect2(x, -20, 2, win.position.y + 20), c)
+				draw_rect(Rect2(x, win.end.y, 2, 300.0 - win.end.y), c)
+			else:
+				draw_rect(Rect2(x, -20, 2, 320), c)
+
+
+# The tanks' lamps: a cold cone from the ceiling down over each tank.
+class _LampFx extends Node2D:
+	var s
+
+	func _init() -> void:
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = m
+
+	func _draw() -> void:
+		if s.hall_lit >= 1.0:
+			return
+		for i in s.lamp.size():
+			var p: float = s.lamp[i] * (1.0 - s.hall_lit)
+			if p <= 0.01:
+				continue
+			var x: float = s.TANK_X[i]
+			draw_rect(Rect2(x - 4, 15, 8, 2), Color(0.75, 0.95, 1.0, 0.9 * p))
+			var y: float = 17.0
+			while y < s.GY:
+				var u: float = (y - 17.0) / (s.GY - 17.0)
+				var half: float = 4.0 + u * 40.0
+				var a: float = p * 0.07 * (1.0 - u * 0.6)
+				draw_rect(Rect2(round(x - half), y, round(half * 2.0), 2), Color(0.55, 0.9, 1.0, a))
+				y += 2.0
+			draw_rect(Rect2(x - 46, s.GY - 1, 92, 2), Color(0.55, 0.9, 1.0, 0.12 * p))

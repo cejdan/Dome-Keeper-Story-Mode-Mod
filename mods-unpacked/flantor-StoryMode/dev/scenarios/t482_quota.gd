@@ -60,6 +60,12 @@ func run(h) -> void:
 	h.note("music", r["music"])
 	h.note("vanilla music", r["vmusic"])
 	h.note("keepers in each scene", r["pups"])
+	if r["scenes"].has("collect"):
+		h.check("the keepers walk to the glass without flipping about", int(r["flips"]) <= r["pups"].get("collect", 1), r["flips"])
+		h.check("the minerals stream on to \"Wait!\", the last ones out of the floor", float(r["dry"]) < 0.2 and int(r["popped"]) == 0, [r["dry"], r["popped"], r.get("dry_at", [])])
+	if r["scenes"].has("station"):
+		var sm: Array = r["marks"]["station"].map(func(m): return m[0])
+		h.check("the hall's lamps, then the bridge's lights, come on as the keeper walks in (#486)", sm.has("hall_lights") and sm.has("bridge_lights") and sm.find("hall_lights") < sm.find("tank_0") and sm.find("bridge_lights") < sm.find("console"), sm)
 	var got: bool = r.get("done", false)
 	h.check("the ending got there", got, r.get("last", ""))
 	if got and until == "landing":

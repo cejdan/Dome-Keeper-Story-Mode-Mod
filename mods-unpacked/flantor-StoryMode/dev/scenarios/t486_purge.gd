@@ -40,10 +40,12 @@ func run(h) -> void:
 	var every: float = float(Story.user_arg("every", "0.5"))
 	var fine: PackedStringArray = Story.user_arg("fine", "0-0").split("-")
 	var next: float = 0.0
+	# haze: the smoke and dust (long lived); the tanks' build sparks (0.5 s at
+	# most) go on all the time
 	var room: Dictionary = {}
 	while is_instance_valid(sc) and sc.step == "purge":
 		if sc.reset_t >= 0.0 and room.is_empty():
-			room = {"ash": sc.scorch_a.filter(func(a): return a > 0.0).size(), "haze": sc.air.ps.size(), "remains": sc.dead.filter(func(d): return d["g"].visible).size(),
+			room = {"ash": sc.scorch_a.filter(func(a): return a > 0.0).size(), "haze": sc.air.ps.filter(func(q): return float(q[3]) > 0.6).size(), "remains": sc.dead.filter(func(d): return d["g"].visible).size(),
 				"robot": sc.robot.body, "lid": sc.robot.lid, "emit": sc.emit, "flap": sc.flap, "red": sc.red, "scorched": sc.scorch.size()}
 		await h.frames(1)
 		if sc.purge_t >= next:

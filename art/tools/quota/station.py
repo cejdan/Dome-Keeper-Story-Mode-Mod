@@ -18,6 +18,11 @@ cradle and the bridge. Nobody is left aboard but their bones.
   st_sat        240 x 120   the satellite from outside, its dock open
   st_haul        48 x 18    the hauler, far off
 
+Painted at the coordinates below, then (splice_corridor) a dark corridor
+CORRIDOR px wide goes in before the first bulkhead (#486 notes: a longer
+walk from the dock): in the saved pictures everything from DOOR1 on sits
+CORRIDOR further right, as scene_station.gd's constants have it.
+
 Lights (qlights): all awake (G by x, so `wave` could wake them as the
 keeper walks); the cloning hall cold, the bay sodium, the warning lamps red.
 
@@ -41,6 +46,7 @@ WIN = (1040, 34, 1400, 150)    # the bridge's window: x0, y0, x1, y1 (scene WIN)
 CHAIRS = [1130, 1230, 1330]
 TERM = 1452                    # the system console's middle (scene TERM_X)
 TERM_SCREEN = (1438, 146, 30, 22)   # x, y, w, h (scene TERM_SCREEN)
+CORRIDOR = 100                 # spliced in at DOOR1[0] (scene HALL_IN)
 
 # the satellite's own colours (art/tools/pact/after.py halcyon())
 DRUM = ramp("2a2c3c", "4a4d66", "6b6f86", "8a8fa6", "a9aec2", "c9cede", "e6e9f2")
@@ -559,17 +565,61 @@ def paint_haul():
     return C
 
 
+def paint_corridor(rng, back=False):
+    """The corridor's bare shell: plated wall, the ceiling, the floor, no
+    lamps (in step with the patterns either side: x counted from DOOR1[0])."""
+    w, at = CORRIDOR, DOOR1[0]
+    K = Canvas(w, H)
+    yy, xx = np.mgrid[0:H, 0:w]
+    gx = xx + at
+    if back:
+        K.paint(np.ones((H, w), bool), np.clip(0.12 - (yy / H) * 0.06 + 0 * xx, 0, 1), COLD_WALL)
+        return K
+    plate_wall(K, 0, w, 0, GY, METAL, rng, 0.18)
+    K.paint(rect_mask(w, H, 0, 0, w, 14), np.clip(0.18 + ((gx % 24) < 2) * 0.1 + 0 * yy, 0, 1), METAL)
+    K.rect(0, 14, w, 1, "07080d")
+    for x in range(0, w):
+        if (x + at) % 96 < 6:
+            K.rect(x, 0, 1, 14, "151a22")
+    fl = yy >= GY
+    K.paint(fl, np.clip(0.38 - (yy - GY) / 40.0 - ((gx % 8) == 0) * 0.06, 0, 1), METAL)
+    K.rect(0, GY, w, 1, "8a96a3")
+    K.rect(0, GY + 1, w, 1, "46505e")
+    for x in range(0, w):
+        if (x + at) % 4 == 0:
+            K.px(x, GY + 6, "0d1017")
+        if (x + at) % 4 == 2:
+            K.px(x, GY + 10, "0d1017")
+    K.paint(rect_mask(w, H, 0, GY + 14, w, H - GY - 14), np.full((H, w), 0.04), METAL)
+    return K
+
+
+def splice_corridor(C, K):
+    """A copy of C with the corridor K put in at DOOR1[0]."""
+    at = DOOR1[0]
+    D = Canvas(C.w + K.w, C.h)
+    for name in ("rgb", "a", "li", "lo", "lh"):
+        src, dst, mid = getattr(C, name), getattr(D, name), getattr(K, name)
+        dst[:, :at] = src[:, :at]
+        dst[:, at:at + K.w] = mid
+        dst[:, at + K.w:] = src[:, at:]
+    return D
+
+
 if __name__ == "__main__":
     rng = np.random.default_rng(23112)
     main = paint_main(rng)
-    main.save("st_main")
     back = paint_back(rng)
+    crng = np.random.default_rng(23486)
+    main = splice_corridor(main, paint_corridor(crng))
+    main.save("st_main")
+    back = splice_corridor(back, paint_corridor(crng, back=True))
     back.save("st_back", lights=False)
     sat = paint_sat()
     sat.save("st_sat")
     haul = paint_haul()
     haul.save("st_haul")
-    for i, x in enumerate((0, 300, 620, 900, 1100)):
+    for i, x in enumerate((0, 300, 720, 1000, 1200)):
         print(qpreview([(back, -x, 0), (main, -x, 0)], 480, 240, "pv_st_%d" % i, 3))
     print(qpreview([(sat, 0, 0)], 240, 120, "pv_st_sat", 4, bg=(4, 4, 12)))
     print(qpreview([(haul, 0, 0)], 48, 18, "pv_st_haul", 8, bg=(4, 4, 12)))

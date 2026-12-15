@@ -57,6 +57,7 @@ const GRAB_HINT := "Grab on"
 # The last of the run's minerals, rising slowly up the beam after the count:
 # one for each keeper to ride, and this many more.
 const LAST_EXTRA := 5
+const SLOWMO := 0.18                 # the stream's speed from "Wait!" till the laser's charge
 
 # --- 2. the station (quota/scene_station.gd) --------------------------------------------
 const WALK_HINT := "Walk"
@@ -74,15 +75,15 @@ const TANK_NAMES: Dictionary = {"keeper1": "ENGINEER", "keeper2": "ASSESSOR", "k
 # The lab's signs, over the doors.
 const SIGNS: Array = ["RECEIVING", "CLONING", "DEPLOYMENT", "BRIDGE"]
 # The keeper's words on the walk, said once each as the leader passes: [where
-# (station x: the belt's end 290, the first tank 430, the leader's own tank
-# 790, the bridge's chairs 1130-1330), who, text]. The user's words (#486,
-# notes 3).
+# (station x: the belt's end 290, the dark corridor 300-400, the first tank
+# 530, the leader's own tank 890, the bridge's chairs 1230-1430), who, text].
+# The user's words (#486, notes 3).
 const WALK_LINES: Array = [
 	[300.0, "you", "Hello?"],
-	[420.0, "you", "Are those... Keepers?"],
-	[765.0, "you", "Is that... me?"],
-	[1080.0, "you", "Everyone's dead...."],
-	[1290.0, "you", "Is this whole ship still running all by itself?"],
+	[520.0, "you", "Are those... Keepers?"],
+	[865.0, "you", "Is that... me?"],
+	[1180.0, "you", "Everyone's dead...."],
+	[1390.0, "you", "Is this whole ship still running all by itself?"],
 ]
 
 # --- the cleanup robot (quota/scene_station.gd), once the logs close ----------------------

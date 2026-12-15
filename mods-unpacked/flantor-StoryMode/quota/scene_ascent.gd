@@ -19,6 +19,7 @@ const BIN_FROM := 110.0              # from this far right of the hatch
 const DROP_AT := 1.7                 # they let go
 const BELT_AT := 3.0                 # after the drop into the crate
 const BELT_S := 4.2
+const ARC_G := 300.0                 # through the hatch, the minerals arc over into the crate
 
 var sky
 var cloud_back
@@ -161,14 +162,41 @@ func _rising(delta: float) -> void:
 			gems.add(Vector2(DOCK_X + rng.randf_range(-26, 26), crate_y + rng.randf_range(120, 260)), Vector2(rng.randf_range(-3, 3), -rng.randf_range(150, 190)), pick(mix, rng))
 		if rng.randf() < delta * 30.0:
 			air.add(Vector2(DOCK_X + rng.randf_range(-34, 34), cam.y + V.y + 4.0), Vector2(0, -rng.randf_range(160, 260)), rng.randf_range(1.0, 2.4), 1.0, [Color("7fe0ff"), Color("bff4ff"), Color("ffd46a")][rng.randi() % 3])
-	var top: float = BAY_FLOOR + HULL
+	# up through the hatch, then over in an arc and down into the crate
+	# (#486 notes: they went nowhere at the hull)
 	var i: int = gems.gs.size() - 1
 	while i >= 0:
 		var g: Dictionary = gems.gs[i]
-		g["p"] += (g["v"] as Vector2) * delta
-		if (g["p"] as Vector2).y < top:
+		var v: Vector2 = g["v"]
+		if g.has("arc"):
+			v.y += ARC_G * delta
+		g["p"] += v * delta
+		var p: Vector2 = g["p"]
+		if not g.has("arc") and p.y < BAY_FLOOR:
+			g["arc"] = true
+			# lands on the heap, the crate wherever it is then
+			var land: float = BAY_FLOOR - Bin.H + 2.0
+			var up: float = -v.y
+			var tt: float = (up + sqrt(maxf(0.0, up * up - 2.0 * ARC_G * (p.y - land)))) / ARC_G
+			var to_x: float = _crate_x_at(tt) + rng.randf_range(-Bin.W / 2.0 + 8.0, Bin.W / 2.0 - 8.0)
+			v.x = (to_x - p.x) / maxf(0.2, tt)
+		g["v"] = v
+		if g.has("arc") and v.y > 0.0 and p.y >= BAY_FLOOR - Bin.H + 2.0:
 			gems.gs.remove_at(i)
+			if rng.randf() < 0.3:
+				j.music.note("plink", rng.randf_range(-2, 9), -18.0)
 		i -= 1
+
+
+# Where the crate will be `after` s from now.
+func _crate_x_at(after: float) -> float:
+	if step == "rise":
+		var left: float = maxf(0.0, RISE_S - t)
+		if after <= left + BIN_IN.x:
+			return DOCK_X + BIN_FROM
+		var u: float = clampf((after - left - BIN_IN.x) / (BIN_IN.y - BIN_IN.x), 0.0, 1.0)
+		return DOCK_X + BIN_FROM * (1.0 - soft(u))
+	return crate_x
 
 
 func _place(delta: float) -> void:
