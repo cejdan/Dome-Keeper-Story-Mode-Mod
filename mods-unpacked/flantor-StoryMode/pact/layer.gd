@@ -16,22 +16,23 @@ var tiled: bool = false
 var size: Vector2
 
 
-static func make(pic: String, view_w: float = 0.0, tile: bool = false):
+# `dir`: another ending's pictures (#482: art/quota/).
+static func make(pic: String, view_w: float = 0.0, tile: bool = false, dir: String = DIR):
 	var l = load("res://mods-unpacked/flantor-StoryMode/pact/layer.gd").new()
-	l._build(pic, view_w, tile)
+	l._build(pic, view_w, tile, dir)
 	return l
 
 
-func _build(pic: String, view_w: float, tile: bool) -> void:
+func _build(pic: String, view_w: float, tile: bool, dir: String = DIR) -> void:
 	name = pic
 	tiled = tile
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var tex: Texture2D = _Assets.tex(DIR + pic + ".png")
+	var tex: Texture2D = _Assets.tex(dir + pic + ".png")
 	size = tex.get_size()
 	spr = _sprite(tex, view_w)
 	add_child(spr)
-	if FileAccess.file_exists(DIR + pic + "_l.png"):
-		lamp = _sprite(_Assets.tex(DIR + pic + "_l.png"), view_w)
+	if FileAccess.file_exists(dir + pic + "_l.png"):
+		lamp = _sprite(_Assets.tex(dir + pic + "_l.png"), view_w)
 		lit = ShaderMaterial.new()
 		lit.shader = load(SH + "lights.gdshader")
 		lamp.material = lit

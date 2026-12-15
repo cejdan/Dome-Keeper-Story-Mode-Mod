@@ -1,9 +1,12 @@
 extends "res://mods-unpacked/flantor-StoryMode/dev/scenario.gd"
 
 # Ticket 54: Retire Rich, shown as Fill Quota, in the shop's Leave the Planet
-# section. Since #368 it is impossible: $250,000 (#451), just more than any
-# map is worth (t368_quota sums the maps), and buying it (a dev cheat's money) wins
-# nothing. No relic on this run's map; the many-seed check is t54_no_relics.
+# section. Since #482 it costs about half of what a map of the run's size is
+# worth (data/quota.gd PRICE_BY_SIZE; huge here) and buying it plays the Fill
+# Quota ending (t482_quota). No relic on this run's map; the many-seed check
+# is t54_no_relics.
+
+const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
 
 func boot() -> Dictionary:
@@ -14,13 +17,9 @@ func run(h) -> void:
 	h.disable_waves()
 	h.check("this run's map: no relic", Level.map.tileData.get_resource_cells_by_id(Data.TILE_RELIC).is_empty())
 	var entry: Dictionary = GameWorld.upgrades.get("team1.storyretirerich", {})
-	h.check("Fill Quota is in the shop at $250,000", entry.get("cost", {}) == {"money": 250000}, entry.get("cost", {}))
-	h.set_inv("money", 249999)
+	var price: int = Quota.price_for("regular-huge")
+	h.check("Fill Quota is in the shop at the huge map's price", entry.get("cost", {}) == {"money": price}, entry.get("cost", {}))
+	h.set_inv("money", price - 1)
 	var refused: bool = not (await h.buy("storyretirerich"))
-	h.check("with $249,999 it can't be bought", refused and not GameWorld.won, h.inv("money"))
-	# A dev cheat's money: bought, and nothing happens.
-	h.set_inv("money", 250000)
-	var ok: bool = await h.buy("storyretirerich")
-	h.check("with a cheat's $250,000 it is bought", ok and h.inv("money") == 0, h.inv("money"))
-	await h.wait(6.0)
-	h.check("and wins nothing: no ending, the run goes on", not GameWorld.won and not Level.mode.is_ending(), {"won": GameWorld.won, "ending": Level.mode.is_ending()})
+	await h.wait(1.0)
+	h.check("a dollar short it can't be bought", refused and not Level.mode.is_ending(), h.inv("money"))

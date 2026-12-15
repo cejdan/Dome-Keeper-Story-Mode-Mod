@@ -13,6 +13,7 @@ const LogData = preload("res://mods-unpacked/flantor-StoryMode/data/logs.gd")
 const Endings = preload("res://mods-unpacked/flantor-StoryMode/data/endings.gd")
 
 const Pact = preload("res://mods-unpacked/flantor-StoryMode/data/pact.gd")
+const Quota = preload("res://mods-unpacked/flantor-StoryMode/data/quota.gd")
 
 const SCRIPT := "res://docs/story/script.md"
 # Beats whose script section has another name.
@@ -163,6 +164,7 @@ func run(h) -> void:
 	var titles: Dictionary = {"Doom title": Endings.DOOM_TITLE, "Doom subtitle": Endings.DOOM_SUBTITLE, "Saved title": Endings.SAVED_TITLE, "Saved subtitle": Endings.SAVED_SUBTITLE,
 		"Fallen title": BossText.FALLEN_TITLE, "Fallen subtitle": BossText.FALLEN_SUBTITLE,
 		"Pact title": Pact.TITLE, "Pact subtitle": Pact.SUBTITLE,
+		"Quota title": Quota.TITLE, "Quota subtitle": Quota.SUBTITLE_MANAGER, "Quota closed subtitle": Quota.SUBTITLE_CLOSED,
 		"Too late title": Endings.TOO_LATE_TITLE, "Too late subtitle": Endings.TOO_LATE_SUBTITLE}
 	bad = []
 	for k: String in titles:
@@ -201,6 +203,28 @@ func run(h) -> void:
 		if not _diff(pact_md.get(id, {}).get("lines", []), plain[id]).is_empty():
 			bad.append({id: _diff(pact_md.get(id, {}).get("lines", []), plain[id])})
 	h.check("the pact's %d sections match the script, none extra" % plain.size(), bad.is_empty() and pact_md.size() == plain.size(), [bad, pact_md.keys()])
+
+	# Fill Quota's ending (#482): drafts until the user writes them.
+	var quota_md: Dictionary = s.get("Fill Quota", {})
+	var qs: Dictionary = {"quota_memo": Quota.MEMO, "quota_arrived": Quota.ARRIVED, "quota_collected": Quota.COLLECTED, "quota_lift": Quota.LIFT,
+		"quota_after_scan": Quota.AFTER_SCAN, "quota_enter": Quota.ENTER, "quota_core": Quota.CORE_A, "quota_promotion": Quota.PROMOTION,
+		"quota_dial_ask": Quota.DIAL_ASK, "quota_said_zero": Quota.SAID_ZERO, "quota_said_lower": Quota.SAID_LOWER, "quota_said_same": Quota.SAID_SAME,
+		"quota_said_higher": Quota.SAID_HIGHER, "quota_said_huge": Quota.SAID_HUGE, "quota_said_idle": Quota.SAID_IDLE,
+		"quota_next_memo": Quota.NEXT_MEMO, "quota_closed": Quota.CLOSED}
+	for p: Dictionary in Quota.PLACES + Quota.RECLAIM_PLACES:
+		qs["quota_" + p["id"]] = p["lines"]
+	var qplain: Dictionary = {"quota_scan": Quota.SCAN, "quota_scan_team": Quota.SCAN_TEAM, "quota_cards": [Quota.MANAGER_CARD, Quota.CLOSED_CARD], "quota_print_screen": Quota.PRINT_SCREEN, "quota_reclaim_signs": Quota.RECLAIM_SIGNS, "quota_team": Quota.TEAM_LINES.values(),
+		"quota_signs": [Quota.WALL_TITLE] + Quota.WALL_NAMES + [Quota.WALL_YOU, Quota.WALL_SITE, " / ".join(Quota.POD_YOU), " / ".join(Quota.POD_NEXT), Quota.FURNACE_SIGN, Quota.DOOR_SIGN, Quota.DIAL_TITLE, Quota.DIAL_LAST]}
+	var qone: Array = []
+	for id: String in qs:
+		qone.append_array(qs[id].map(func(l): return l[1]))
+		qplain[id] = qs[id].map(func(l): return "%s: %s" % [{"you": "Keeper", "company": "Company"}[l[0]], l[1]])
+	h.check("each quota team line stands in for a line of one player's", Quota.TEAM_LINES.keys().all(func(l): return l in qone), Quota.TEAM_LINES.keys().filter(func(l): return not l in qone))
+	bad = []
+	for id: String in qplain:
+		if not _diff(quota_md.get(id, {}).get("lines", []), qplain[id]).is_empty():
+			bad.append({id: _diff(quota_md.get(id, {}).get("lines", []), qplain[id])})
+	h.check("the quota's %d sections match the script, none extra" % qplain.size(), bad.is_empty() and quota_md.size() == qplain.size(), [bad, quota_md.keys()])
 
 	# No placeholder text anywhere in the story data. A line marked "[DRAFT] "
 	# (#368) is a builder's stand-in the user is to replace: listed, not failed;

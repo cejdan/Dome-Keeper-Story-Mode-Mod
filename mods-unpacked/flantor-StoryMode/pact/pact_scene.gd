@@ -21,6 +21,7 @@ var clock: float = 0.0
 var over: bool = false
 var marks: Array = []                # what happened, for playtests
 var layers: Array = []
+var layer_dir: String = PactLayer.DIR   # where layer() finds its pictures (#482: art/quota/)
 
 
 func start() -> void:
@@ -40,7 +41,7 @@ func mark(what: String) -> void:
 
 
 func layer(pic: String, tile: bool = false, parent: Node = null):
-	var l = _Layer.make(pic, V.x, tile)
+	var l = _Layer.make(pic, V.x, tile, layer_dir)
 	(parent if parent != null else self).add_child(l)
 	layers.append(l)
 	return l
