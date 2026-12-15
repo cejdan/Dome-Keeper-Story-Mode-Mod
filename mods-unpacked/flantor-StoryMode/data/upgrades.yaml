@@ -62,7 +62,7 @@ storyEvacuate:
 # data/quota.gd PRICE_BY_SIZE (this one is Huge's). Buying it plays "Quota
 # Fulfilled", the company's ending.
 storyRetireRich:
-  cost: money=105000
+  cost: money=100000
   predecessors: [storyWin]
 
 # Build Communicator (#478): a secret ending. Not in the shop until the third
