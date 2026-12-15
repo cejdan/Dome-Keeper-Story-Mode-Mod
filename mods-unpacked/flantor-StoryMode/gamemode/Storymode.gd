@@ -213,8 +213,11 @@ var _ending: bool = false
 # (ship_home) unless a keeper reaches the hatch first, and takes every keeper.
 # Between the two (the chase, the final battle) the ship is locked and this
 # refuses. Online a client's keeper asks
-# through StoryNet.ship_board; any keeper boarding ends the run for everyone.
-# Returns whether the ending started.
+# through StoryNet.ship_board. The escape waits for the whole team (#479): a
+# keeper who boards before the rest is held aboard (Ship.hold_aboard) and the
+# ending starts once every player's keeper is in (_process: a player who
+# leaves isn't waited for). Returns whether the keeper boarded (the ending
+# started, or it waits aboard).
 func board_ship(pid: String) -> bool:
 	if not multiplayer.is_server() or not _can_end():
 		return false
@@ -223,11 +226,70 @@ func board_ship(pid: String) -> bool:
 	if kind == "":
 		ModLoaderLog.info("Ship: %s can't board now (%s)" % [pid, Ship.phase()], Story.LOG)
 		return false
+	if kind == "doom" and _ship_wait(pid):
+		return true
 	_ending = true
 	ModLoaderLog.info("Ship: %s boarded: the %s ending" % [pid, kind], Story.LOG)
 	# The way home takes the whole team (#435), whoever reached the hatch.
 	_ship_ending(Ship.ALL_ABOARD if kind == "saved" else pid, kind)
 	return true
+
+
+# Keepers held aboard for the escape (#479), host's list.
+var _aboard: Array = []
+
+
+# The escape (#479): `pid` is aboard; true while the ship still waits for
+# someone (`pid` is then held aboard on every instance). Single-player, or
+# the last one in: false, and it lifts off with `pid` as ever.
+func _ship_wait(pid: String) -> bool:
+	if not _aboard.has(pid):
+		_aboard.append(pid)
+	if _ship_waiting_for().is_empty():
+		return false
+	ModLoaderLog.info("Ship: %s aboard, waiting for %s" % [pid, _ship_waiting_for()], Story.LOG)
+	_net_ship_aboard(pid)
+	_to_clients(_net_ship_aboard.bind(pid))
+	return true
+
+
+func _ship_waiting_for() -> Array:
+	var out: Array = []
+	for k in _living():
+		if not _aboard.has(k.playerId):
+			out.append(k.playerId)
+	return out
+
+
+# Host: while someone waits aboard, the escape goes once nobody else is
+# needed (a player left); if it can't be boarded any more (locked, or the run
+# ended), whoever waited steps back out.
+func _check_aboard() -> void:
+	if _aboard.is_empty() or not multiplayer.is_server():
+		return
+	if not _can_end() or load(Story.MOD_DIR + "endgame/ship.gd").board_kind() != "doom":
+		_aboard.clear()
+		if _can_end():
+			_net_ship_release()
+			_to_clients(_net_ship_release)
+		return
+	if _ship_waiting_for().is_empty():
+		board_ship(_aboard[-1])
+
+
+# Host to clients (and the host itself): keeper `pid` is held aboard.
+@rpc("authority", "call_remote", "reliable")
+func _net_ship_aboard(pid: String) -> void:
+	var ship = load(Story.MOD_DIR + "endgame/ship.gd").find()
+	if ship != null:
+		ship.hold_aboard(pid)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _net_ship_release() -> void:
+	var ship = load(Story.MOD_DIR + "endgame/ship.gd").find()
+	if ship != null:
+		ship.release_aboard()
 
 
 # The way home on its own (#435): the final battle won and the monsters'
@@ -344,6 +406,12 @@ func settling() -> bool:
 func _process(_delta: float) -> void:
 	if _settle > 0:
 		_settle -= 1
+	if not _aboard.is_empty():
+		_check_aboard()
+	_dead_acc += _delta
+	if _dead_acc >= 0.5:
+		_dead_acc = 0.0
+		_check_dead()
 
 
 # Host to clients: an ending starts; this player's controls go too.
@@ -493,6 +561,19 @@ func keeper_lost() -> void:
 func too_late(cause: String, pid: String = "") -> bool:
 	if not multiplayer.is_server() or not _can_end():
 		return false
+	# #479 (co-op): a keeper's suit death in the rise only takes that keeper
+	# while another lives; the rest can still escape (the ship waits only for
+	# the living). The last one dying, or the surface window, is the loss.
+	if cause != "surface" and pid != "" and Keepers.getAll().size() > 1:
+		var dead: Array = escape_dead()
+		if not dead.has(pid):
+			dead.append(pid)
+			Data.apply(ESCAPE_DEAD, ",".join(PackedStringArray(dead)))
+		if not _living().is_empty():
+			ModLoaderLog.info("Too late for %s (%s): the others can still escape" % [pid, cause], Story.LOG)
+			_keeper_died(pid, cause)
+			_to_clients(_net_keeper_died.bind(pid, cause))
+			return false
 	_lost = true
 	ModLoaderLog.info("Too late (%s%s): the run ends in failure" % [cause, ", " + pid if pid != "" else ""], Story.LOG)
 	_too_late_run(cause, pid)
@@ -509,6 +590,108 @@ func _too_late_run(cause: String, pid: String) -> void:
 	if endings != null:
 		await endings.play_too_late(cause)
 	await _end_too_late()
+
+
+# #479: the keepers who died in the rise (co-op), host's word, kept in Data
+# so a save keeps them dead.
+const ESCAPE_DEAD := "team1.story.escapedead"
+
+
+static func escape_dead() -> Array:
+	var s: String = str(Data.ofOr(ESCAPE_DEAD, ""))
+	return [] if s == "" else Array(s.split(","))
+
+
+func _living() -> Array:
+	var dead: Array = escape_dead()
+	return Keepers.getAll().filter(func(k): return k != null and is_instance_valid(k) and not dead.has(k.playerId))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _net_keeper_died(pid: String, cause: String) -> void:
+	_keeper_died(pid, cause)
+
+
+# Every instance: keeper `pid` died in the rise while others live (#479). The
+# too-late moment for it alone; then it's gone (hidden, out of play, kept at
+# the dome so its camera stays on the dome and the ship), and its player sees
+# "You died" until the ending takes the cameras.
+# `cause` "": a load or late join with it already dead (_check_dead): no moment, no wait.
+func _keeper_died(pid: String, cause: String) -> void:
+	var k = Keepers.getKeeper(pid) if Keepers.hasKeeper(pid) else null
+	if k == null or not is_instance_valid(k) or _gone.has(k):
+		return
+	_gone[k] = true
+	if cause != "":
+		_too_late_fx(cause, pid)
+	k.disabled = true
+	if k.focussedUsable != null and is_instance_valid(k.focussedUsable):
+		k.focussedUsable.unfocusUse(k)
+	k.focussedUsable = null
+	if cause != "":
+		await get_tree().create_timer(1.4).timeout
+	if not is_instance_valid(k):
+		return
+	k.visible = false
+	if k.isInsideStation:
+		k.exitStation()
+	k.global_position = Level.getDome("team1").global_position
+	if "velocity" in k:
+		k.velocity = Vector2.ZERO
+	if k.is_multiplayer_authority() and Level.viewports != null:
+		var cam = Level.viewports.getPlayerCam(pid)
+		if cam != null:
+			var layer := CanvasLayer.new()
+			layer.name = "StoryYouDied"
+			layer.layer = 50
+			var label := Label.new()
+			label.text = load(Story.MOD_DIR + "data/endings.gd").YOU_DIED
+			label.set_anchors_preset(Control.PRESET_FULL_RECT)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			label.add_theme_font_size_override("font_size", 24)
+			label.add_theme_color_override("font_color", Color("ffb0a8"))
+			label.add_theme_color_override("font_outline_color", Color("1a0606"))
+			label.add_theme_constant_override("outline_size", 6)
+			layer.add_child(label)
+			cam.add_child(layer)
+			you_died_shown.append(pid)
+			# Gone once the ending takes the cameras (it plays for everyone).
+			while is_instance_valid(layer) and not is_ending():
+				await get_tree().process_frame
+			if is_instance_valid(layer):
+				layer.queue_free()
+
+
+# "You died" lines shown on this instance (playtests).
+var you_died_shown: Array = []
+# Keeper nodes made dead here (#479).
+var _gone: Dictionary = {}
+var _dead_acc: float = 0.0
+var _dead_seen: Dictionary = {}
+
+
+# Every instance, twice a second while the rise's rule is on: a keeper the
+# host has in escapedead but this instance still shows alive (a load, a late
+# join) is made dead, quietly. Past the rise (the lair) it's ignored.
+func _check_dead() -> void:
+	if str(Data.ofOr(ESCAPE_DEAD, "")) == "" or is_ending():
+		return
+	if not load(Story.MOD_DIR + "endgame/rising_lava.gd").ends_run():
+		return
+	var dead: Array = escape_dead()
+	for k in Keepers.getAll():
+		if k != null and is_instance_valid(k) and dead.has(k.playerId) and not _gone.has(k):
+			# Seen twice first: a live death's own moment (its RPC) comes first.
+			if not _dead_seen.has(k):
+				_dead_seen[k] = true
+				continue
+			ModLoaderLog.info("Too late for %s (dead before the load)" % k.playerId, Story.LOG)
+			_keeper_died(k.playerId, "")
+	# Everyone listed dead (a load of a co-op save with fewer players): the loss.
+	if multiplayer.is_server() and _living().is_empty() and _can_end():
+		_lost = true
+		_too_late_run("lava", "")
 
 
 # Host to clients: the "too late" moment.

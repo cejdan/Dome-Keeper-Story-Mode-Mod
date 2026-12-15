@@ -110,6 +110,8 @@ const LOCKED_LINE_EVERY := 2.5             # s between the locked line's repeats
 # its nose up and climbs out of sight (CLIMB_S). Every local camera leans
 # toward it by CAM_LEAN (0..1) and comes back for the ending.
 const WALK_S := 0.9
+# #479: while the escape waits for the team, the hatch says how many are aboard this often.
+const WAIT_LINE_EVERY := 3.0
 const SHUT_S := 0.7
 const SPOOL_S := 1.2
 const CLIMB_S := 3.4

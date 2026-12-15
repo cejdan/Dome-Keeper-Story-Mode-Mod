@@ -5,7 +5,7 @@ extends "res://mods-unpacked/flantor-StoryMode/dev/mp_scenario.gd"
 # client closes too. A depth beat fired by the client's keeper: the client
 # closes first, the host last. Then a sale, a plea and a heat line for the
 # client to see, and the doom ending started by the client (since #368 its
-# keeper boards the ship; the host lands the ship by breaking every chain
+# keeper boards the ship, since #479 held aboard until the host's boards too; the host lands the ship by breaking every chain
 # quietly): the doom ending's beat, last words, cards and end screen on both.
 # Pair: t229_mp_story_client.
 
@@ -122,8 +122,13 @@ func run(h) -> void:
 		anchors.dev_free_all()
 	load("res://mods-unpacked/flantor-StoryMode/endgame/end_game.gd").dev_free()
 	share("rich", true)
-	var ending: bool = await h.until(func(): return Level.mode.is_ending(), 30.0)
-	h.check("the client's keeper boarding starts the ending on the host", ending)
+	# #479: the escape waits for every keeper: the client's is held aboard, the host's boards last.
+	var Ship479 = load("res://mods-unpacked/flantor-StoryMode/endgame/ship.gd")
+	var held: bool = await h.until(func(): return Ship479.find() != null and not Ship479.find().aboard.is_empty(), 30.0)
+	h.check("the client's keeper boards: held aboard, no ending yet", held and not Level.mode.is_ending(), Level.mode.is_ending())
+	Level.mode.board_ship(Keepers.local.keepers[0].playerId)
+	var ending: bool = await h.until(func(): return Level.mode.is_ending(), 10.0)
+	h.check("the host's keeper boarding last starts the ending on the host", ending)
 	if not ending:
 		Level.mode.board_ship(Keepers.local.keepers[0].playerId)
 	opened = await h.until(func(): return sb.open_id == "doom_thanks", 30.0)
