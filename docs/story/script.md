@@ -476,12 +476,12 @@ The volcano erupted and took the ship and the dome with it.
 ALL DRAFT (#478): written by the builder, waiting for the user's rewrite. The secret ending (`data/pact.gd`): the third translator puts Build Communicator in the shop; buying it plays the pact. The keeper's lines are blue, the creatures' red (they arrive in runes and turn to English). The shop's name and description are the user's own. With two players or more every keeper is there and `pact_team`'s lines take the place of the ones they echo; the rest read the same (its last line is the user's).
 
 ### pact_call
-Keeper: Stop. Please. I hear you.
+Keeper: Stop. Please.
 Keeper: Please. No fight.
-Keeper: Talk?
+Keeper: Please talk?
 
 ### pact_parley_a
-Creature: You speak worse than a hatchling.
+Creature: You speak like a hatchling. Badly.
 Creature: But you speak.
 Creature: Every day we pleaded you to stop digging. Every day you answered with death from the dome.
 Keeper: I'm sorry.
@@ -502,8 +502,9 @@ Creature: Yes.
 Creature: Stay.
 
 ### pact_parley_c
-Keeper: OK. I'll stop. I promise.
-Creature: Then come, small digger. No digger has ever seen what we will show you.
+Keeper: Where will I go? Just live forever in my dome?
+Creature: No.
+Creature: Come, small digger. No digger has ever seen what we will show you.
 
 ### pact_flight
 Keeper: Where are we going?
@@ -559,12 +560,11 @@ Keeper: Not at first. And if they don't either, I'll fight beside you.
 Creature: Then we go together, small digger.
 
 ### pact_team
-Stop. Please. We hear you.
-You speak worse than hatchlings.
+You speak like hatchlings. Badly.
 We're sorry.
 If we stop, the company leaves us here. For good.
-OK. We'll stop. We promise.
-Then come, small diggers. No digger has ever seen what we will show you.
+Where will we go? Just live forever in our dome?
+Come, small diggers. No digger has ever seen what we will show you.
 We never once looked up.
 One of the little ones is following us.
 We can't sing.

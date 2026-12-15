@@ -25,13 +25,13 @@ const GOLD := Color("ffe3a0")
 # --- 1. the parley, at the dome ---------------------------------------------------------
 # The keeper calls out over the dome, the three translators singing.
 const CALL: Array = [
-	["keeper", "Stop. Please. I hear you."],
+	["keeper", "Stop. Please."],
 	["keeper", "Please. No fight."],
-	["keeper", "Talk?"],
+	["keeper", "Please talk?"],
 ]
 # One of them walks out of the dark.
 const PARLEY_A: Array = [
-	["creature", "You speak worse than a hatchling."],
+	["creature", "You speak like a hatchling. Badly."],
 	["creature", "But you speak."],
 	["creature", "Every day we pleaded you to stop digging. Every day you answered with death from the dome."],
 	["keeper", "I'm sorry."],
@@ -47,8 +47,9 @@ const PARLEY_B: Array = [
 	["creature", "Stay."],
 ]
 const PARLEY_C: Array = [
-	["keeper", "OK. I'll stop. I promise."],
-	["creature", "Then come, small digger. No digger has ever seen what we will show you."],
+	["keeper", "Where will I go? Just live forever in my dome?"],
+	["creature", "No."],
+	["creature", "Come, small digger. No digger has ever seen what we will show you."],
 ]
 
 # --- 2. the flight ----------------------------------------------------------------------
@@ -135,12 +136,11 @@ const HOME_A: Array = [
 # The line as it is above -> the line with two players or more; a line that
 # isn't here reads the same for any number. (One pod falls for a team as well.)
 const TEAM_LINES: Dictionary = {
-	"Stop. Please. I hear you.": "Stop. Please. We hear you.",
-	"You speak worse than a hatchling.": "You speak worse than hatchlings.",
+	"You speak like a hatchling. Badly.": "You speak like hatchlings. Badly.",
 	"I'm sorry.": "We're sorry.",
 	"If I stop, the company leaves me here. For good.": "If we stop, the company leaves us here. For good.",
-	"OK. I'll stop. I promise.": "OK. We'll stop. We promise.",
-	"Then come, small digger. No digger has ever seen what we will show you.": "Then come, small diggers. No digger has ever seen what we will show you.",
+	"Where will I go? Just live forever in my dome?": "Where will we go? Just live forever in our dome?",
+	"Come, small digger. No digger has ever seen what we will show you.": "Come, small diggers. No digger has ever seen what we will show you.",
 	"I never once looked up.": "We never once looked up.",
 	"One of the little ones is following me.": "One of the little ones is following us.",
 	"I can't sing.": "We can't sing.",

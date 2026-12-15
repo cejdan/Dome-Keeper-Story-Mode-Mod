@@ -148,6 +148,7 @@ const GEMS_MIN := 120               # drawn: the run's pieces, at least ...
 const GEMS_MAX := 480               # ... and at most
 const GRAB_WINDOW_S := 6.0          # the laser warms up; then the keeper grabs on anyway
 const CHARGE_S := 2.6               # grabbed: the laser's last charge, the keeper rising
+const RUIN_BEAT_S := 3.2             # aboard: the camera settles on the ashes, then EXTRACTION COMPLETE
 const FIRE_S := 2.4                 # the laser on the dome
 # The cleanup robot, seconds from the logs closing (quota/scene_station.gd).
 # The music's cue `purge` is cut to these (art/music/quota_score.py P_*):

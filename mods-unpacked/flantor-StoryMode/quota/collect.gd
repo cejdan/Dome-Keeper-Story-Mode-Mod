@@ -84,6 +84,8 @@ var _said: int = 0
 var _hidden: Array = []
 var _rumble: float = 0.0
 var _gem_t: float = 0.0
+var _ruin_t: float = -1.0            # since the keepers went aboard: the camera on the ashes
+var _said_at: float = 0.0
 var gem_speed: float = 1.0           # the stream's clock: slow motion from "Wait!" till the laser's charge
 var _plink: float = 0.0
 var _shot_i: int = 0
@@ -245,6 +247,9 @@ func _to(s: String) -> void:
 
 func _mouth(who: String) -> Vector2:
 	if who == "company":
+		if step in ["after", "away"]:
+			# over the ashes, where the camera is
+			return Vector2(dome.x, dome.y - top - 30.0)
 		if step in ["night", "rumble"]:
 			return Vector2(dome.x, dome.y - top - 120.0)
 		return Vector2(dome.x, ship_y + 34.0)
@@ -432,12 +437,18 @@ func tick(delta: float) -> void:
 				beam_on = move_toward(beam_on, 0.0, delta * 0.6)
 			if _all_in() and not _aboard:
 				_aboard = true
+				_ruin_t = 0.0
 				mark("aboard")
 				_Sfx.play("clang", -16.0, 0.6)
-			if _aboard and not _done_said:
+				# down to the ashes, and held there (#486 notes): a beat, then the words
+				_frame(0.0, 70.0 + (top - 53.0) / 2.0, 420.0, 260.0, 2.2)
+			if _ruin_t >= 0.0:
+				_ruin_t += delta
+			if _ruin_t >= Quota.RUIN_BEAT_S and not _done_said:
 				_done_said = true
+				_said_at = st
 				j.say(Quota.COMPLETE, _mouth)
-			if st > 2.6 and _done_said:
+			if _done_said and j.read_out() and not j.speaking() and st > _said_at + 1.0:
 				_to("away")
 				climb = 6.0
 				_Sfx.play("ship_liftoff", -10.0, 0.5)
@@ -445,8 +456,7 @@ func tick(delta: float) -> void:
 			climb = minf(climb + delta * 50.0, 240.0)
 			ship_y -= climb * delta
 			lamps_on = move_toward(lamps_on, 0.0, delta * 0.5)
-			if st < 0.1:
-				_frame(0.0, 70.0 + (top - 53.0) / 2.0, 420.0, 260.0, 3.0)
+			# still on the ashes; the hauler goes up out of the picture
 			if st > 3.8 and j.read_out() and not j.speaking() and _fade_at < 0.0:
 				_fade_at = st
 				j.fade(1.0, 1.6)

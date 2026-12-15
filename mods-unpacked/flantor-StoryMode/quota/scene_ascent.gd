@@ -2,10 +2,10 @@ extends "res://mods-unpacked/flantor-StoryMode/quota/quota_scene.gd"
 
 # Up the beam (#482, v2 #486): every player's keeper hanging on to one of the
 # run's last minerals (#486 notes 2), from over the dome, through the cloud,
-# up through the hatch in the hauler's belly into the bay. The hatch shuts
-# under them, the belt brings a crate packed with the run's minerals under
-# them, they let go and drop in, and the belt takes the crate on toward the
-# transfer.
+# up through the hatch in the hauler's belly into the bay. The crate waits on
+# the belt beside the hatch: the minerals arc over into it, then the keepers
+# with theirs, like any other mineral (#486 notes); the hatch shuts and the
+# belt takes the crate on to the right, toward the transfer.
 # Art: art/tools/quota/ascent.py (asc_sky, asc_cloud, asc_belly, asc_bay).
 
 const BAY_FLOOR := 340.0             # the bay's floor in the column (bay picture y)
@@ -14,10 +14,13 @@ const DOCK_X := 320.0
 const HATCH_W := 90.0
 const START_Y := 1800.0              # the minerals they hold, at the start, in the column
 const RISE_S := 10.5
-const BIN_IN := Vector2(0.6, 1.5)    # the crate coming in on the belt under them (s into the dock)
-const BIN_FROM := 110.0              # from this far right of the hatch
-const DROP_AT := 1.7                 # they let go
-const BELT_AT := 3.0                 # after the drop into the crate
+const BIN_FROM := 110.0              # the crate waits this far right of the hatch
+const DROP_AT := 0.35                # into the dock: they arc over into the crate
+const DROP_S := 0.85                 # each keeper's arc
+const DROP_GAP := 0.12               # between keepers
+const DROP_PEAK := 26.0              # over the rim
+const SHUT_S := 0.9                  # the hatch's doors shutting, once they are in
+const BELT_WAIT := 0.9               # shut, then the belt
 const BELT_S := 4.2
 const ARC_G := 300.0                 # through the hatch, the minerals arc over into the crate
 
@@ -48,8 +51,8 @@ var beam_a: float = 1.0
 var rng := RandomNumberGenerator.new()
 var mix: Array = []
 var _gem_t: float = 0.0
-var _bin_said: bool = false
-var _bin_stop: bool = false
+var _landed: int = 0
+var _shut_at: float = -1.0
 
 
 func start() -> void:
@@ -114,23 +117,22 @@ func tick(delta: float) -> void:
 			if u >= 1.0:
 				_to("dock")
 				_Sfx.play("clang", -8.0, 0.6)
-				_Sfx.play("ship_door_close", -10.0, 0.8)
 		"dock":
-			doors = clampf(st / 0.9, 0.0, 1.0)
-			var u: float = clampf((st - BIN_IN.x) / (BIN_IN.y - BIN_IN.x), 0.0, 1.0)
-			crate_x = DOCK_X + BIN_FROM * (1.0 - soft(u))
-			if st >= BIN_IN.x and not _bin_said:
-				_bin_said = true
-				_Sfx.play("pull", -12.0, 0.8)
-			if u >= 1.0 and not _bin_stop:
-				_bin_stop = true
-				_Sfx.play("clang", -10.0, 0.9)
+			# every keeper in the crate, then the hatch shuts under the beam
+			var all_in: float = DROP_AT + DROP_S + DROP_GAP * (team.size() - 1)
+			if st >= all_in and _shut_at < 0.0:
+				_shut_at = st + 0.25
+			if _shut_at >= 0.0 and st >= _shut_at:
+				if doors <= 0.0:
+					_Sfx.play("ship_door_close", -10.0, 0.8)
+					mark("hatch_shut")
+				doors = clampf((st - _shut_at) / SHUT_S, 0.0, 1.0)
 			beam_a = maxf(0.0, beam_a - delta * 2.0)
-			if st > BELT_AT:
+			if _shut_at >= 0.0 and st > _shut_at + SHUT_S + BELT_WAIT:
 				_to("belt")
 				_Sfx.play("pull", -14.0, 0.6)
 		"belt":
-			crate_x = DOCK_X + 380.0 * soft(clampf(st / BELT_S, 0.0, 1.0))
+			crate_x = DOCK_X + BIN_FROM + 270.0 * soft(clampf(st / BELT_S, 0.0, 1.0))
 			if st > BELT_S - 1.6 and j.veil.color.a < 0.5:
 				j.fade(1.0, 1.4)
 			if st > BELT_S:
@@ -178,7 +180,7 @@ func _rising(delta: float) -> void:
 			var land: float = BAY_FLOOR - Bin.H + 2.0
 			var up: float = -v.y
 			var tt: float = (up + sqrt(maxf(0.0, up * up - 2.0 * ARC_G * (p.y - land)))) / ARC_G
-			var to_x: float = _crate_x_at(tt) + rng.randf_range(-Bin.W / 2.0 + 8.0, Bin.W / 2.0 - 8.0)
+			var to_x: float = crate_x + rng.randf_range(-Bin.W / 2.0 + 8.0, Bin.W / 2.0 - 8.0)
 			v.x = (to_x - p.x) / maxf(0.2, tt)
 		g["v"] = v
 		if g.has("arc") and v.y > 0.0 and p.y >= BAY_FLOOR - Bin.H + 2.0:
@@ -186,17 +188,6 @@ func _rising(delta: float) -> void:
 			if rng.randf() < 0.3:
 				j.music.note("plink", rng.randf_range(-2, 9), -18.0)
 		i -= 1
-
-
-# Where the crate will be `after` s from now.
-func _crate_x_at(after: float) -> float:
-	if step == "rise":
-		var left: float = maxf(0.0, RISE_S - t)
-		if after <= left + BIN_IN.x:
-			return DOCK_X + BIN_FROM
-		var u: float = clampf((after - left - BIN_IN.x) / (BIN_IN.y - BIN_IN.x), 0.0, 1.0)
-		return DOCK_X + BIN_FROM * (1.0 - soft(u))
-	return crate_x
 
 
 func _place(delta: float) -> void:
@@ -239,16 +230,21 @@ func _team(delta: float) -> void:
 		var hold := Vector2(DOCK_X - 15.0 + (i % 4) * 10.0, crate_y - (i / 4) * 30.0) + Vector2(sin(clock * 1.3 + i) * 1.0, 0)
 		var at: Vector2 = hold + Vector2(0, 3.0 + p.tall)
 		if step in ["dock", "belt", "out"]:
-			# they let go: into the crate, sunk to the waist in its minerals
-			var k: float = clampf(((st if step == "dock" else 9.0) - DROP_AT - i * 0.1) / 0.5, 0.0, 1.0)
-			var x: float = DOCK_X - 14.0 + (i % 4) * 9.0 - (i / 4) * 4.0
-			var land := Vector2(x + crate_x - DOCK_X, BAY_FLOOR - 7.0 - (i / 4) * 2.0)
-			at = at.lerp(land, k * k) + Vector2(0, -sin(k * PI) * 5.0)
-			if k >= 1.0:
-				at = land
+			# over the rim and into the crate with their minerals, like the
+			# rest of them; sunk to the waist in it (#486 notes)
+			var k: float = clampf(((st if step == "dock" else 99.0) - DROP_AT - i * DROP_GAP) / DROP_S, 0.0, 1.0)
+			var land := Vector2(crate_x - 14.0 + (i % 4) * 9.0 - (i / 4) * 4.0, BAY_FLOOR - 7.0 - (i / 4) * 2.0)
+			var fly: Vector2 = at.lerp(land, k)
+			fly.x = lerpf(at.x, land.x, soft(k))
+			fly.y -= sin(k * PI) * DROP_PEAK
+			at = land if k >= 1.0 else fly
+			if k >= 1.0 and i >= _landed:
+				_landed = i + 1
+				j.music.note("plink", 2.0 + i, -14.0)
 			p.hover = 0.0 if k >= 1.0 else 1.0
-			g["p"] = hold.lerp(Vector2(hold.x, BAY_FLOOR - 9.0), k * k)
-			g["a"] = 1.0 - clampf((k - 0.7) / 0.3, 0.0, 1.0)
+			# the mineral in their hands, settling into the heap as they land
+			g["p"] = at - Vector2(0, 3.0 + p.tall) if k < 1.0 else land + Vector2(0, -4.0)
+			g["a"] = 1.0 - clampf((k - 0.75) / 0.25, 0.0, 1.0)
 		else:
 			p.hover = 1.0
 			g["p"] = hold

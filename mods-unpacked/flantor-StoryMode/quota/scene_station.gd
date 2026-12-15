@@ -132,6 +132,7 @@ var cleaner: _Cleaner                   # the little cleaner (#486 notes 3)
 var dark: _Dark
 var lamp_fx: _LampFx
 var hall_t: float = -1.0                # since the keeper came into the hall (-1 not yet)
+var lamp_t: Array = [-1.0, -1.0, -1.0, -1.0]   # since the keeper came up to each tank (-1 not yet)
 var bridge_t: float = -1.0              # since the keeper came onto the bridge
 var lamp: Array = [0.0, 0.0, 0.0, 0.0]  # each tank's lamp, 0 .. 1
 var hall_lit: float = 0.0               # the whole hall, 0 .. 1
@@ -383,8 +384,7 @@ func _to(s: String) -> void:
 const DOOR1_END := 330.0 + HALL_IN      # into the hall (station.py DOOR1)
 const DOOR2_X := Vector2(960.0 + HALL_IN, 990.0 + HALL_IN)   # the hall to the bridge
 const DARK_A := 0.9                     # how dark a room is with its lights off
-const LAMP_GAP := 0.85                  # between the tanks' lamps coming on
-const LAMP_FIRST := 0.4
+const LAMP_NEAR := 60.0                 # a tank's lamp catches once the keeper is this close (#486 notes)
 # The bridge's lights from the keeper stepping in: [from (s), on].
 const BRIDGE_FLICKER: Array = [[0.0, false], [0.3, true], [0.42, false], [0.68, true], [0.78, false], [1.1, true]]
 
@@ -394,27 +394,36 @@ func _lights(delta: float) -> void:
 	if step in ["logs", "purge", "after"] or (hall_t < 0.0 and kx > DOOR2_X.y + 120.0):
 		if hall_t < 0.0:
 			hall_t = 99.0
+		for i in lamp_t.size():
+			if lamp_t[i] < 0.0:
+				lamp_t[i] = 99.0
 		if bridge_t < 0.0:
 			bridge_t = 99.0
 	if hall_t < 0.0 and kx > DOOR1_END - 8.0:
 		hall_t = 0.0
-		mark("hall_lights")
+	# each tank's lamp waits for the keeper to walk up to it
+	for i in lamp_t.size():
+		if lamp_t[i] < 0.0 and hall_t >= 0.0 and kx > TANK_X[i] - LAMP_NEAR:
+			lamp_t[i] = 0.0
+			mark("hall_lights" if i == 0 else "lamp_%d" % i)
 	if bridge_t < 0.0 and kx > DOOR2_X.y - 4.0:
 		bridge_t = 0.0
 		mark("bridge_lights")
 	if hall_t >= 0.0:
 		hall_t += delta
 		for i in lamp.size():
-			var on: bool = _flicker(hall_t - LAMP_FIRST - i * LAMP_GAP)
+			if lamp_t[i] >= 0.0:
+				lamp_t[i] += delta
+			var on: bool = lamp_t[i] >= 0.0 and _flicker(lamp_t[i])
 			lamp[i] = move_toward(lamp[i], 1.0 if on else 0.0, delta * 30.0)
-			if on and not _lamp_was[i] and hall_t < 50.0:
+			if on and not _lamp_was[i] and lamp_t[i] < 50.0:
 				_Sfx.play("q_lamp", -12.0, rng.randf_range(0.9, 1.1))
 			_lamp_was[i] = on
 		# the last one: the whole hall comes up with it
-		var all_at: float = LAMP_FIRST + (lamp.size() - 1) * LAMP_GAP + 0.5
-		if hall_t > all_at and hall_lit == 0.0 and hall_t < 50.0:
+		var last: float = lamp_t[lamp_t.size() - 1]
+		if last > 0.5 and hall_lit == 0.0 and last < 50.0:
 			_Sfx.play("q_lamp_hum", -16.0, 0.8)
-		hall_lit = clampf((hall_t - all_at) / 0.7, 0.0, 1.0)
+		hall_lit = clampf((last - 0.5) / 0.7, 0.0, 1.0) if last >= 0.0 else 0.0
 	if bridge_t >= 0.0:
 		bridge_t += delta
 		var on: bool = false

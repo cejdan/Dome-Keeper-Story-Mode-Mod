@@ -52,7 +52,7 @@ var devices: Array = []              # {"s", "at", "goal", "t"}
 var rings: Array = []                # {"p", "t", "col", "k"}
 var fx: Node2D
 var air: Motes
-var vow: float = 0.0                 # seconds since the keeper's promise began
+var vow: float = 0.0                 # seconds since the promise's last line (the invitation) began
 var tremor: float = 0.0
 var shot = null
 var _ring_t: float = 0.0
@@ -282,7 +282,8 @@ func tick(delta: float) -> void:
 		"think":
 			if st > THINK_S:
 				_to("promise")
-				_vow_at = j.shown.size()
+				# the bow comes with its last line, the invitation
+				_vow_at = j.shown.size() + Pact.PARLEY_C.size() - 1
 				j.say(Pact.PARLEY_C, _mouth)
 		"promise":
 			if j.shown.size() > _vow_at:
@@ -305,7 +306,7 @@ func tick(delta: float) -> void:
 	for p: Dictionary in pairs:
 		if step != "night" and (step != "call" or j.shown.size() >= 2):
 			p["at"] -= delta
-	bow = move_toward(bow, 1.0 if vow > 2.0 and vow < 3.6 else 0.0, delta * 3.5)
+	bow = move_toward(bow, 1.0 if vow > 0.4 and vow < 2.0 else 0.0, delta * 3.5)
 	if randf() < delta * 3.0:
 		air.add(dome + Vector2(randf_range(-300, 300), -randf_range(4, 120)), Vector2.ZERO, randf_range(3, 6), 1.0, Color("ffcf87"), "firefly")
 	air.tick(delta)
