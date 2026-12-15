@@ -65,6 +65,15 @@ storyRetireRich:
   cost: money=250000
   predecessors: [storyWin]
 
+# Build Communicator (#478): a secret ending. Not in the shop until the third
+# translator is in the dome (pact/pact_director.gd opens and closes the limit);
+# buying it plays the pact with the creatures and wins the run. Price: the
+# user's range is $10,000 to $20,000.
+storyCommunicator:
+  limit: [storycommunicator]
+  cost: money=20000
+  predecessors: [storyWin]
+
 # Heat Shielding (#379) hangs off the keeper's own Suit Blaster entry, so the
 # first $200 can't go on shielding and leave the first metal gate unbreakable.
 # The shop holds four tiers under a root (root -> Blaster -> I -> II -> III), so

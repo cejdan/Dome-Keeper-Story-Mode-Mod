@@ -74,6 +74,10 @@ func _process(_delta: float) -> void:
 
 
 func _run() -> void:
+	# Getting there (a client's local players joining the loadout): not scanned
+	# for errors, vanilla logs a miss per value of a keeper whose Data isn't there yet.
+	if scenario.has_method("before"):
+		await scenario.before(self)
 	mute_beats()
 	note("scenario begin", {"seed": Level.levelSeed, "mode": Level.loadout.modeId if Level.loadout else ""})
 	await scenario.run(self)

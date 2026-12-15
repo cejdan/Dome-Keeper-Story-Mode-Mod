@@ -40,3 +40,16 @@ The mod loads these PNGs from their bytes at runtime (`util/assets.gd`), so they
 ## Community art (#476)
 
 `art/contrib/story_textures_2026-12-08/` holds the textures of a community artist, [The Clean dude](https://steamcommunity.com/profiles/76561199259680203), exactly as sent: the translator chamber sheets and translators (`gadget_chamber_sheet_<v>.png`, `translator_<v>.png`, already palette-encoded in row 4; the translator lines up with the sheet's last frame) and the miner bones (`minerbones_<v>.png`, `minerbonesmini.png`, `sheet_minerbones_<v>.png`, real colours). `python art/tools/apply_contrib_art.py --bones-drop <v> --bones-sheet <v>` puts them into the mod: it copies all eight translator designs (each run deals a different one to each chamber, `data/translator_art.gd`) and encodes one bones variant into row 4, with their moss green in the mod-owned `bones_moss` cells (fixed in every world). `make_story_items.py` no longer writes the translator or bones. Check the result in game with `t476_art` -> `t476_reload` (`-Extra "--palette=palette_3_1"` for another world), online with `mp_playtest.ps1 t476_mp_host t476_mp_client`.
+
+## The pact's pictures (#478)
+
+The pact ending's scenes are painted by code, in real colours (not palette-encoded), into `mods-unpacked/flantor-StoryMode/art/pact/`: `<name>.png` and, for most, `<name>_l.png`, its lights (red: brightness, green: when the lamp wakes as the light spreads, blue: hue, amber to rose to teal), which `pact/shaders/lights.gdshader` draws over it. `art/tools/pact/kit.py` is the brush box (dithered ramps, trees, lamps), `parts.py` the houses and lanterns; `vista.py` paints the city over the lake, `walk.py` the road through it, `flight.py` the clouds, `after.py` the roots and the great eye, the globe, the company's relay and the village months later. `vista.py` KEEP is how many of the city's houses are drawn (the user wanted air between them). Each takes an output path for a preview:
+
+```
+../tools/art-venv/Scripts/python.exe art/tools/pact/vista.py <preview.png>
+../tools/art-venv/Scripts/python.exe art/tools/pact/walk.py <preview prefix>
+../tools/art-venv/Scripts/python.exe art/tools/pact/flight.py <preview.png>
+../tools/art-venv/Scripts/python.exe art/tools/pact/after.py <preview prefix>
+```
+
+The creatures in them are the game's own monster sprites, relit by `pact/shaders/creature.gdshader`. The shop icon is `art/tools/make_communicator_icon.py`. Look at any scene in the game with `t478_scenes -Extra "--from=city"`.

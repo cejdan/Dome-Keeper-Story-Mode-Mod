@@ -39,6 +39,11 @@ const SOUNDS := {
 	"ship_land": ["res://content/sounds/landing/crash.wav"],
 	"ship_denied": ["res://content/sounds/UI/Cancel.wav"],
 	"ship_ready": ["res://content/sounds/UI/Confirm.wav"],
+	# The pact (#478, pact/).
+	"pact_tick": ["res://content/sounds/UI/Slider.wav"],
+	"pact_wake": ["res://content/sounds/relic-pulse.wav"],
+	"pact_drill": ["res://content/sounds/rock-break-1.wav"],
+	"pact_beep": ["res://content/sounds/UI/Cycle_short.wav"],
 }
 
 static var played: Dictionary = {}   # name -> times played (for playtests)

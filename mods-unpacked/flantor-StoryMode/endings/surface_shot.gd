@@ -26,6 +26,7 @@ var _w: float = SHOT_W
 var _h: float = SHOT_H
 var _pan_s: float = PAN_S
 var _t: float = 0.0
+var max_zoom: float = 4.0
 var released: bool = false      # the mine view took the cameras (#446)
 
 
@@ -74,7 +75,7 @@ func _zoom(cam) -> float:
 	var vs: Vector2 = cam.get_viewport_rect().size
 	var z: float = minf(vs.x / _w, vs.y / _h)
 	z = maxf(z, vs.y / (_h * 1.2))
-	return clampf(z, 0.5, 4.0)
+	return clampf(z, 0.5, max_zoom)
 
 
 # The end screen is up but hidden: vanilla's mine view is open.
