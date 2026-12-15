@@ -376,6 +376,11 @@ func _stop_play() -> void:
 func _end_won(title: String, subtitle: String, win_music: bool = true) -> void:
 	_to_clients(_end_won.bind(title, subtitle, win_music))
 	GameWorld.handleGameWon()
+	# The endings reached (#484), by the end screen's title, on every instance
+	# (each player keeps their own). Here and not at the end screen 6.5 s on:
+	# a client the host takes back to the loadout first would never get there.
+	var Seen = load(Story.MOD_DIR + "endings/endings_seen.gd")
+	Seen.record(Seen.id_for_title(title))
 	Audio.stopBattleMusic()
 	if not win_music:
 		# The pact (#478) and the quota (#482) play their own music out;
