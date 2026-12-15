@@ -160,8 +160,11 @@ Simply dive in and break the chains.
 
 ### communicator_ready (tier 3)
 > You sit back and study the three translators.
+---
 > A thought strikes you while looking at them all together.
+---
 > Maybe with enough resources you could wire them together as an amplifier.
+---
 > Maybe you could not just listen, but speak.
 
 ### chain_1 (tier 3)
