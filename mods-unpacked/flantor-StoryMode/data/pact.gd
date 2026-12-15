@@ -25,19 +25,19 @@ const GOLD := Color("ffe3a0")
 # --- 1. the parley, at the dome ---------------------------------------------------------
 # The keeper calls out over the dome, the three translators singing.
 const CALL: Array = [
-	["keeper", "Stop. Please. I can hear you."],
-	["keeper", "I've been hearing you this whole time. I just didn't understand."],
-	["keeper", "I don't want to fight anymore. Can we talk?"],
+	["keeper", "Stop. Please. I hear you."],
+	["keeper", "Please. No fight."],
+	["keeper", "Talk?"],
 ]
 # One of them walks out of the dark.
 const PARLEY_A: Array = [
-	["creature", "You speak like a hatchling. Badly."],
+	["creature", "You speak worse than a hatchling."],
 	["creature", "But you speak."],
-	["creature", "Every day we begged you, digger. Every day you answered with the light that burns."],
-	["keeper", "I know. I'm so sorry."],
+	["creature", "Every day we pleaded you to stop digging. Every day you answered with death from the dome."],
+	["keeper", "I'm sorry."],
 ]
 # Which one plays depends on the chains broken this run.
-const PARLEY_NO_CHAINS: Array = [["creature", "Something sleeps under your feet. Every stone you take, it turns over in its bed."]]
+const PARLEY_NO_CHAINS: Array = [["creature", "Something sleeps deep below. With every stone you take, its eye opens wider."]]
 const PARLEY_CHAINS: Array = [["creature", "Something sleeps under your feet. Ten chains held it. You have broken {n}."]]
 const PARLEY_ONE_CHAIN: Array = [["creature", "Something sleeps under your feet. Ten chains held it. You have broken one."]]
 const PARLEY_B: Array = [
@@ -47,7 +47,7 @@ const PARLEY_B: Array = [
 	["creature", "Stay."],
 ]
 const PARLEY_C: Array = [
-	["keeper", "I'll never dig again. I promise."],
+	["keeper", "OK. I'll stop. I promise."],
 	["creature", "Then come, small digger. No digger has ever seen what we will show you."],
 ]
 
@@ -66,11 +66,12 @@ const WALK_HINT := "Walk"
 const PLACES: Array = [
 	{"id": "gate", "x": 330, "lines": [
 		["keeper", "What does the sign say?"],
-		["creature", "It is very old. It says: hello, digger."],
+		["creature", "It is very old. We made it for the first digger but they did not listen."],
+		["creature", "It says: \"Welcome\""],
 	]},
 	{"id": "market", "x": 1200, "lines": [
-		["creature", "Eat the blue one. Do not eat the red one."],
-		["keeper", "What does the red one do?"],
+		["creature", "You may eat the blue one. Do not eat the red one."],
+		["keeper", "Why not?"],
 		["creature", "You would float for days."],
 	]},
 	{"id": "wall", "x": 1700, "lines": [
@@ -87,7 +88,9 @@ const PLACES: Array = [
 		["creature", "Chains are not enough. Every night we sing it back to sleep. All of us, everywhere."],
 		["creature", "Tonight, you begin."],
 		["keeper", "I can't sing."],
-		["creature", "You talked to the whole world through three broken machines."],
+		["creature", "This is the most important task of all."],
+		["creature", "Every new hatchling must learn."],
+		["creature", "You are one of us now."],
 		["creature", "Sing."],
 	]},
 ]
@@ -108,7 +111,6 @@ const NOTE_GAP_S := 0.22             # shortest time between two notes
 const COMPANY_LINES: Array = [
 	"HALCYON MINERALS  /  RELAY 07",
 	"KEEPER STATUS: NO SIGNAL",
-	"ASSET WRITTEN OFF AS A LOSS",
 	"REPLACEMENT KEEPER DISPATCHED",
 ]
 
@@ -118,12 +120,12 @@ const LATER := "Several Months Later"
 # --- 6. the village ---------------------------------------------------------------------
 # The keepers live there now. A light comes down from orbit: the next digger.
 const HOME_A: Array = [
-	["creature", "Another light is falling."],
+	["creature", "Another light falls from the sky."],
 	["keeper", "The company. They've sent someone new."],
-	["creature", "It will dig. They always dig."],
-	["creature", "We must stop it, before the sleeper hears."],
+	["creature", "They will dig. They always dig."],
+	["creature", "We must stop them, before the sleeper hears."],
 	["keeper", "Let me talk to them first. Maybe they'll listen."],
-	["creature", "You did not."],
+	["creature", "You did not listen."],
 	["keeper", "Not at first. And if they don't either, I'll fight beside you."],
 	["creature", "Then we go together, small digger."],
 ]
@@ -133,26 +135,22 @@ const HOME_A: Array = [
 # The line as it is above -> the line with two players or more; a line that
 # isn't here reads the same for any number. (One pod falls for a team as well.)
 const TEAM_LINES: Dictionary = {
-	"Stop. Please. I can hear you.": "Stop. Please. We can hear you.",
-	"I've been hearing you this whole time. I just didn't understand.": "We've been hearing you this whole time. We just didn't understand.",
-	"I don't want to fight anymore. Can we talk?": "We don't want to fight anymore. Can we talk?",
-	"You speak like a hatchling. Badly.": "You speak like hatchlings. Badly.",
-	"Every day we begged you, digger. Every day you answered with the light that burns.": "Every day we begged you, diggers. Every day you answered with the light that burns.",
-	"I know. I'm so sorry.": "We know. We're so sorry.",
+	"Stop. Please. I hear you.": "Stop. Please. We hear you.",
+	"You speak worse than a hatchling.": "You speak worse than hatchlings.",
+	"I'm sorry.": "We're sorry.",
 	"If I stop, the company leaves me here. For good.": "If we stop, the company leaves us here. For good.",
-	"I'll never dig again. I promise.": "We'll never dig again. We promise.",
+	"OK. I'll stop. I promise.": "OK. We'll stop. We promise.",
 	"Then come, small digger. No digger has ever seen what we will show you.": "Then come, small diggers. No digger has ever seen what we will show you.",
 	"I never once looked up.": "We never once looked up.",
 	"One of the little ones is following me.": "One of the little ones is following us.",
 	"I can't sing.": "We can't sing.",
-	"ASSET WRITTEN OFF AS A LOSS": "ASSETS WRITTEN OFF AS A LOSS",
 	"Let me talk to them first. Maybe they'll listen.": "Let us talk to them first. Maybe they'll listen.",
 	"Not at first. And if they don't either, I'll fight beside you.": "Not at first. And if they don't either, we'll fight beside you.",
 	"Then we go together, small digger.": "Let us go together, small keepers.",
 }
 
 const TITLE := "You Stayed"
-const SUBTITLE := "Someone new is digging. Maybe this one will learn to listen."
+const SUBTITLE := "But someone new is digging, and something whispers to them from the deep..."
 
 # --- timings (seconds) ------------------------------------------------------------------
 # The music sets these (art/music/pact_score.py).

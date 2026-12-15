@@ -77,7 +77,7 @@ func run(h) -> void:
 		h.check("the little one follows before they speak of it", cm.has("hatch") and cm.has("nest") and cm["nest"] - cm["hatch"] > 2.2, cm)
 	if not Story.has_user_arg("skip"):
 		var mk: Dictionary = _times(r["marks"].get("orbit", []))
-		h.check("the company says so first, then sends the pod", mk.has("sent") and mk.has("pod") and float(mk["sent"]) > float(mk["company"]) + 10.0, mk)
+		h.check("the company says so first, then sends the pod", mk.has("sent") and mk.has("pod") and float(mk["sent"]) > float(mk["company"]) + 2.4 * Pact.COMPANY_LINES.size(), mk)
 	h.check("the pod comes down on land", _on_land(), "scene_orbit.gd LAND")
 	h.check("the end screen comes", await h.until(func(): return Level.stage.endingPanel != null, 20.0))
 	await h.wait(2.5)

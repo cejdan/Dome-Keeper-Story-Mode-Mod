@@ -159,11 +159,10 @@ Simply dive in and break the chains.
 > You're not sure if knowing what they say brings you comfort, or dread.
 
 ### communicator_ready (tier 3)
-> You set the three machines side by side, and they start to hum the same note.
----
-> With enough money for parts, you could wire them together. Loud enough for the whole surface to hear.
----
-> Loud enough to answer.
+> You sit back and study the three translators.
+> A thought strikes you while looking at them all together.
+> Maybe with enough resources you could wire them together as an amplifier.
+> Maybe you could not just listen, but speak.
 
 ### chain_1 (tier 3)
 Yes...
@@ -391,9 +390,9 @@ Between the monster attacks, the intense heat, and this... voice. The pay just d
 
 ### log_b6
 Title: Personal Keeper Log // Daemin Barnet // Dig Day 16
-Ok that's it, I'm calling for the evacuation. Today's my last day digging. Don't care if they dock my pay or fire me. I scanned the mine and counted the minerals here. The quota is actually impossible. This dig is a fool's errand.
+Ok that's it, I'm calling for the evacuation. Today's my last day digging. Don't care if they dock my pay or fire me. This dig is too much.
 Plus I heard that voice again. It was clear this time, not whispers like before. It said the monsters will rip me apart.
-This job's impossible. There are monsters above me. And there is something down here with me. I'm out of here!
+There are monsters tearing at my dome above me. And there is something down here with me. I'm out of here!
 
 ### log_b7
 Title: Personal Keeper Log // Sol Haddad // Dig Day 18
@@ -477,18 +476,18 @@ The volcano erupted and took the ship and the dome with it.
 ALL DRAFT (#478): written by the builder, waiting for the user's rewrite. The secret ending (`data/pact.gd`): the third translator puts Build Communicator in the shop; buying it plays the pact. The keeper's lines are blue, the creatures' red (they arrive in runes and turn to English). The shop's name and description are the user's own. With two players or more every keeper is there and `pact_team`'s lines take the place of the ones they echo; the rest read the same (its last line is the user's).
 
 ### pact_call
-Keeper: Stop. Please. I can hear you.
-Keeper: I've been hearing you this whole time. I just didn't understand.
-Keeper: I don't want to fight anymore. Can we talk?
+Keeper: Stop. Please. I hear you.
+Keeper: Please. No fight.
+Keeper: Talk?
 
 ### pact_parley_a
-Creature: You speak like a hatchling. Badly.
+Creature: You speak worse than a hatchling.
 Creature: But you speak.
-Creature: Every day we begged you, digger. Every day you answered with the light that burns.
-Keeper: I know. I'm so sorry.
+Creature: Every day we pleaded you to stop digging. Every day you answered with death from the dome.
+Keeper: I'm sorry.
 
 ### pact_no_chains
-Creature: Something sleeps under your feet. Every stone you take, it turns over in its bed.
+Creature: Something sleeps deep below. With every stone you take, its eye opens wider.
 
 ### pact_one_chain
 Creature: Something sleeps under your feet. Ten chains held it. You have broken one.
@@ -503,7 +502,7 @@ Creature: Yes.
 Creature: Stay.
 
 ### pact_parley_c
-Keeper: I'll never dig again. I promise.
+Keeper: OK. I'll stop. I promise.
 Creature: Then come, small digger. No digger has ever seen what we will show you.
 
 ### pact_flight
@@ -514,11 +513,12 @@ Creature: Home.
 
 ### pact_gate
 Keeper: What does the sign say?
-Creature: It is very old. It says: hello, digger.
+Creature: It is very old. We made it for the first digger but they did not listen.
+Creature: It says: "Welcome"
 
 ### pact_market
-Creature: Eat the blue one. Do not eat the red one.
-Keeper: What does the red one do?
+Creature: You may eat the blue one. Do not eat the red one.
+Keeper: Why not?
 Creature: You would float for days.
 
 ### pact_wall
@@ -535,7 +535,9 @@ Creature: It has decided. You do not get a say.
 Creature: Chains are not enough. Every night we sing it back to sleep. All of us, everywhere.
 Creature: Tonight, you begin.
 Keeper: I can't sing.
-Creature: You talked to the whole world through three broken machines.
+Creature: This is the most important task of all.
+Creature: Every new hatchling must learn.
+Creature: You are one of us now.
 Creature: Sing.
 
 ### pact_later
@@ -544,33 +546,28 @@ Several Months Later
 ### pact_company
 HALCYON MINERALS  /  RELAY 07
 KEEPER STATUS: NO SIGNAL
-ASSET WRITTEN OFF AS A LOSS
 REPLACEMENT KEEPER DISPATCHED
 
 ### pact_home
-Creature: Another light is falling.
+Creature: Another light falls from the sky.
 Keeper: The company. They've sent someone new.
-Creature: It will dig. They always dig.
-Creature: We must stop it, before the sleeper hears.
+Creature: They will dig. They always dig.
+Creature: We must stop them, before the sleeper hears.
 Keeper: Let me talk to them first. Maybe they'll listen.
-Creature: You did not.
+Creature: You did not listen.
 Keeper: Not at first. And if they don't either, I'll fight beside you.
 Creature: Then we go together, small digger.
 
 ### pact_team
-Stop. Please. We can hear you.
-We've been hearing you this whole time. We just didn't understand.
-We don't want to fight anymore. Can we talk?
-You speak like hatchlings. Badly.
-Every day we begged you, diggers. Every day you answered with the light that burns.
-We know. We're so sorry.
+Stop. Please. We hear you.
+You speak worse than hatchlings.
+We're sorry.
 If we stop, the company leaves us here. For good.
-We'll never dig again. We promise.
+OK. We'll stop. We promise.
 Then come, small diggers. No digger has ever seen what we will show you.
 We never once looked up.
 One of the little ones is following us.
 We can't sing.
-ASSETS WRITTEN OFF AS A LOSS
 Let us talk to them first. Maybe they'll listen.
 Not at first. And if they don't either, we'll fight beside you.
 Let us go together, small keepers.
@@ -593,7 +590,7 @@ Company: EXTRACTION 95%
 Company: PREPARING TO RECYCLE DOME.
 
 ### quota_panic
-Keeper: Wait-!
+Keeper: Wait!
 
 ### quota_complete
 Company: EXTRACTION 100%
@@ -610,7 +607,7 @@ Keeper: Is this whole ship still running all by itself?
 Keeper: What-?!
 Keeper: Let me out!
 Keeper: No... no, no, no.
-Keeper: Please-!
+Keeper: Please!
 
 ### quota_team
 Let us out!
@@ -639,10 +636,10 @@ Let us out!
 - deploy 124601 INFO - Successful deployment of {keeper} {me}
 - quota 053806 INFO - Quota reached by {keeper} {me}, initiating extraction sequence.
 - quota 053912 INFO - Dome recycling complete.
-- quota 053913 ERROR - {keeper} {me} signal not lost!
-- quota 054013 ERROR - {keeper} {me} signal not lost!
-- quota 054113 ERROR - {keeper} {me} signal not lost!
-- quota 054114 INFO - Cleanup Drone dispatched.
+- quota 053913 ERROR - {keeper} {me} signal detected!
+- quota 054013 ERROR - {keeper} {me} signal detected!
+- quota 054113 ERROR - {keeper} {me} signal detected!
+- quota 054114 INFO - Cleanup drone dispatched.
 
 ### quota_after_logs
 - quota 055208 INFO - {keeper} {me} signal lost.
@@ -663,7 +660,7 @@ Too late title: Too Late
 Too late subtitle: Your ship was right there waiting.
 
 Pact title: You Stayed
-Pact subtitle: Someone new is digging. Maybe this one will learn to listen.
+Pact subtitle: But someone new is digging, and something whispers to them from the deep...
 
 Quota title: Quota Fulfilled
 Quota subtitle: {keeper} {next} has been deployed.

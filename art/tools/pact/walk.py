@@ -316,7 +316,7 @@ def gate(C, rng):
     v = bark(F, rng, (-0.4, -0.6, 0.6), streak=0.32)
     C.paint(F.mask & (yy < GY + 1), v, BARK, 0.9)
     # a hanging board with the runes
-    txt = "HELLO DIGGER"
+    txt = "WELCOME"
     w = rune_width(txt) + 14
     x0, y0 = GATE - w / 2, GY - 172
     for sx in (10, w - 12):

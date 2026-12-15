@@ -51,7 +51,7 @@ const COMPLETE: Array = [
 ]
 # The keeper sees the laser come round.
 const PANIC: Array = [
-	["you", "Wait-!"],
+	["you", "Wait!"],
 ]
 const GRAB_HINT := "Grab on"
 # The last of the run's minerals, rising slowly up the beam after the count:
@@ -92,7 +92,7 @@ const PURGE_LINES: Array = [
 	[0.7, "you", "What-?!"],
 	[3.0, "you", "Let me out!"],
 	[9.6, "you", "No... no, no, no."],
-	[16.3, "you", "Please-!"],
+	[16.3, "you", "Please!"],
 ]
 
 # --- 3. the logs, on the bridge (quota/log_terminal.gd) ---------------------------------
@@ -106,10 +106,10 @@ const LOGS: Array = [
 	["deploy", "124601", "INFO", "Successful deployment of {keeper} {me}"],
 	["quota", "053806", "INFO", "Quota reached by {keeper} {me}, initiating extraction sequence."],
 	["quota", "053912", "INFO", "Dome recycling complete."],
-	["quota", "053913", "ERROR", "{keeper} {me} signal not lost!"],
-	["quota", "054013", "ERROR", "{keeper} {me} signal not lost!"],
-	["quota", "054113", "ERROR", "{keeper} {me} signal not lost!"],
-	["quota", "054114", "INFO", "Cleanup Drone dispatched."],
+	["quota", "053913", "ERROR", "{keeper} {me} signal detected!"],
+	["quota", "054013", "ERROR", "{keeper} {me} signal detected!"],
+	["quota", "054113", "ERROR", "{keeper} {me} signal detected!"],
+	["quota", "054114", "INFO", "Cleanup drone dispatched."],
 ]
 # After the robot, on black, in the same terminal: the last word, then the
 # pod drops. Empty: straight to the pod.
