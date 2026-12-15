@@ -236,4 +236,4 @@ func run(h) -> void:
 	h.check("no placeholder text in %d story lines (%d marked drafts)" % [all_lines.size(), drafts.size()], odd.is_empty(), odd)
 	# The parser itself found the whole script (guards against a check that
 	# passes because it read nothing).
-	h.check("the script parse found 21 story beats, 2 doom sections, 4 plea stages, 10 logs (8 miners', the keeper's welcome and the evacuation refusal)", beats_md.size() == 21 and doom_md.size() == 2 and pleas_md.size() == 4 and logs_md.size() == 10, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})
+	h.check("the script parse found 22 story beats (#489: metal_wall), 2 doom sections, 4 plea stages, 11 logs (8 miners', the keeper's welcome, the evacuation refusal and #489's credit memo)", beats_md.size() == 22 and doom_md.size() == 2 and pleas_md.size() == 4 and logs_md.size() == 11, {"beats": beats_md.size(), "doom": doom_md.keys(), "pleas": pleas_md.keys(), "logs": logs_md.size()})

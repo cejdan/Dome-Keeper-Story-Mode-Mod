@@ -44,7 +44,8 @@ func init() -> void:
 
 func propertyChanged(_property: String, oldValue, newValue) -> void:
 	var amount: int = int(newValue) if newValue != null else 0
-	var parts: PackedStringArray = _Minerals.dollars(amount).substr(1).split(",")
+	# In debt (#489, the Suit Blaster on credit) the first group carries the minus.
+	var parts: PackedStringArray = _Minerals.dollars(amount).replace("$", "").split(",")
 	while _groups.get_child_count() > parts.size():
 		var extra: Node = _groups.get_child(_groups.get_child_count() - 1)
 		_groups.remove_child(extra)

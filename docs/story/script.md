@@ -100,6 +100,13 @@ I will let you fly free.
 ---
 Simply dive in and break the chains.
 
+### metal_wall (tier 1)
+> You look down and see a solid metal wall beneath your feet.
+---
+> You aren't sure how or why all this metal got buried so deep down here.
+---
+> You think with some resources you could modify your suit to blast through this metal.
+
 ### gate_broken (tier 2)
 > The metal shards explode in a deafening boom. You wipe the dust from your visor as an eerie silence settles on the cave.
 ---
@@ -356,6 +363,13 @@ Thank you for contacting Halcyon Minerals Keeper Support.
 Evacuations are not authorized at this time. We apologize for the inconvenience. Please continue working until your assigned mineral quota is fulfilled.
 A pickup will be arranged once your quota is met. We appreciate your hard work and dedication!
 — Halcyon Minerals Inc.
+
+### credit_blaster
+Title: MEMO: Equipment Dispatch
+We've received intelligence that mining operations have been impeded by dense metals found in the mine.
+A drone had been dispatched with an updated suit design that will allow you to bypass the blockage. Please continue mining.
+Thank you Keeper, and remember, you are the CORE of what we do!
+Note: The delivery drone will collect the upgrade cost plus a 50% delivery fee. You are responsible for timely repayment of any missing minerals.
 
 ### log_b1
 Title: Personal Keeper Log // Dale Okafor // Dig Day 3

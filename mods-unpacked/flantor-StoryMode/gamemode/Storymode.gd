@@ -41,6 +41,8 @@ func init() -> void:
 	add_child(load(Story.MOD_DIR + "pact/pact_director.gd").new())
 	# Fill Quota's ending (#482).
 	add_child(load(Story.MOD_DIR + "quota/quota_director.gd").new())
+	# The Suit Blaster on credit for a team stuck before the gate (#489).
+	add_child(load(Story.MOD_DIR + "credit/credit.gd").new())
 	Data.listen(self, "team1.dome.health")
 	# upgradeAdded is the host's one signal for every purchase, a client's too (#229).
 	GameWorld.upgradeAdded.connect(_on_upgrade_added)
@@ -92,6 +94,7 @@ func afterInitialized() -> void:
 	Data.listen(self, "team1.inventory.translator")
 	get_node("StoryPact").resume()
 	get_node("StoryQuota").resume()
+	get_node("StoryCredit").start()
 	if OS.has_feature("editor") and _Story.has_user_arg("horror-defeated"):
 		_dev_horror_defeated()
 

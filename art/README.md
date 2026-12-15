@@ -62,6 +62,9 @@ Fill Quota's ending is painted the same way, in real colours with `_l` light map
 ../tools/art-venv/Scripts/python.exe art/tools/quota/station.py
 ../tools/art-venv/Scripts/python.exe art/tools/quota/ascent.py
 ../tools/art-venv/Scripts/python.exe art/tools/quota/hauler.py
+../tools/art-venv/Scripts/python.exe art/tools/quota/courier.py
 ```
+
+`courier.py` (#489, the Suit Blaster on credit) paints Halcyon's small delivery drone and its crate with the same brushes, into `mods-unpacked/flantor-StoryMode/art/credit/`: `courier.png` (40 x 28 frames: three rotor-spin frames across, claws shut and open down) and `crate.png` (24 x 20 frames: shut, cracked, burst open). `credit/delivery_scene.gd` flies them; look at them in the game with `t489_delivery`.
 
 The tanks' liquid, glass and the clones themselves are shaders over the painting (`quota/shaders/tank.gdshader`: back and front of the liquid, caustics, bubbles, the halo round the clone, the drain and the drops; `clone.gdshader`: the keeper built bottom up, white at the build line, a hologram above it; run backwards, hot, by the cleanup robot's beam), and the signs, the clones (the real keeper puppets), the arm, the pod, the crate, the force field, the cleanup robot, the little cleaner and the console's screen are drawn by the scene (`quota/scene_station.gd`), so the text and the kinds change without new art. Look at any part in the game with `t482_quota -Extra "--from=station --until=station"`.
